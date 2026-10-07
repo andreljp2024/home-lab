@@ -23,6 +23,14 @@ Backup local dos dados críticos em `/var/backups/restic` (AES-256, dedup),
 disparado diariamente às 05:37 (`backup-restic.timer`). Documentação completa:
 `docs/stages/031-backup-offsite.md`.
 
+> **Importante (Etapa 31.2):** **não existe backup off-site real** (A1). Todo
+> comando abaixo usa o repositório **local** `/var/backups/restic`. A
+> recuperação a partir de um *destino remoto* está documentada (mas **NÃO
+> comprovada**) em `REBUILD.md` → "Recuperação em máquina nova a partir do
+> destino off-site". Se o SSD for perdido junto, o restic local morre junto;
+> o GitHub + (`futuro`) destino remoto são o caminho de reconstrução. Não tratar
+> um backup local OK como se o remoto existisse.
+
 ```bash
 # Listar snapshots
 RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \

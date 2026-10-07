@@ -113,13 +113,13 @@ nft list ruleset            # leitura; aplicar exige cuidado
 
 ## Pendências (bloqueadas / manuais)
 
-- **A1** backup off-site cifrado (3-2-1 incompleto) — **NÃO CONCLUÍDO (31.1)**:
+- **A1** backup off-site cifrado (3-2-1 incompleto) — **BLOQUEADO (Etapa 31.2)**:
   backup **local** cifrado com restic implementado e validado
-  (`/var/backups/restic`, timer 05:37); **falta destino off-site real** (nenhum
-  existe no ambiente; não inventar credenciais). Etapa 31.1 entregou só a
-  melhoria independente: units `backup-restic` versionadas em `systemd/`.
-  Ativação documentada em `docs/stages/031-backup-offsite.md` §10/§12 e
-  `backups/PLANO-EVOLUCAO.md`.
+  (`/var/backups/restic`, timer 05:37, restore testado); **falta destino
+  off-site real** (nenhum existe — não inventar credenciais). Recomendação
+  objetiva de destino em `backups/PLANO-EVOLUCAO.md`; nível de comprovação e
+  fluxo máquina nova em `REBUILD.md`. Avançar só independências até houver
+  destino autorizado.
 - **A2** SSH por chave pública (hoje só senha).
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
 - Carga de CPU do console: kiosk 4×4 em software rendering mantém `load5 > 8`

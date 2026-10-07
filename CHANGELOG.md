@@ -4,6 +4,34 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.2] — 2026-10-07 — Fechamento do off-site + recuperação independente + auditoria final — BLOQUEADA (sem destino)
+
+- **Objetivo**: concluir o off-site real, provar recuperação sem
+  `/var/backups/restic` e auditoria final (spec `/tmp/contiinua3.txt`).
+  **Status: BLOQUEADA/PARCIALMENTE CONCLUÍDA** — destino off-site real **não
+  existe** (Fase 2 revalidada 2026-10-07). Per spec §1/§13/§14: bloqueio
+  documentado, avançadas apenas tarefas independentes.
+- **Entregue (independente do destino)**:
+  - **Recomendação objetiva de destino** em `backups/PLANO-EVOLUCAO.md`
+    (§Pendência 2): SFTP/VPS → Backblaze B2 → S3-compat (R2/Wasabi) → WebDAV,
+    com estimativas de custo p/ repo ~127 MiB, critérios §4 e a lista exata
+    de credenciais/autorizações faltantes.
+  - **REBUILD.md**: tabela "nível de comprovação" (restore arquivos ✅ (Etapa
+    31), dados apps ✅, off-site 🔴, serviços 🟡, reconstrução completa 🔴) +
+    fluxo "máquina nova a partir do off-site" (10 passos, marcado **não
+    comprovado** até ativação).
+  - **RECOVERY.md §0**: distinção explícita — comandos usam repo **local**;
+    backup local OK ≠ remoto existente.
+  - **docs/stages/031-backup-offsite.md §12.5**: estado 31.2 + entregue +
+    pendente; monitoramento remoto documentado (não criada condição falsa em
+    `health-check.sh`).
+- **Validação**: backup local operacional (3 snapshots, 127 MiB, timer ok);
+  `check-secrets.sh` OK; health `backup_restic` OK.
+- **Bloqueado (exige destino real + credenciais)**: backup remoto, snapshot,
+  `restic check` remoto, restore `/tmp/restore-offsite-test/`, teste sem repo
+  local, recuperação em máquina nova comprovada, condição de monitoramento
+  remoto (a ser adicionada em `health-check.sh` na ativação).
+
 ## [Etapa 31.1] — 2026-10-07 — Revisão do spec continua2 (hardening units, arquitetura, NVR/check) — OFF-SITE continua NÃO CONCLUÍDO
 
 - **Objetivo**: fechar o backup off-site real + restore remoto + DR

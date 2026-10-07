@@ -258,3 +258,32 @@ dependem do destino** e foram executadas:
   são replicadas (decisão mantida; só dados estruturais).
 - **tradução de espaço:** repo local estrutural = **120 MiB** (base de
   estimativa para o destino off-site).
+
+### 12.5 Etapa 31.2 (spec `contiinua3`) — 2026-10-07
+
+**Status: BLOQUEADA/PARCIALMENTE CONCLUÍDA** — o requisito crítico (destino
+off-site real + credenciais) **não existe** (Fase 2 revalidada: sem
+NFS/SMB/rclone/S3/B2/WebDAV; único host SSH `.254` é o RouterOS). Per spec
+§1/§13/§14: documentado o bloqueio; avançadas apenas tarefas independentes.
+
+Entregue nesta revisão 31.2:
+
+- **Recomendação objetiva de destino** (`backups/PLANO-EVOLUCAO.md` §Pendência
+  2): ordem de preferência **SFTP/VPS → Backblaze B2 → S3-compat → WebDAV**,
+  com estimativas de custo/volume (repo ~127 MiB), critérios §4 e a lista
+  exata das credenciais/autorizações que faltam.
+- **REBUILD.md**: tabela "nível de comprovação" (testado vs NÃO testado) —
+  restore de arquivos ✅, dados de apps ✅, off-site 🔴, serviços 🟡,
+  reconstrução completa 🔴; novo fluxo "máquina nova a partir do off-site"
+  (10 passos, marcado como **não comprovado** até a ativação).
+- **RECOVERY.md §0**: aviso de que todos os comandos de restic usam o repo
+  **local** e que backup local OK **não** implica remoto existente (§11 do
+  spec).
+- **Monitoramento (§11):** registrado no ROADMAP/SECURITY que a distinção
+  local/remoto será adicionada ao `health-check.sh` **na ativação** (condição
+  `backup_restic_remote_age`); não se cria condição falsa agora sem destino.
+
+Pendente (bloqueado — exige destino real): backup remoto, snapshot remoto,
+`restic check` remoto, restore remoto para `/tmp/restore-offsite-test/`,
+teste de recuperação **sem** `/var/backups/restic`, procedimento de
+recuperação comprovado em máquina nova, condição de monitoramento remoto.

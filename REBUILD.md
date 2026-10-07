@@ -6,6 +6,24 @@ Complementa `/opt/docker/backups/system/recovery/RECONSTRUCTION.md`
 
 > Reconstrução completa é a última opção. Antes, tentar `RECOVERY.md`.
 
+## Nível de comprovação (Etapa 31.2) — o que foi TESTADO vs NÃO TESTADO
+
+A Etapa 31.2 exige não declarar como testado aquilo que não foi executado
+de ponta a ponta. Linha de base (2026-10-07):
+
+| Cenário | Status | Evidência |
+|---|---|---|
+| Restauração de **arquivos/configs** a partir do restic local | ✅ **COMPROVADO** | Restore real em `/tmp/restic-restore-test` (610 arquivos/241 MiB em 8 s), hashes idênticos, kuma.db `integrity_check` OK (Etapa 31) |
+| Restauração de dados de aplicações (HA, Mosquitto, ESPHome, Uptime Kuma) | ✅ **COMPROVADO** (via tars de backup por serviço) | Etapa 17/24: restore validado (mosquitto via `--include`, 1 s) |
+| Recuperação a partir do **destino off-site** | 🔴 **NÃO TESTADO** | **Não existe destino off-site real** (Etapa 31.1/31.2 bloqueada — A1). O `restic` remoto não pôde ser exercitado |
+| Reconstrução dos **services/containers** a partir dos arquivos versionados | 🟡 **PARCIAL** | Composes/docs versionados; passo `docker compose up` validado normalmente, mas sem ensaio isolado pós-desastre completo |
+| **Reconstrução completa do servidor** em máquina/VM limpa | 🔴 **NÃO TESTADO** | Proibido pela política (Etapa 17) e não executado numa máquina de teste disponível |
+
+> Até haver destino off-site real, o julgamento honesto é: o Home Lab
+> consegue ser **reconstruído do zero** a partir de backup **local** + GitHub,
+> mas **não** a partir de cópia externa (A1 pendente). A afirmação de
+> recuperação completa **só** será verdadeira após teste real remoto.
+
 ## Pré-requisitos
 
 - Hardware equivalente (a arquitetura não exige hardware específico).
@@ -83,3 +101,48 @@ Complementa `/opt/docker/backups/system/recovery/RECONSTRUCTION.md`
 - Base + sistema: 1–2 h.
 - Serviços + validação: 1–3 h.
 - Revalidar 6 câmeras e gravação: adicional.
+
+## Recuperação em máquina nova a partir do destino off-site (Etapa 31.2, §8/§10)
+
+> **NÃO TESTADO ponta a ponta** — documentado para quando existir o destino
+> real (A1). A sequência abaixo segue a ordem exigida pelo spec e será
+> **executada como teste** na ativação do off-site, antes de ser marcada como
+> comprovada. Não executar etapas só porque estão escritas.
+
+1. **Preparar máquina limpa compatível** (Debian 13, mesmo hardware ou VM de
+   teste), hostname `homelab`.
+2. **Instalar componentes mínimos:** `docker`, `docker-compose`, `restic`
+   (apt), `git`.
+3. **Obter a senha/chave de recuperação por canal independente** (cópia em
+   papel/gestor de senhas do operador — NÃO está em nenhum arquivo do
+   notebook e NÃO no Git). Sem ela, nenhum repositório restic (local ou
+   remoto) é legível.
+4. **Autenticar no destino remoto** usando as credenciais do destino
+   (chave SSH/SFTP ou access/secret key de S3/B2), previamente guardadas
+   fora do Git.
+5. **Listar e verificar snapshots remotos:**
+   ```bash
+   RESTIC_PASSWORD_FILE=<senha> restic -r <remoto:path> snapshots
+   RESTIC_PASSWORD_FILE=<senha> restic -r <remoto:path> check
+   ```
+6. **Restaurar os dados** para os caminhos de produção (ou `/tmp` para
+   validar):
+   ```bash
+   RESTIC_PASSWORD_FILE=<senha> restic -r <remoto:path> restore latest --target /
+   # seletivo: restic -r <remoto:path> restore latest --target /tmp --include /opt/docker
+   ```
+7. **Reconstruir configurações de sistema e serviços** — restaurar `/opt/docker`
+   (composes, `systemd/` units, `scripts/`), `/etc/systemd/system`,
+   `/etc/cron.d`, `/opt/scripts`, conforme `systemd/README.md` e §2 acima.
+8. **Recriar containers** a partir dos arquivos versionados
+   (`stacks/`, ordem de `DEPENDENCIES.md`); `docker compose up -d`.
+9. **Reconfigurar segredos** que não estão no backup: câmeras, HA, MQTT,
+   ESPHome, painel Traefik (regerar/recriar como documentado).
+10. **Validar:** `systemctl --failed` vazio; 9/9 `healthy`; DNS/HTTPS
+    (`dig @192.168.18.254`, `curl --resolve …`); firewall (`nft list ruleset`);
+    timers ativos; `test-alerts.sh` sem FAIL.
+
+> Distinção exigida pelo spec: restaurar **arquivos** (passo 6, comprovado via
+> restic local) ≠ recuperar **dados de aplicações** ≠ **reconstruir serviços**
+> ≠ **reconstrução completa** (passos 1–10). Cada nível só é declarado
+> comprovado após ensaio real na ativação do off-site.

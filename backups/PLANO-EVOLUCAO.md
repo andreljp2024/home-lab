@@ -50,15 +50,47 @@ sha256sum -c /mnt/backup-usb/home-server-<stamp>.tar.gz.age.sha256
 ## Pendência 2 — Cópia off-site (fora do equipamento)
 
 **Situação:** não existe. A regra 3-2-1 continua não atendida.
+**Linha de base 2026-10-07:** backup **local** cifrado com restic operacional
+(`/var/backups/restic`, retenção 7/4/3, `restic check`, restore local validado).
+Falta o **destino off-site real** (Etapa 31.1/31.2).
 
-**Opções:**
-- levar fisicamente a mídia externa (rotação quinzenal/mensal) para
-  outro local;
-- enviar as cópias cifradas para armazenamento em nuvem (S3/B2/etc.)
-  usando credenciais só de escrita/append.
+### Recomendação objetiva (Etapa 31.2, §4)
 
-**Pré-requisito:** cifragem (Pendência 1). Nunca enviar o `.tar.gz`
-cru, pois contém segredos.
+Dado o volume estrutural do repositório restic (`~127 MiB`, ~240 MiB de dados
+brutos, cresce ~poucos MiB/dia) e o hardware limitado, a recomendação é o
+**destino externo mais simples compatível com restic**, nesta ordem de
+preferência:
+
+| Opção | Característica | Aproximação de custo (2026-10) | Observação |
+|---|---|---|---|
+| **SFTP em VPS existente/virtual** (KVM/OpenVZ mínimo) | 1 repositório restic via SFTP; banda dedicada; recuperação simples | US$ 3–6/mês (VPS 1 vCPU/1 GB/25 GB), sem custo de egress na maioria | Maior controle; precisa de 2 GB livres no disco |
+| **Backblaze B2** | object storage compatível com restic nativo; ~127 MiB | ~US$ 0,006/GB/mês (~US$ 0,00–0,01/mês no volume atual) + egress | Barato; recuperação via restic B2; API key configuração |
+| **S3 compatível** (Wasabi, Hetzner OSS, MinIO/Cloudflare R2) | object storage | R2: sem egress; Wasabi: US$ 6,99/TB/mês (~US$ 0,01/mês atual) | Restore em outra máquina idêntico ao restic |
+| **WebDAV** (oVH/IBM/etc.) | restic suporta WebDAV | variável | Menos testado pelo projeto; exigir HTTPS |
+
+**Não recomendado aqui:** NAS local na mesma LAN (não é off-site — não
+protege contra perda física do imóvel/notebook), e mídia USB rotacionada
+apenas (não atende automaticamente, embora seja válido como 3ª cópia).
+
+**Critérios usados** (spec §4): custo mensal, capacidade, confiabilidade,
+velocidade de upload/restauração, compatibilidade restic, segurança de
+autenticação, isolamento de credenciais, risco de exclusão, recuperação em
+máquina nova, lock-in. A opção **SFTP/VPS** é a mais simples de operar para
+um administrador único e a recuperação (teste exigido §6) é direta; B2/R2 são
+as mais baratas. A decisão final é do operador — **nenhuma credencial será
+inventada ou criada sem o destino real autorizado.**
+
+**Pré-requisitos concretos que faltam (para destravar a Etapa 31.2):**
+1. Escolha do fornecedor por quem autoriza o custo (VPS/SFTP ou S3/B2/WebDAV);
+2. As **credenciais reais** do destino (chave SSH, access/secret key, usuário/
+   senha, endpoint/bucket), armazenadas fora do Git em `secrets/` (ou
+   equivalente) com permissões mínimas;
+3. A **senha do repositório restic remoto** — pode ser a mesma da local
+   (cópia em papel/gestor) ou independente; documentar na ativação.
+
+**Pré-requisito de cifragem:** nunca enviar o `.tar.gz` cru, pois contém
+segredos. O destino remoto recebe somente **dados cifrados pelo restic**
+(AES-256) + transporte seguro (SSH/SFTP ou HTTPS), autenticação mínima.
 
 ---
 

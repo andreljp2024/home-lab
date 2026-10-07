@@ -20,6 +20,7 @@ atualizado ao criar/remover documentos.
   | Etapa 30 (display/HDMI) | `docs/stages/030-display-hdmi.md` |
   | Etapa 31 (backup cifrado) | `docs/stages/031-backup-offsite.md` |
   | Etapa 31.1 (units versionadas + off-site pendente) | `docs/stages/031-backup-offsite.md` §12; `systemd/README.md` |
+  | Etapa 31.2 (recomendação de destino + nível de comprovação — BLOQUEADA) | `docs/stages/031-backup-offsite.md` §12.5; `backups/PLANO-EVOLUCAO.md` |
   | Estrutura docs/ | `docs/README.md` |
 
 ## Operação
