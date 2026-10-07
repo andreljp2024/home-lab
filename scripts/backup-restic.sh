@@ -15,9 +15,14 @@
 #   - marca timestamp do ultimo sucesso p/ o health-check (monitoramento);
 #   - senha do repositorio em /var/backups/restic/.repo-password (600),
 #     nunca em logs e nunca no Git.
+#   - Etapa 31.5: o lightnvr.db NAO e mais copiado "em voo". A fonte do
+#     banco e o snapshot consistente gerado por lightnvr-db-snapshot.sh
+#     (/var/backups/lightnvr/). O backup abaixo valida a existencia de um
+#     snapshot RECENTE (stamp) e aborta (exit != 0) se ele nao existir —
+#     nao roda "como se tudo normal" com banco ausente/corrompido.
 #
 # Retencao/espaco: com dedup e blob pack, snapshots diarios crescem pouco;
-# o principale consumidor e o lightnvr.db (~90 MiB) que evolui a cada dia.
+# o principal consumidor sao os snapshots do lightnvr.db (~95 MiB/dia).
 #
 # Uso:   /opt/docker/scripts/backup-restic.sh
 # Timer: backup-restic.timer (systemd) — ver /etc/systemd/system/
@@ -35,6 +40,11 @@ STAMP=/opt/docker/data/monitoring/state/backup-restic-last
 RET_DAILY=7        # manter 7 backups diarios
 RET_WEEKLY=4       # manter 4 backups semanais
 RET_MONTHLY=3      # manter 3 backups mensais
+
+# Etapa 31.5: snapshot consistente do LightNVR deve existir e ser recente.
+SNAP_STAMP=/opt/docker/data/monitoring/state/lightnvr-db-snapshot-last
+SNAP_MAX_AGE=93600     # 26h (o snapshot diario rodado as 05:29; margem > 24h)
+SNAP_DIR=/var/backups/lightnvr
 
 LOG_MSG() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 ERRO()   { printf 'ERRO: %s\n' "$*" >&2; LOG_MSG "ERRO: $*"; }
@@ -60,6 +70,27 @@ mkdir -p "$(dirname "$STAMP")" /var/backups/restic
 export RESTIC_REPOSITORY="$REPO"
 export RESTIC_PASSWORD_FILE="$PW"
 
+# --- Etapa 31.5: exigir snapshot consistente do LightNVR recente --------------
+if [ ! -f "$SNAP_STAMP" ]; then
+  ERRO "sem stamp de snapshot do lightnvr.db ($SNAP_STAMP) — backup abortado (nao copiar banco em voo)."
+  exit 1
+fi
+SNAP_TS=$(cat "$SNAP_STAMP" 2>/dev/null || echo 0)
+if ! echo "$SNAP_TS" | grep -qE '^[0-9]+$'; then
+  ERRO "stamp de snapshot invalido ($SNAP_STAMP='$SNAP_TS') — backup abortado."
+  exit 1
+fi
+SNAP_AGE=$(( $(date +%s) - SNAP_TS ))
+if [ "$SNAP_AGE" -gt "$SNAP_MAX_AGE" ]; then
+  ERRO "ultimo snapshot do lightnvr.db ha ${SNAP_AGE}s (> ${SNAP_MAX_AGE}s) — backup abortado."
+  exit 1
+fi
+if ! ls -1 "$SNAP_DIR"/lightnvr-*.db >/dev/null 2>&1; then
+  ERRO "diretorio $SNAP_DIR sem snapshots — backup abortado."
+  exit 1
+fi
+LOG_MSG "snapshot lightnvr.db presente (ha ${SNAP_AGE}s) — prosseguindo."
+
 # --- nice/ionice: nao prejudicar o kiosk/LightNVR (hardware limitado) -------
 if command -v renice >/dev/null && [ -n "${BACKUP_RESTIC_NO_NICE:-}" ]; then
   : # teste: mantem prioridade normal
@@ -71,15 +102,19 @@ fi
 LOG_MSG "=== inicio backup-local restic ==="
 
 # --- backup (fontes + exclusoes) --------------------------------------------
-# sources: /opt/docker, /opt/scripts, /opt/reports, e config de sistema local
+# sources: /opt/docker, /opt/scripts, /opt/reports, /var/backups/lightnvr
+# (snapshots consistentes do LightNVR — Etapa 31.5), e config de sistema local
 # (cron + units systemd relevantes) nao reproduziveis unicamente pelo Git.
 # exclusoes:
-#   lightnvr/var-log            - logs do NVR (descartaveis)
-#   kuma error.log              - 146 MiB+, log regeneravel
-#   *.bak-* / *.backups         - copias internas do propio lightnvr.db (160MiB)
-#   gravity*/pihole-FTL*        - dbs regeneraveis pelo Pi-hole
-#   www do lightnvr             - interface web, reproduzida pela imagem
-#   *.log                       - logs (descartaveis)
+#   database/ do lightnvr        - banco ATIVO em voo NAO e fonte; a fonte e
+#                                  o snapshot consistente em /var/backups/lightnvr
+#   lightnvr/var-log             - logs do NVR (descartaveis)
+#   kuma error.log               - 146 MiB+, log regeneravel
+#   *.bak-* / *.backups          - copias internas do propio lightnvr.db (160MiB)
+#   *.tmp                        - artefatos temporarios de snapshot
+#   gravity*/pihole-FTL*         - dbs regeneraveis pelo Pi-hole
+#   www do lightnvr              - interface web, reproduzida pela imagem
+#   *.log                        - logs (descartaveis)
 #   .git, __pycache__, *.pyc    - repos internos / artefatos Python
 #   var/log/*, crash, sessions  - estado temporario do lightnvr
 if ! restic backup \
@@ -87,9 +122,11 @@ if ! restic backup \
     --verbose 1 \
     --exclude '/opt/docker/data/lightnvr/var-log/' \
     --exclude '/opt/docker/data/lightnvr/var-lib/lightnvr/www/' \
+    --exclude '/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/' \
     --exclude '/opt/docker/data/management/uptime-kuma/error.log' \
     --exclude '*.bak-*' \
     --exclude '*.backups' \
+    --exclude '*.tmp' \
     --exclude 'gravity.db' \
     --exclude 'gravity_old.db' \
     --exclude 'gravity.db-journal' \
@@ -109,6 +146,7 @@ if ! restic backup \
     /opt/docker \
     /opt/scripts \
     /opt/reports \
+    /var/backups/lightnvr \
     /etc/cron.d \
     /etc/systemd/system/homelab-health.timer \
     /etc/systemd/system/homelab-health.service \

@@ -431,6 +431,49 @@ else
   fi
 fi
 
+# ------------------------------------------------------------ SNAPSHOT NVR ---
+# Etapa 31.5: snapshot consistente do lightnvr.db (SQLite Backup API).
+# O script lightnvr-db-snapshot.sh grava o stamp e valida integridade antes de
+# publicar; aqui apenas conferimos "frescor + presenca + tamanho" (checagem
+# simples, nao re-rodamos integrity_check a cada 5 min em 95 MiB).
+# Limites iguais aos do restic: WARN 28h, CRIT 52h (timer diario ~05:29).
+{
+  echo; echo "## SNAPSHOT LIGHTNVR (db consistente)"
+  echo -n "  ultimo snapshot marcado: "
+  if [ -f "$STATE_DIR/state/lightnvr-db-snapshot-last" ]; then
+    LN_TS=$(cat "$STATE_DIR/state/lightnvr-db-snapshot-last")
+    LN_AGE=$(( $(date +%s) - LN_TS ))
+    printf '%s ago (%s)\n' "$(date -u -d "@$LN_TS" '+%Y-%m-%d %H:%M:%SZ' 2>/dev/null || echo "$LN_TS")" \
+      "$(printf '%dh%02dm' $((LN_AGE/3600)) $(((LN_AGE%3600)/60)))" >> "$TMP"
+  else
+    echo "ausente (nenhum snapshot lightnvr registrado)" >> "$TMP"
+  fi
+  LN_NUM=$(ls -1 /var/backups/lightnvr/lightnvr-*.db 2>/dev/null | wc -l)
+  echo "  arquivos em /var/backups/lightnvr: $LN_NUM" >> "$TMP"
+} >> "$TMP"
+LN_TS=""
+if [ -f "$STATE_DIR/state/lightnvr-db-snapshot-last" ]; then
+  LN_TS=$(cat "$STATE_DIR/state/lightnvr-db-snapshot-last" 2>/dev/null || echo "")
+fi
+if [ -z "$LN_TS" ] || ! echo "$LN_TS" | grep -qE '^[0-9]+$'; then
+  cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db: sem registro de ultimo sucesso"
+elif [ "$LN_NUM" -eq 0 ]; then
+  cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db: diretorio sem arquivos de snapshot"
+else
+  LN_NEW=$(ls -t /var/backups/lightnvr/lightnvr-*.db 2>/dev/null | head -1)
+  LN_SZ=$([ -f "$LN_NEW" ] && stat -c %s "$LN_NEW" 2>/dev/null || echo 0)
+  LN_AGE=$(( $(date +%s) - LN_TS ))
+  if [ "$LN_SZ" -lt 1000000 ]; then
+    cond WARN lightnvr_db_snapshot "Snapshot lightnvr.db mais recente suspeito (${LN_SZ} B < 1 MiB)"
+  elif [ "$LN_AGE" -gt 187200 ]; then
+    cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db: ultimo ha $((LN_AGE/3600))h (> 52h)"
+  elif [ "$LN_AGE" -gt 100800 ]; then
+    cond WARN lightnvr_db_snapshot "Snapshot lightnvr.db: ultimo ha $((LN_AGE/3600))h (> 28h)"
+  else
+    cond OK lightnvr_db_snapshot "Snapshot lightnvr.db: ultimo ha $((LN_AGE/3600))h$(( (LN_AGE%3600)/60 ))m, ${LN_SZ} B"
+  fi
+fi
+
 # --------------------------------------------------------------- RESULTADO -
 STATUS="OK"; [ "$WORST" -eq 1 ] && STATUS="WARN"; [ "$WORST" -eq 2 ] && STATUS="CRIT"
 {

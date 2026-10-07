@@ -207,13 +207,14 @@ arquivo principal, então é possível reduzir a frequência dos backups por
 serviço — avaliar quando a automação principal for criada. Não remover
 os scripts: servem de restauração rápida por serviço.
 
-> **Lacuna registrada (Etapa 31.4):** o **LightNVR segue sem backup de banco
-> consistente** — o restic captura o `lightnvr.db` (SQLite/WAL) como arquivo em
-> voo. Proposta A/B (snapshot online via `sqlite3 .backup` em imagem Docker, ou
-> cópia fria com `docker stop` curto) documentada em `stacks/lightnvr/README.md`
-> e `docs/stages/031` §12.7 — **não implementada** (requer aprovação). Ao
-> padronizar os backups por serviço, incluir o LightNVR neste padrão
-> (`backups/lightnvr/`).
+> **Lacuna FECHADA (Etapa 31.5):** o LightNVR passou a ter **snapshot
+> consistente** do `lightnvr.db` via **SQLite Online Backup API**
+> (`/var/backups/lightnvr/lightnvr-*.db`, retenção local 3, timer diário
+> 05:29) — o restic usa essa fonte e **aborta sem snapshot recente**; restore
+> via restic **ENSAIADO** (`integrity_check=ok`). O `database/` ativo está fora
+> do source do restic. Ao padronizar os backups por serviço, manter o padrão
+> `backups/lightnvr/` acima (a localização é `/var/backups/lightnvr/`).
+> Detalhes em `docs/stages/031.5-lightnvr-db-backup.md`.
 
 ---
 

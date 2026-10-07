@@ -51,6 +51,7 @@ relatórios em `/opt/reports/` (`etapa-NN-*.txt`).
   | 31.2 | **Fechamento do off-site + recuperação independente + auditoria final** | `docs/stages/031-backup-offsite.md` §12.5 (**BLOQUEADA/PARCIAL**: sans destino off-site real — entregue recomendação de destino, nível de comprovação em REBUILD, distinção local/remoto) |
   | 31.3 | **Correção do runbook + auditoria das fontes de backup + preparação do off-site** | `docs/stages/031-backup-offsite.md` §12.6 (**CONCLUÍDA** — matriz Git×restic×legado, restore corrigido, lacunas kiosk/`/usr/local/sbin`/lightnvr.db documentadas; off-site **continua bloqueado**) |
   | 31.4 | **Fechamento das lacunas de recuperação: kiosk, scripts de host e consistência do runbook** | `docs/stages/031-backup-offsite.md` §12.7 (**CONCLUÍDA** — estado do host versionado em `host/` (kiosk + `/usr/local/sbin`), matriz final e classificação em REBUILD, diagnóstico LightNVR sem implementação; off-site **continua bloqueado**) |
+  | 31.5 | **Backup consistente e recuperação do LightNVR DB** | `docs/stages/031.5-lightnvr-db-backup.md` (**CONCLUÍDA** — snapshot via SQLite Online Backup API + timer 05:29 + health-check; restic passa a usar `/var/backups/lightnvr` e **aborta sem snapshot recente**; restore via restic **ENSAIADO** com `integrity_check=ok`; off-site **continua bloqueado**) |
 
 Etapas **anteriores à 01** e eventuais lacunas em 01:
 

@@ -76,11 +76,12 @@ RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
   manual** (contém BasicAuth/ordem da grade — nunca versionar).
 - **CA do host** (`/usr/local/share/ca-certificates/home.arpa.crt`): derivar de
   `/opt/docker/certs/local/home.arpa.crt` (restic) + `update-ca-certificates`.
-- **LightNVR**: não há tar por serviço **consistente**; o restic captura o
-  `lightnvr.db` (SQLite, **WAL em voo**, ~94 MiB) como **arquivo** — restaurar
-  e **validar o banco** após o rebuild. Diagnóstico + proposta da 31.4:
-  **sem implementação** (ver `stacks/lightnvr/README.md` e `docs/stages/031`
-  §12.7). Restore do db **nunca ensaiado** → **NÃO TESTADO**.
+- **LightNVR (banco)**: snapshots consistentes em `/var/backups/lightnvr/`
+  (`lightnvr-*.db`, via **SQLite Online Backup API**, Etapa 31.5) e no restic
+  (fonte `/var/backups/lightnvr`; o `database/` ativo NÃO é mais fonte). O
+  `backup-restic.sh` aborta sem snapshot recente (≤26 h). **Restore ENSAIADO**
+  (snapshot → restic → restore → `integrity_check=ok`) — procedimento em
+  `docs/stages/031.5-lightnvr-db-backup.md` §7.
 
 ---
 
@@ -297,14 +298,15 @@ servidor VPN e validar o túnel — ainda **sem** recuperação automatizada.
 - **Estado do host** (`host/` — kiosk + `/usr/local/sbin`): **versionado no Git
   desde a Etapa 31.4**, mas a **instalação em host novo é NÃO TESTADA**
   (procedimento em `host/README.md`).
-- **`lightnvr.db`**: sem snapshot consistente por serviço (restic captura o
-  **arquivo** WAL em voo). O restore do db **jamais foi ensaiado** →
-  **NÃO TESTADO** (diagnóstico + proposta na 31.4, sem implementação).
+- **`lightnvr.db`**: **RESOLVIDO na Etapa 31.5** — snapshot consistente
+  (`/var/backups/lightnvr/lightnvr-*.db`, SQLite Online Backup API) + restic
+  (fonte `/var/backups/lightnvr`; banco ativo fora). Restore **ENSAIADO**
+  (integrity_check=ok). Procedimento: `docs/stages/031.5-lightnvr-db-backup.md`.
 - Perfil do Chromium do kiosk: **recriação manual** (BasicAuth + ordem da grade).
 - `cam-02` (.14) em lockout: requer probe RTSP manual.
 - Canal externo de alertas: não configurado (local-only).
 
 > Itens **PROCEDIMENTO DOCUMENTADO — SEM EVIDÊNCIA DE EXECUÇÃO**: fluxo de
 > "máquina nova a partir do off-site" (`REBUILD.md`), instalação do estado do
-> host (`host/README.md`) e rotina futura de snapshot consistente do
-> `lightnvr.db` (proposta — não executada).
+> host (`host/README.md`). O snapshot consistente do `lightnvr.db` deixou de
+> estar nesta lista (Etapa 31.5 — execução real comprovada).

@@ -76,6 +76,12 @@ systemctl status backup-restic.timer     # diario 05:37
 RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password restic -r /var/backups/restic snapshots
 RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password restic -r /var/backups/restic restore latest --target /tmp/restore-test
 
+# Snapshot consistente do banco do LightNVR (Etapa 31.5) -> /var/backups/lightnvr
+/opt/docker/scripts/lightnvr-db-snapshot.sh   # snapshot + integrity_check + retencao 3
+systemctl status lightnvr-db-snapshot.timer   # diario 05:29 (antes do restic 05:37)
+# O backup-restic.sh ABORTA se nao houver snapshot recente (<= 26h);
+# restaurar o db: ver docs/stages/031.5-lightnvr-db-backup.md §7.
+
 # Units systemd versionadas (Etapa 31.1) -> systemd/ (sem secrets)
 diff -q /etc/systemd/system/backup-restic.service systemd/backup-restic.service   # sincronia host <-> repo
 diff -q /etc/systemd/system/backup-restic.timer  systemd/backup-restic.timer
@@ -102,9 +108,10 @@ nft list ruleset            # leitura; aplicar exige cuidado
   `data/pihole/dnsmasq/99-local.conf`).
 - Documentação: toda mudança de infra → `CHANGELOG.md` + doc afetado; manter
   `README-DOCUMENTATION.md` (índice) coerente. Nunca incluir segredos.
-- Timers: `homelab-health.timer` (5 min), `lightnvr-storage-guard.timer` e
-  `backup-restic.timer` (diário 05:37, backup regional cifrado; ver
-  `docs/stages/031-backup-offsite.md`).
+- Timers: `homelab-health.timer` (5 min), `lightnvr-storage-guard.timer`,
+  `lightnvr-db-snapshot.timer` (diário 05:29 — snapshot consistente do
+  `lightnvr.db`, Etapa 31.5) e `backup-restic.timer` (diário 05:37, backup
+  regional cifrado; ver `docs/stages/031-backup-offsite.md`).
 - O Docker só sobe **após** o mount do HDD do NVR (drop-in
   `/etc/systemd/system/docker.service.d/10-lightnvr-mount.conf`, apenas `After=`);
   **não** trocar por `RequiresMountsFor` (faria o Docker inteiro falhar sem o HDD).

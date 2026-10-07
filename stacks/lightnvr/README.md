@@ -176,38 +176,28 @@ servidor sem alterar os assets embutidos na imagem (prática **não** adotada).
 - **Gravações NÃO são backup** — são retenção operacional no HD. Preservação de
   evidências exigiria política específica futura. Nunca copiar 1 TB para o SSD.
 
-## Banco de dados (`lightnvr.db`) — diagnóstico (Etapa 31.4, §7)
+## Banco de dados (`lightnvr.db`) — implementado (Etapa 31.5, §31.5)
 
 - **Localização real:** `/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/lightnvr.db`.
-- **Formato:** SQLite, **modo WAL**. Tamanho: 94 654 464 B (~94 MiB); arquivos
-  auxiliares ativos: `lightnvr.db-wal` (~4,7 MiB) e `lightnvr.db-shm` (32 KiB),
-  com mtime mudando continuamente (metadados de gravação/streams).
-- **Frequência de alteração:** contínua (WAL); o `lightnvr.db` cresce a cada dia
-  (principal consumidor do repositório restic).
-- **Não há `sqlite3` instalado no host.** O LightNVR **não** expõe API própria de
-  backup consistente conhecida; o diretório `database/lightnvr.db.backups/`
-  (`*.sqlite3`) **parou de ser preenchido em 2026-10-03 04:55** — não depender
-  dele como fonte.
-- **Estado atual:** o **restic captura uma cópia de arquivo em voo** (WAL) —
-  **arquivo copiado ≠ backup consistente**. Não existe **tar por serviço**
-  (diferente do HA/Kuma, que têm `.backup` SQLite online). O **restore do db
-  jamais foi ensaiado** → **NÃO TESTADO** (classificação 🔴 na matriz de
-  `REBUILD.md`).
-- **Proposta registrada, NÃO implementada** (requer aprovação — toca rotina
-  ativa; per spec §7/§16 desta etapa apenas diagnosticar):
-  - **A — online, sem parada:** rodar `sqlite3 "<db>" ".backup <arquivo>"` (ou
-    `VACUUM INTO`) via imagem Docker com `sqlite3`, volume do db **read-only**,
-    gerando snapshot consistente → empacotar em tar por serviço
-    (`backups/lightnvr/`), como os demais.
-  - **B — com parada (janela segura):** `docker stop lightnvr` → cópia fria do
-    db (WAL já incorporado no close) → `docker start`. Impacto: gravação pausa
-    por segundos; risco: nenhum ao arquivo.
-  - **Critério de sucesso:** `PRAGMA integrity_check` = ok no `.backup`/cópia,
-    sem `-wal`/`-shm` residual, e um **teste de restore real** (em `/tmp`, com o
-    container parado) antes de adotar. **Rollback:** a rotina nova **só copia**;
-    nunca modifica o db ativo.
-- Documentação correlata: `docs/stages/031-backup-offsite.md` §12.7, `REBUILD.md`
-  (matriz final), `RECOVERY.md` §13.
+- **Formato:** SQLite, **modo WAL** (`wal_autocheckpoint=1000`, `page_size=4096`,
+  `synchronous=2`). Tamanho: ~95 MiB; auxiliares ativos `-wal` (~4,7 MiB) e
+  `-shm` (32 KiB) com mtime mudando continuamente **apenas** por acesso do
+  `lightnvr` (câmeras gravam o tempo todo). **65 tabelas**, 191 índices.
+- **Consistência (RESOLVIDO):** o restic **não copia mais o `lightnvr.db` em
+  voo**. A Etapa 31.5 criou o snapshot consistente via **SQLite Online Backup
+  API**: `/opt/docker/scripts/lightnvr-db-snapshot.sh` produz
+  `/var/backups/lightnvr/lightnvr-<ts>.db` (com `PRAGMA integrity_check=ok`,
+  `journal_mode=DELETE` autônomo), o `backup-restic.sh` **aborta sem snapshot
+  recente (≤26 h)** e a fonte é `/var/backups/lightnvr`. **Prova real:**
+  snapshot → restic → restore → `integrity_check=ok` (65 tabelas/191 índices,
+  `streams=10`, `users=1`). **Restore ENSAIADO** → 🟢 na matriz de `REBUILD.md`.
+- **Automação:** `lightnvr-db-snapshot.timer` diário 05:29 (antes do restic
+  05:37); retenção local 3 (limpeza automática); monitorado por
+  `health-check.sh` (`lightnvr_db_snapshot`, WARN >28 h / CRIT >52 h).
+- **Gravações NÃO são backup** (§28 acima) — apenas metadados do app entram no
+  backup (ver seção Backup).
+- Documentação correlata: `docs/stages/031.5-lightnvr-db-backup.md`,
+  `REBUILD.md` (matriz final), `RECOVERY.md` §13.
 
 ## Validação pós-boot (drop-in do Docker)
 

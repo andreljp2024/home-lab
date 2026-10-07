@@ -399,3 +399,16 @@ rollback atual é a chamada direta a `net-rollback-254.sh`). Registrado em
 
 **Pendência que permanece (fora do escopo):** **off-site** (A1) — BLOQUEADO;
 a próxima etapa será definida a partir desta auditoria (não iniciar aqui).
+
+---
+
+### Transição 31.4 → 31.5 (2026-10-07)
+
+A proposta A (snapshot online, sem parada) foi **implementada e comprovada na
+Etapa 31.5** (`docs/stages/031.5-lightnvr-db-backup.md`): snapshot consistente
+via **SQLite Online Backup API** (python3 do host, leitura só) →
+`/var/backups/lightnvr/lightnvr-*.db`; restic agora usa essa fonte **e aborta
+sem snapshot recente**; restore via restic **ENSAIADO** (`integrity_check=ok`,
+65 tabelas/191 índices). A opção B (frio, com parada) ficou como **fallback
+documentado** apenas. `REBUILD.md` (matriz LightNVR 🔴→🟢) e `RECOVERY.md` §13
+atualizados. Off-site (A1) **continua o único 🔴**.

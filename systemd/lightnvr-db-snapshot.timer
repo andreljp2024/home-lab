@@ -1,0 +1,15 @@
+[Unit]
+Description=Disparo diario do snapshot consistente do banco do LightNVR — Etapa 31.5
+After=homelab-health.timer backup-restic.timer backup-home-server.timer
+
+[Timer]
+# 05:29 gera o snapshot ANTES do backup-restic (05:37), que o consome como
+# fonte do banco (a copia em voo do lightnvr.db nao e mais usada).
+# RandomizedDelaySec=60 termina antes das 05:31 — sem colisao com o restic.
+OnCalendar=*-*-* 05:29:00
+Persistent=true
+RandomizedDelaySec=60
+Unit=lightnvr-db-snapshot.service
+
+[Install]
+WantedBy=timers.target

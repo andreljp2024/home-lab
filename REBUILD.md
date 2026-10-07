@@ -38,7 +38,7 @@ Fonte real por arquivo/dado (inspecionado em 2026-10-07 — `git ls-files`,
 | Config borda Traefik (`*.ymls`, `tls.yml`) | `configs/traefik/dynamic/` | Git (sem `.htpasswd`) + restic (com) | ✅ | parcial | ✅ | `.htpasswd` só restic/legado |
 | HAs dados `.storage`, auth | `data/automation/homeassistant/` | **Restic** (arquivo) + **tar por serviço** (consistente) | ✅ | ❌ | ✅ | **db bruto restic = WAL em voo**; usar `ha-config-*.tar.gz` p/ dados |
 | Uptime Kuma | `data/management/uptime-kuma/` | Restic + **tar por serviço** | ✅ | ❌ | ✅ | `kuma.db` consistente via `.backup` do script |
-| LightNVR config + db | `data/lightnvr/` | **Restic + legado** (no `var-log`/`www` excluídos) | ✅ | ❌ | ✅ | **sem backup consistente do `lightnvr.db`** (lacuna §F3) |
+| LightNVR config + db | `data/lightnvr/` | **Restic + snapshot consistente** (Etapa 31.5; `database/` ativo fora do restic) | ✅ | ❌ | ✅ | **snapshot `lightnvr-*.db` via Backup API** — restore **ENSAIADO** (integrity ok) |
 | Pi-hole (config) | `data/pihole/config/` | Restic + legado | ✅ | ❌ | ✅ | `gravity.db`/`FTL.db` regeneráveis → excluídos por design |
 | Mosquitto (`conf`,`acl`,`passwd`) | `config/automation/mosquitto/` | Git (`conf`) + restic (todos) + tar mosquitto | ✅ | parcial | ✅ | `passwd`/`acl` só restic/legado (Git ignora) |
 | ESPHome (YAML+secrets) | `data/automation/esphome/` | Restic + legado + tar esphome | ✅ | ❌ | ✅ | cache `.esphome` excluído (regenerável) |
@@ -52,13 +52,13 @@ Fonte real por arquivo/dado (inspecionado em 2026-10-07 — `git ls-files`,
 | **Console local (kiosk)** — unit + scripts + autologin + dotfiles + Fluxbox | `/etc/systemd/system/homelab-kiosk.service`, `…/getty@tty1.service.d/autologin.conf`, `/usr/local/sbin/homelab-kiosk-x11`, `/usr/local/bin/homelab-kiosk`, `/usr/local/bin/homelab-display`(+links), `/home/andreljp/{.xinitrc,.bash_profile,.fluxbox/*}` | **Git `host/`** (Etapa 31.4 — declarativo) | ❌ | ❌ | ❌ | Instalação **NÃO TESTADA** pós-desastre (🟡); perfil Chromium e CA do host = recriação manual |
 | **Scripts de rede/IP `.254` + boot** | `/usr/local/sbin/net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh` | **Git `host/`** (Etapa 31.4 — declarativo) | ❌ | ❌ | ❌ | Ferramentas de manutenção; **NÃO** executar no boot; instalação NÃO TESTADA (🟡) |
 
-**Conclusão da matriz (atualizada na Etapa 31.4):** tudo que é **dado de
+**Conclusão da matriz (atualizada na Etapa 31.4/31.5):** tudo que é **dado de
 aplicação** tem fonte em Restic/legado/tar; o que é **arquivo de construção
 reproduzível** tem fonte no Git — a partir da 31.4 **inclui o estado do host**
-(`host/`: kiosk + `/usr/local/sbin`). As lacunas reais **restantes** são o
+(`host/`: kiosk + `/usr/local/sbin`). A lacuna real **restante** é o
 **perfil do Chromium** do kiosk (contém BasicAuth/ordem da grade — recriação
-manual, nunca versionar) e o **snapshot consistente do `lightnvr.db`**
-(diagnóstico na 31.4, §7 — sem implementação).
+manual, nunca versionar); o **snapshot consistente do `lightnvr.db`** foi
+**implementado e comprovado na Etapa 31.5** (🟢).
 
 ## Em uma máquina nova — de onde vem cada coisa (Etapa 31.4, §11)
 
@@ -70,7 +70,7 @@ manual, nunca versionar) e o **snapshot consistente do `lightnvr.db`**
 | 4 | **O que vem dos backups específicos de serviço?** | **Bancos consistentes**: `backups/homeassistant/ha-config-*.tar.gz` (HA `.backup`), `backups/uptime-kuma/*` (Kuma `.backup`), `backups/mosquitto/*`, `backups/esphome/*`. Para **dados** de HA/Kuma **use sempre o tar por serviço**, não o db bruto do restic. |
 | 5 | **O que precisa ser recriado manualmente?** | Perfil do Chromium do kiosk (`~/.config/chromium-kiosk/` — login/ordem da grade); CA do host (`/usr/local/share/ca-certificates/`) derivar de `certs/local/home.arpa.crt`; segredos não versionados (falta uma credencial RTSP/câmera, senha admin do painel, etc.); gravações do NVR (vazio). |
 | 6 | **O que depende de credencial externa?** | Senha do repo restic (papel/gestor), credenciais do destino off-site (**inexistente**), RTSP das câmeras, senhas dos serviços, chaves SSH, passphrase LUKS. |
-| 7 | **O que ainda não foi testado?** | Instalação do estado do host (`host/`) em máquina nova (🟡); reconstrução completa (🔴); recuperação **off-site** (🔴 — não existe destino); restore do `lightnvr.db` (nunca ensaiado). |
+| 7 | **O que ainda não foi testado?** | Instalação do estado do host (`host/`) em máquina nova (🟡); reconstrução completa (🔴); recuperação **off-site** (🔴 — não existe destino). O restore do `lightnvr.db` passou a ser **ENSAIADO** na Etapa 31.5 (🟢). |
 
 ## Matriz final de recuperação (Etapa 31.4, §13)
 
@@ -90,7 +90,7 @@ manual, nunca versionar) e o **snapshot consistente do `lightnvr.db`**
 | Mosquitto | `config/automation/mosquitto` | ⚠︎ (`conf`) | ✅ | ✅ | ✅ `mosquitto/` | — | ✅ (Etapa 24) | 🟢 |
 | ESPHome | `data/automation/esphome` + YAMLs | ⚠︎ | ✅ | ✅ | ✅ `esphome/` | — | ✅ (Etapa 17) | 🟢 |
 | Uptime Kuma | `data/management/uptime-kuma` | ❌ | ✅ (db em voo) | ✅ | ✅ `uptime-kuma/` (`.backup` consistente) | — | ✅ (integrity OK) | 🟢 |
-| LightNVR | `data/lightnvr` (db ~94 MiB, SQLite/WAL) | ❌ | ✅ (**arquivo bruto, sem snapshot**) | ✅ | ❌ **sem tar** | — | ⚠︎ **NUNCA testado restore** | 🔴 |
+| LightNVR | `data/lightnvr` (db ~95 MiB, SQLite/WAL) | ❌ | ✅ (**snapshot consistente** `lightnvr-*.db`, Etapa 31.5) | ✅ | ✅ `lightnvr/` (snapshot) | — | ✅ (integrity + restore ENSAIADO) | 🟢 |
 | Scripts host (`/usr/local/sbin`) | `net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh`, `homelab-kiosk-x11` | ✅ **`host/` (31.4)** | ❌ | ❌ | — | — | ⚠︎ instalação NÃO testada | 🟡 |
 | Kiosk (cadeia completa) | `homelab-kiosk.service`, `getty@tty1…/autologin.conf`, `~/.xinitrc`, `~/.bash_profile`, `.fluxbox/*`, `homelab-kiosk`, `homelab-display`+links | ✅ **`host/` (31.4)** | ❌ | ❌ | — | perfil `chromium-kiosk` + CA | ⚠︎ instalação NÃO testada | 🟡 |
 | Systemd (units custom) | `backup-restic.*` → Git; demais → restic/legado | ✅ (backup-restic) | ✅ | ⚠︎ (parcial) | — | — | ✅ (`verify`) | 🟢/🟡 |
@@ -115,9 +115,9 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
   pós-desastre, rede/IP `.254`.
 - 🟠 **RECONSTRUÇÃO MANUAL**: perfil `~/.config/chromium-kiosk/` (login/grade),
   CA do host (derivável), gravações do NVR (perda), segredos não cobertos.
-- 🔴 **LACUNA CRÍTICA**: **`lightnvr.db` sem snapshot consistente** (restic
-  captura arquivo WAL em voo, restore jamais testado) e **off-site inexistente**
-  (3-2-1 = 0 cópia externa).
+- 🔴 **LACUNA CRÍTICA**: apenas o **off-site inexistente** (3-2-1 = 0 cópia
+  externa) — o `lightnvr.db` deixou de ser lacuna na **Etapa 31.5**
+  (snapshot consistente + restore ensaiado, 🟢).
 
 ## Pré-requisitos
 
@@ -205,8 +205,10 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 | `getty@tty1.service.d/autologin.conf` | **Git** `host/kiosk/getty-tty1-autologin.conf` | `install -m 644 -D` no drop-in dir | 644 | idem | (autologin) | agetty/`loginctl` | autologin do kiosk |
 
 > Units do host instaladas: `homelab-health.timer`(5min),
-> `lightnvr-storage-guard.timer`(2min), `backup-restic.timer`(diário 05:37).
-> `backup-restic.service` NÃO é capturado pelo restic (origem Git) — ver tabela.
+> `lightnvr-storage-guard.timer`(2min), `backup-restic.timer`(diário 05:37),
+> `lightnvr-db-snapshot.timer`(diário 05:29, Etapa 31.5).
+> `backup-restic.service`/`lightnvr-db-snapshot.*` NÃO são capturados pelo
+> restic (origem Git) — ver tabela.
 
 ## 3. Restaurar serviços
 
@@ -217,8 +219,10 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 3. Restaurar dados persistentes: usar os **tars por serviço** para bancos
    consistentes (`backups/homeassistant/*`, `backups/uptime-kuma/*`,
    `backups/mosquitto/*`, `backups/esphome/*`) e o restic p/ arquivos/config.
-4. **LightNVR**: como não há tar por serviço, restaurar `data/lightnvr/` do
-   restic (db com WAL; ver Lacuna F3 — sem snapshot consistente).
+4. **LightNVR**: restaurar o banco a partir do **snapshot consistente**
+   (`/var/backups/lightnvr/lightnvr-*.db` ou via restic — Etapa 31.5, teste
+   ensaiado; ver `docs/stages/031.5-lightnvr-db-backup.md` §7) e demais
+   `data/lightnvr/` do restic.
 5. Restaurar/secrets já cobertos pelo `restic restore` (§2.2); reconfigurar
    credenciais que **não** estão em nenhum backup: **câmeras (RTSP)**,
    **senhas HA/Admin/Traefik/painel** e **chaves SSH**.
@@ -264,13 +268,13 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
   `dhcpcd.conf`, `ssh/sshd_config(.d)`, `docker/daemon.json`, `sysctl.d/*`,
   `default/grub`, `logrotate.d/*`, `lvm/lvmlocal.conf` — **só** no tar legado
   (`backups/system/etc/`), **não** no restic nem no Git.
-- **Snapshot consistente do `lightnvr.db`**: o restic captura o arquivo bruto
-  (modo WAL em execução) — não há tar por serviço que gere `.backup`/SQLite
-  online como HA e Uptime Kuma. A 31.4 **diagnosticou** (SQLite, WAL ativo,
-  ~94 MiB, sem snapshot consistente) e registrou a **proposta** de backup
-  consistente (`sqlite3 .backup` online / exportação da própria aplicação) —
-  **sem implementação** (toca rotina ativa; ver `docs/stages/031` §12.7 e
-  `stacks/lightnvr/README.md`). Tratar a restauração como **ponto a validar**.
+- **Snapshot consistente do `lightnvr.db`**: **RESOLVIDO na Etapa 31.5** — o
+  restic agora usa o snapshot consistente (`/var/backups/lightnvr/lightnvr-*.db`
+  via **SQLite Online Backup API**, `integrity_check=ok`) e o `database/` ativo
+  está **fora** do source; `backup-restic.sh` **aborta sem snapshot recente**; o
+  restore foi **ensaiado** (restic → `integrity_check=ok`). Ver
+  `docs/stages/031.5-lightnvr-db-backup.md` e `stacks/lightnvr/README.md`.
+  Tratar a restauração como **procedimento comprovado**.
 
 ## Tempo estimado
 

@@ -4,6 +4,48 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.5] — 2026-10-07 — Backup consistente e recuperação do LightNVR DB — CONCLUÍDA (off-site continua bloqueado)
+
+- **Objetivo**: eliminar a cópia "em voo" (WAL) do `lightnvr.db` e entregar
+  snapshot consistente + restore comprovado (spec `/tmp/contiinua6.txt`),
+  **sem off-site** (permanece bloqueado).
+- **Inspeção (leitura somente)**: `lightnvr.db` 95 191 040 B (~94,9 MiB) em
+  SQLite **WAL** ativo (container v0.42.9 `healthy`); SQLite embutido 3.53.4
+  (container) × 3.46.1 (host, via `python3`); 65 tabelas, 191 índices;
+  `lightnvr.db.backups/` do app parado desde 2026-10-03 (não depender).
+- **Estratégia A escolhida** — **SQLite Online Backup API** (`Connection.backup()`,
+  leitura read-only, sem parar o container). VACUUM INTO (B) descartada por
+  custo; frio com `docker stop` (C) = **fallback documentado**; nativa (D)
+  inexistente na 0.42.9.
+- **`scripts/lightnvr-db-snapshot.sh`** (novo): `flock` + nice/ionice +
+  `quick_check`/`integrity_check` + `journal_mode=DELETE` + publicação **atômica**
+  (`os.replace`, nunca expõe parcial) + retenção local **3** + stamp; falha →
+  `exit≠0` sem atualizar stamp.
+- **`scripts/backup-restic.sh`** (alterado): **exige snapshot recente (≤26 h) e
+  aborta (`exit 1`) sem ele**; adiciona fonte `/var/backups/lightnvr`;
+  exclui `--exclude '.../data/database/'` (banco ativo fora) e `*.tmp`.
+- **Automação**: `systemd/lightnvr-db-snapshot.{service,timer}` (diário **05:29**,
+  `Persistent`+`RandomizedDelaySec=60`, hardening idêntico ao `backup-restic`)
+  instaladas no host e **byte-idênticas** ao repo; ordenação garante snapshot
+  antes do restic (05:37).
+- **Monitoramento**: `health-check.sh` — novo bloco `## SNAPSHOT LIGHTNVR` e
+  condição `lightnvr_db_snapshot` (WARN >28 h / CRIT >52 h, presença e tamanho
+  mínimo do snapshot).
+- **Prova real (evidência)**: snapshot manual 8,7 s (`integrity_check=ok`, gravações
+  continuam) → snapshot script 95 272 960 B → restore direto `/tmp`
+  (`integrity_check=ok`, 65 tabelas/191 índices, streams=10/users=1) → restic
+  `030a4bcc` (`database/` fora; `restic check` OK) → **restore via restic** →
+  `integrity_check=ok`. LightNVR `healthy` durante toda a etapa.
+- **Docs**: novo `docs/stages/031.5-lightnvr-db-backup.md`; `REBUILD.md`
+  (matriz LightNVR 🔴→🟢, lacuna crítica §F3 fechada), `RECOVERY.md` (§13),
+  `README-DOCUMENTATION.md` (índice/pendência), `ROADMAP.md` (linha 31.5),
+  `systemd/README.md`, `stacks/lightnvr/README.md`, `backups/PLANO-EVOLUCAO.md`,
+  `docs/stages/031` §12.7 (transição 31.5).
+- **Auditoria**: `check-secrets.sh` OK; `bash -n`; `systemd-analyze verify`;
+  `restic check`; `git status` limpo após commit/push (hash no rodapé do
+  relatório `/opt/reports/etapa-315-contiinua6.md`).
+- **Pendência que permanece**: **off-site (A1)** — BLOQUEADO (sem destino).
+
 ## [Etapa 31.4] — 2026-10-07 — Fechamento das lacunas de recuperação, kiosk, scripts de host e consistência do runbook — CONCLUÍDA (off-site continua bloqueado)
 
 - **Objetivo**: auditar e fechar as lacunas encontradas na 31.3 sem criar o
