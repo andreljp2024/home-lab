@@ -4,6 +4,40 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [A1 — revisão 2] — 2026-10-07 — spec `/tmp/contiinua12.txt` — 🔴 BLOQUEADA (mantido)
+
+- **Objetivo**: revisão da A1 com as fases novas do spec: benchmark das
+  estratégias restic, auditoria de credenciais em `/opt/reports` e correção da
+  nomenclatura 31.1. **Sem destino/credencial remota** (reinspeção confirmou:
+  sem NFS/SFTP/S3/B2/R2/Wasabi, sem `rclone`, sem VPS, sem credencial de
+  backup) → **nada foi ativado; A1 continua 🔴 BLOQUEADA**.
+- **Benchmark (§12)** em `/tmp` com repos temporários (removidos), fonte =
+  snapshot LightNVR 102 MiB / snapshot local mais recente:
+  **A — backup direto** `restic backup` → 11 s / 81 MiB pico / 102 MiB;
+  **B — `restic copy`** → 46 s / 131 MiB pico / 416 MiB (169 MiB packed,
+  1.193 blobs). **Decisão: Estratégia A — backup remoto direto ao 2º repo
+  independente** (custo equivalente; B depende do repo local íntegro antes da
+  cópia, fere a independência §22; A reusa o padrão validado de
+  `backup-restic.sh`); `restic copy` fica como alternativa documentada.
+- **Auditoria `/opt/reports` (§10)**: 6 relatórios da Etapa 11 com **12
+  ocorrências de credencial RTSP ao vivo** (a redação da Etapa 25 cobria outros
+  arquivos) → **redigidas no host (12 → 0)**; validade **NÃO TESTADA** (evitar
+  login/lockout da `cam-02`); **rotação = requisito M4**; verificado que
+  `go2rtc.yaml` (runtime) está em `data/` gitignored — **0 credenciais RTSP em
+  arquivos versionados**; relatórios permanecem no restic cifrado, sem
+  credencial viva.
+- **Nomenclatura 31.1 (§27)**: títulos ajustados para "preparação/hardening da
+  ativação" em `ROADMAP.md` (linha da tabela) e `CHANGELOG.md` (entrada
+  original) — histórico preservado; nenhuma fonte declarava 31.1 concluída.
+- **Docs**: `backups/PLANO-EVOLUCAO.md` (seção "Revisão 2");
+  `docs/stages/031-backup-offsite.md` **§12.9**; `ROADMAP.md` (item A1);
+  `README-DOCUMENTATION.md` + `SECURITY.md` (redação RTSP re-verificada).
+- **Nenhum componente operacional tocado** (scripts/units/timers/restic
+  intocados). Testes: `check-secrets.sh` OK; `git diff --check` OK.
+- **A1 NÃO é declarada concluída** (§31 do spec): restore remoto,
+  independência do host e 3-2-1 **NÃO COMPROVADOS**. Relatório:
+  `/opt/reports/etapa-A1-contiinua12.md`.
+
 ## [A1] — 2026-10-07 — Backup off-site real / estratégia 3-2-1 — 🔴 BLOQUEADA (implementação)
 
 - **Objetivo**: transformar o backup local cifrado em **3-2-1** com cópia
@@ -321,7 +355,7 @@ Mudanças mais recentes primeiro.
   WebDAV) para executar backup remoto → restore remoto → teste sem
   `/var/backups/restic` (§18 do spec).
 
-## [Etapa 31.1] — 2026-10-07 — Ativação do backup off-site + restauração remota validada (NÃO CONCLUÍDA)
+## [Etapa 31.1] — 2026-10-07 — Preparação/hardening da ativação do backup off-site (restauração remota NÃO realizada) — off-site NÃO CONCLUÍDO
 
 - **Objetivo**: ativar o destino off-site real e provar o restore **sem o
   backup local** (spec `/tmp/contiinua.txt`). **Status: NÃO CONCLUÍDA** — não

@@ -202,6 +202,50 @@ do spec). Não inventar valores.
 7. `health-check.sh` com `backup_restic_offsite` → auditoria → commit → push →
    atualizar esta seção e o ROADMAP (A1 → 🟢).
 
+### Revisão 2 — spec `/tmp/contiinua12.txt` (2026-10-07)
+
+Reinspeção confirmou o bloqueio (sem destino NFS/SFTP/S3/B2/R2/Wasabi, sem
+credenciais, sem VPS, sem `rclone`). Entregue nesta revisão, tudo independente
+do destino:
+
+**a) Benchmark das duas estratégias restic (§12 do spec).** Medido em `/tmp`
+com repositórios temporários (removidos ao final); fonte = snapshot LightNVR
+de 102 MiB / snapshot local mais recente:
+
+| Estratégia | Operação | Volume | Tempo | Pico de RAM |
+|---|---|---|---|---|
+| A — backup direto (fonte → repo novo) | `restic backup` | 102 MiB | 11 s | 81 MiB |
+| B — `restic copy` (local → repo novo) | `restic copy` | 416 MiB (169 MiB packed, 1.193 blobs) | 46 s | 131 MiB |
+
+**Decisão: Estratégia A — backup remoto direto ao segundo repositório
+independente** (confirma o item 1 desta seção). Motivos: (i) o custo da A é
+proporcional ao volume enviado, sem ganho relevante da B neste tamanho de repo;
+(ii) a B **depende do repo local íntegro antes da cópia** — se o local for
+perdido/corrompido antes do ciclo, o remoto não recebe aquele ciclo, o que
+fere o requisito de independência (§22 do spec); (iii) a A reusa exatamente o
+padrão já validado de `backup-restic.sh` (self-heal, validações, stamps) com
+um 2º repositório. `restic copy` permanece como alternativa documentada para
+destinos que a exijam.
+
+**b) Auditoria dos relatórios em `/opt/reports` (§10 do spec).** 6 arquivos da
+Etapa 11 (`etapa-11-{config-ui,lightnvr-camera01,camera-teste-validacao}.txt`
++ cópias em `final/relatorios-etapas/`) continham **12 ocorrências de credencial
+RTSP ao vivo** (URL de streaming com senha no formato `user:senha@`) — a
+redação da Etapa 25 cobria outros
+arquivos. **Ação executada:** senha redigida nos 6 arquivos (alteração no host;
+12 → 0 ocorrências vivas). **Validade da credencial: NÃO TESTADA** (evitar
+tentativas de login e agravar o lockout da `cam-02`); **rotação segue como
+requisito de segurança (M4)**, valendo para o pool todo. Verificado também:
+a credencial de runtime vive no `go2rtc.yaml` (`data/`, **gitignored** — 0
+credenciais RTSP em arquivos versionados). Os relatórios **permanecem** no
+backup restic (cifrado) — decisão: manter (evidência das etapas), agora sem
+credencial viva.
+
+**c) Nomenclatura 31.1 (§27 do spec):** títulos em `ROADMAP.md` e
+`CHANGELOG.md` ajustados para "preparação/hardening da ativação" (histórico
+preservado; nenhuma fonte dizia 31.1 "concluída" — apenas o título era
+ambíguo).
+
 ---
 
 ## Pendência 3 — Gravações do LightNVR

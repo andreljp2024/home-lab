@@ -47,7 +47,7 @@ relatórios em `/opt/reports/` (`etapa-NN-*.txt`).
 | 30 | Display, rotação e HDMI | `CHANGELOG.md`; `reports/etapa-30-display-hdmi.txt`; `docs/stages/030-display-hdmi.md` |
   | 30.1 | **Versionamento Git + GitHub** | Este repositório |
   | 31 | **Backup off-site cifrado + restauração validada** | `CHANGELOG.md`; `docs/stages/031-backup-offsite.md` (CONCLUÍDA COM PENDÊNCIA: destino off-site não existe — infra local pronta) |
-  | 31.1 | **Ativação do backup off-site + restauração remota validada** | `docs/stages/031-backup-offsite.md` §12 (**NÃO CONCLUÍDA**: sem destino off-site real — entregues units systemd declarativas em `systemd/` + hardening §11/§12/§13) |
+  | 31.1 | **Preparação/hardening da ativação do backup off-site (restauração remota ainda NÃO validada)** | `docs/stages/031-backup-offsite.md` §12 (**NÃO CONCLUÍDA**: sem destino off-site real — entregues units systemd declarativas em `systemd/` + hardening §11/§12/§13) |
   | 31.2 | **Fechamento do off-site + recuperação independente + auditoria final** | `docs/stages/031-backup-offsite.md` §12.5 (**BLOQUEADA/PARCIAL**: sans destino off-site real — entregue recomendação de destino, nível de comprovação em REBUILD, distinção local/remoto) |
   | 31.3 | **Correção do runbook + auditoria das fontes de backup + preparação do off-site** | `docs/stages/031-backup-offsite.md` §12.6 (**CONCLUÍDA** — matriz Git×restic×legado, restore corrigido, lacunas kiosk/`/usr/local/sbin`/lightnvr.db documentadas; off-site **continua bloqueado**) |
   | 31.4 | **Fechamento das lacunas de recuperação: kiosk, scripts de host e consistência do runbook** | `docs/stages/031-backup-offsite.md` §12.7 (**CONCLUÍDA** — estado do host versionado em `host/` (kiosk + `/usr/local/sbin`), matriz final e classificação em REBUILD, diagnóstico LightNVR sem implementação; off-site **continua bloqueado**) |
@@ -70,20 +70,26 @@ do NVR, tema do Homepage, kiosk no monitor externo (perfil `extend`), etc.
 Prioridade sugerida (a confirmar antes de abrir cada etapa):
 
 1. **A1 — Implementar backup off-site real / completar a estratégia 3-2-1**
-   (pendência A1; a Etapa 31.1 — ativação do off-site — já ocorreu e teve
-   execução **parcial**: só as units `backup-restic` versionadas em `systemd/`
-   + hardening; o destino off-site **não** foi entregue). Motivo: hoje só existe
-   backup local (cifrado com restic); queda física do host = perda total.
-   _Estado (2026-10-07, Etapa A1 — spec `/tmp/contiinua11.txt`): **A1
-   BLOQUEADA (implementação)** — inspeção reiterada sem destino/credencial
-   (sem NFS/SMB/SSHFS, sem rclone, sem S3/B2/R2/Wasabi/VPS, sem chave de
-   backup; `secrets/` sem credencial). Entregues **recomendação atualizada +
-   desenho técnico (Opção B restic, retenção 7/4/3 igual, proteção contra
-   exclusão, units off-site previstas, monitoramento e checklist de ativação)**
-   em `backups/PLANO-EVOLUCAO.md` e `docs/stages/031-backup-offsite.md` §12.8.
-   Nada ativado (sem inventar credenciais). A1 só fecha com **destino real +
-   restore remoto comprovado**; 3-2-1 **não** é declarada antes disso._
-   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.8.
+   (pendência A1; a Etapa 31.1 teve execução **parcial**: só as units
+   `backup-restic` versionadas em `systemd/` + hardening — foi
+   **preparação/hardening**, não ativação; o destino off-site **não** foi
+   entregue). Motivo: hoje só existe backup local (cifrado com restic); queda
+   física do host = perda total.
+   _Estado (2026-10-07, Etapa A1 — specs `/tmp/contiinua11.txt` +
+   `/tmp/contiinua12.txt`): **A1 BLOQUEADA (implementação)** — inspeção
+   reiterada sem destino/credencial (sem NFS/SMB/SSHFS, sem rclone, sem
+   S3/B2/R2/Wasabi/VPS, sem chave de backup; `secrets/` sem credencial).
+   Entregues **recomendação + desenho técnico (Opção B restic, retenção
+   7/4/3 igual, proteção contra exclusão, units off-site previstas,
+   monitoramento e checklist de ativação)**; **revisão 2** (contiinua12)
+   acrescentou **benchmark Estratégia A×B → decisão: backup direto ao 2º
+   repo independente**, **auditoria `/opt/reports` (12 credenciais RTSP vivas
+   redigidas → 0; rotação = M4)** e correção da nomenclatura 31.1, em
+   `backups/PLANO-EVOLUCAO.md` e `docs/stages/031-backup-offsite.md`
+   §12.8/§12.9. Nada ativado (sem inventar credenciais). A1 só fecha com
+   **destino real + restore remoto comprovado**; 3-2-1 **não** é declarada
+   antes disso._
+   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.8/§12.9.
   2. **Etapa 32 — SSH por chave pública (pendência A2)** —
    desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
    em acesso administrativo.

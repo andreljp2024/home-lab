@@ -108,13 +108,23 @@ neste documento.
 
 Resultado real da varredura de `.md` e relatórios `.txt`:
 
-- **Exposição encontrada:** credencial RTSP das câmeras em 4 relatórios
-  da Etapa 11 (`etapa-11-config-ui.txt`, `etapa-11-lightnvr-camera01.txt`,
-  `etapa-11-camera-teste-validacao.txt`, `etapa-11-camera-teste-registrado.txt`).
-- **Ação:** segredo redigido (`***REDACTED***`) nesses 4 arquivos.
-- **Reverificação:** nenhum documento `.md`/`.txt` contém o segredo.
-- **Pendência:** considerar **rotação** da credencial RTSP, já que esteve
-  exposta em relatórios. Registrar em `CHANGELOG.md` após rotacionar.
+- **Exposição encontrada:** credencial RTSP das câmeras em relatórios da
+  Etapa 11 (`etapa-11-config-ui.txt`, `etapa-11-lightnvr-camera01.txt`,
+  `etapa-11-camera-teste-validacao.txt` — e suas cópias em
+  `final/relatorios-etapas/`).
+- **Ação (Etapa 25):** segredo redigido (`***REDACTED***`) em 4 relatórios.
+- **Re-auditoria (A1 revisão 2, 2026-10-07):** a redação anterior era
+  **incompleta** — **6 arquivos ainda continham 12 credenciais RTSP ao vivo**
+  (URL de streaming com senha no formato `user:senha@`) → redigidas nesta
+  revisão (12 → 0; estilo `<redacted>`).
+  Verificado: `go2rtc.yaml` de runtime está em `data/` (gitignored) — **0
+  credenciais RTSP em arquivos versionados**; o `check-secrets.sh` varre
+  apenas arquivos versionados.
+- **Validade da credencial:** **NÃO TESTADA** (evitar tentativas de login e
+  agravar o lockout da `cam-02`).
+- **Pendência:** **rotação** da credencial RTSP (M4) — obrigatória, pois a
+  credencial esteve exposta e ainda é válida nas câmeras. Registrar em
+  `CHANGELOG.md` após rotacionar.
 - O segredo permanece apenas onde é necessário para operar (config 600 e
   DB do LightNVR), o que é esperado.
 
@@ -137,7 +147,7 @@ Resultado real da varredura de `.md` e relatórios `.txt`:
 | M1 | Dashboard Traefik sem auth | Médio | RESOLVIDO (BasicAuth `traefik-auth`) |
 | M2 | Tags `:latest` sem digest | Médio | RESOLVIDO (Pi-hole/LightNVR por digest) |
 | — | `cap_drop` ausente nos containers | Médio | RESOLVIDO (`cap_drop: ALL` em todos) |
-| — | Credencial RTSP exposta em relatórios | Médio | Redigida; rotação pendente |
+| — | Credencial RTSP exposta em relatórios | Médio | Re-auditoria A1 rev.2 (2026-10-07): 12 vivas → 0 redigidas; **rotação pendente (M4)** |
 | — | Credencial do Homepage salva no perfil do quiosque | Baixo | Aceito (console físico; sem senha em scripts) |
 | — | Console X sem display manager (`allowed_users=anybody`) | Baixo | Aceito (acesso físico) |
 

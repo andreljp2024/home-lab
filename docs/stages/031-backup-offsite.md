@@ -436,6 +436,38 @@ do host **e** restore remoto comprovado (§17/§18 do spec).
 
 ---
 
+### 12.9 Revisão 2 da A1 (spec `contiinua12`) — 2026-10-07
+
+**Status: 🔴 BLOQUEADA (mantido)** — reinspeção confirmou: nenhum destino
+NFS/SFTP/S3/B2/R2/Wasabi, sem credenciais de backup, sem VPS, sem `rclone`;
+repo local 257 MiB / 4 snapshots íntegros; timers ativos. Sem destino, o spec
+(§1/§36) proíbe simular/declarar — **nada foi ativado**.
+
+Entregue nesta revisão (independente do destino):
+
+- **Benchmark das estratégias restic (§12)** — medido com repos temporários em
+  `/tmp` (removidos): **A — backup direto** 102 MiB → 11 s / 81 MiB pico;
+  **B — `restic copy`** 416 MiB (169 MiB packed) → 46 s / 131 MiB pico.
+  **Decisão: Estratégia A (backup remoto direto ao 2º repo independente)** —
+  custo equivalente, B depende do repo local íntegro antes da cópia (fere a
+  independência §22) e A reusa o padrão validado de `backup-restic.sh`.
+  Detalhe em `backups/PLANO-EVOLUCAO.md` (Revisão 2).
+- **Auditoria `/opt/reports` (§10)** — 6 relatórios da Etapa 11 com **12
+  credenciais RTSP vivas** → redigidas no host (12 → 0); validade **NÃO
+  TESTADA** (lockout `cam-02`); **rotação = requisito M4**; `go2rtc.yaml` de
+  runtime está em `data/` (gitignored) — 0 credenciais RTSP em arquivos
+  versionados; relatórios permanecem no restic cifrado, agora sem credencial.
+- **Nomenclatura 31.1 (§27)** — títulos corrigidos para "preparação/hardening
+  da ativação" em `ROADMAP.md`/`CHANGELOG.md` (histórico preservado).
+
+**Pendências que seguem bloqueando (§30/§31 do spec):** destino remoto real +
+credenciais + autorização de custo; depois backup remoto → `restic check`
+remoto → restore remoto real → teste de independência. **Restore remoto,
+independência e 3-2-1: NÃO COMPROVADOS.** Rebuild completo continua 🔴
+(NÃO TESTADO).
+
+---
+
 ### Transição 31.4 → 31.5 (2026-10-07)
 
 A proposta A (snapshot online, sem parada) foi **implementada e comprovada na

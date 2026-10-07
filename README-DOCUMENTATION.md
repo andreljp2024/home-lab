@@ -93,8 +93,9 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
 - **M1** dashboard Traefik — RESOLVIDO (BasicAuth `traefik-auth`).
 - **M2/cap_drop** — RESOLVIDOS (Pi-hole/LightNVR por digest; `cap_drop: ALL`
   em todos os containers).
-- Rotação da credencial RTSP (exposta em relatórios da Etapa 11; já
-  redigida).
+- Rotação da credencial RTSP (exposta em relatórios da Etapa 11; **re-auditoria
+  A1 rev.2 em 2026-10-07** encontrou 12 credenciais ainda vivas em 6 relatórios
+  → redigidas, 0 restantes; **rotação pendente — M4**).
 - Reserva DHCP e DNS do RouterOS apontando para o Pi-hole.
 - Sem dispositivos ESPHome reais.
 - **Validar o drop-in do Docker** (`10-lightnvr-mount.conf`) — **RESOLVIDO em
