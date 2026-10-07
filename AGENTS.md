@@ -103,6 +103,9 @@ nft list ruleset            # leitura; aplicar exige cuidado
 - **A1** backup off-site cifrado (3-2-1 incompleto).
 - **A2** SSH por chave pública (hoje só senha).
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
+- Carga de CPU do console: kiosk 4×4 em software rendering mantém `load5 > 8`
+  recorrente (CRIT no health-check, 2026-10-06) — ver ROADMAP Etapa 35 antes
+  de alterar grade/substream/hardware acceleration.
 - Reserva/exclusão do IP `.254` no RouterOS (DHCP) — manual.
 - Canal externo de alertas (Telegram/SMTP) — sem credenciais.
 - Hardware ESP32 real (sem dispositivos hoje).

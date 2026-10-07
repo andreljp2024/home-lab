@@ -71,7 +71,12 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
    monitoramento CFTV completo.
 4. **Etapa 34 — Expoção segura da credencial do painel Traefik** —
    remover o arquivo `traefik_pass.txt` lido no build/`test-render.js`.
-5. (Futuras) — VLAN, GenieACS, WA-AKG, Home Assistant (novas integrações),
+5. **Etapa 35 — Carga de CPU do console (kiosk)** — o grid 4×4 com 10
+   câmeras em software rendering + `go2rtc` mantém `load5 > 8` recorrente
+   (CRIT no health-check/alert-engine, 2026-10-06). Avaliar decodificação
+   de hardware (VA-API/i915) ou redução de grade/substream. Observado, não
+   agido — registrar decisão antes de tocar na infra.
+6. (Futuras) — VLAN, GenieACS, WA-AKG, Home Assistant (novas integrações),
    novas capacidades de IA/experimentação. Nenhuma será iniciada enquanto a
    base Git desta etapa não estiver consolidada.
 
