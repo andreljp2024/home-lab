@@ -246,6 +246,99 @@ credencial viva.
 preservado; nenhuma fonte dizia 31.1 "concluída" — apenas o título era
 ambíguo).
 
+### Revisão 3 — spec `/tmp/contiinua13.txt` (2026-10-07)
+
+Reinspeção mantém o bloqueio: **sem destino/credencial real** (nada foi
+ativado; §34 do spec proíbe inventar fornecedor/bucket/preço). Executado o
+que não exige credenciais:
+
+**a) §6 — Preços atuais pesquisados (não inventados; acesso 2026-10-07):**
+
+| Opção | Preço atual | Egress | Observações críticas | Fonte |
+|---|---|---|---|---|
+| Backblaze B2 | **$6,95/TB/30d** (≈ $0,00695/GB-mês); 10 GB grátis sempre | grátis até 3× o estoque médio (depois $0,01/GB) | **API calls grátis desde 01/05/2026**; upload grátis; **sem mínimo de duração**; S3-compatível (restic `s3:`); Object Lock disponível | backblaze.com/cloud-storage/pricing; anúncio 17/03/2026 |
+| Cloudflare R2 | $0,015/GB-mês (standard); **free tier 10 GB-mês** | **grátis** | Class A $4,50/M · Class B $0,36/M; S3-compatível; versionamento; Object Lock a confirmar na ativação | developers.cloudflare.com/r2/pricing (atual. 01/10/2026) |
+| Wasabi | $7,99/TB-mês (vigente desde 01/07/2026) | grátis (uso justo) | **mínimo cobrado = 1 TB → $7,99/mês fixos**; **duração mínima 90 dias** (objeto apagado antes é cobrado) | wasabi.com/pricing/faq; docs.wasabi.com "May 2026" |
+| VPS/SFTP | Netcup pico **€2,21/mês** (1 vCPU/1 GB/30 GB); Hetzner CX23 €5,49/mês; Contabo $6,20/mês | tráfego incluso | exige construir proteção contra delete (§9) + manutenção/segurança do VPS | netcup.com/vps-lite; selfhostlife (31/08/2026); kuraberu (07/10/2026) |
+
+**Custo projetado para este cenário** (repo 257 MiB; +6–9 GB/ano): B2 ≈
+**$0/mês** por ~1 ano (dentro dos 10 GB grátis) → ~$0,07/mês; R2 ≈ **$0/mês**
+no free tier → ~$0,15/mês aos 10 GB; Wasabi **$7,99/mês fixos**; VPS
+**€2,21–5,49/mês**. Preços datados — revalidar na ativação.
+
+**b) §7 — Decisão justificada:** 1º **B2** (mais barato por GB em escala,
+sem mínimo de duração — compatível com `restic prune` —, API S3 nativa do
+restic, Object Lock); 2º **R2** (free tier cobre ~1 ano, egress zero);
+3º **VPS/SFTP** (controle, mas custo operacional real). **Rejeitado: Wasabi**
+— mínimo de 1 TB cobra $7,99/mês para 0,26 GB guardados e os 90 dias de
+duração mínima conflitam com `prune`. **Rejeitada a ordem por preço só**: B2
+lidera por equilíbrio custo+imutabilidade+operação.
+
+**c) §8 — Delete × prune × imutabilidade (resposta técnica):** para a
+arquitetura-alvo (B2/R2, credencial operacional no host):
+
+| Quem | Poder |
+|---|---|
+| Grava (backup) | **host** — credencial **sem delete** (só criação: Put/List/Read) |
+| Lê / restaura | host (necessário p/ testes de restore) + operador |
+| Apaga | **só operador** — credencial destrutiva **fora do host** |
+| Executa `forget`/`prune` | **operador, fora do host**, periodicamente (ex.: mensal) |
+| Altera retenção | operador (7/4/3, documentada abaixo) |
+
+Coerência: `restic backup` **não apaga nada** (só cria objetos) → funciona
+com credencial sem delete. `restic forget` apaga snapshots e `restic prune`
+apaga blobs — **ambos exigem delete** e por isso **não rodam no host**.
+Alternativa ainda mais simples (documentada): nunca dar delete ao host e
+deixar o remoto crescer (6–9 GB/ano ≈ 45 GB em 5 anos ≈ $3/mês em B2).
+Complementos de provedor a **testar na ativação** (não assumir): Object Lock
+(governance) e/ou versionamento. **Risco aceito:** credencial sem delete
+ainda permite **flood de gravação** (custo) — mitigar com alerta de
+uso/cota do provedor.
+
+**d) §9 — SFTP ≠ append-only (design — NÃO COMPROVADO):** no POSIX, criar e
+deslink no mesmo diretório exigem o mesmo `write` no diretório-pai →
+**SFTP puro com usuário dedicado não é append-only** (e o restic ainda
+gerencia locks removendo arquivos). Caminhos viáveis, todos **NÃO
+COMPROVADOS** até existir VPS: (1) **`rest-server --append-only`** no VPS
+(modo nativo do restic que recusa DELETE; prune então roda em endpoint admin
+separado) — recomendado; (2) SFTP puro + **snapshot no lado do VPS**
+(ZFS/btrfs) — proteção por backup-do-backup; (3) **ir direto para B2/R2**
+com credencial sem delete (preferido — ver §7/b). Respostas experimentais do
+spec (gravar/restaurar/apagar/prune/atacante): **NÃO COMPROVADO** — sem VPS
+para testar.
+
+**e) §13 — Config comum implementado e testado:** novo
+`scripts/restic-backup-common.sh` (fontes, exclusões, tag, retenção 7/4/3) +
+`backup-restic.sh` refatorado para consumi-lo. Paridade comprovada com
+**dois backups reais consecutivos**: `restic ls latest` idêntico **exceto**
+`+ scripts/restic-backup-common.sh`; 12 fontes e 23 exclusões idênticas;
+rc=0; retenção/check/stamp OK. O futuro `backup-restic-offsite.sh`
+sourceará o mesmo arquivo — alteração de fonte/exclusão passa a ser **uma
+única definição** para local e remoto (benefício > complexidade: decisão
+justificada, §13).
+
+**f) §17 — Monitoramento sem mentira:** condição local renomeada
+`backup_restic` → **`backup_restic_local`** (`health-check.sh` +
+`RECOVERY.md`); `backup_restic_offsite` continua **não criada** (sem
+implementação → condição falsa proibida). Rename seguro: o `alert-engine`
+consome `code\tkey\tmsg` genérico (dedup por chave); health-check rc=0 com
+`backup_restic_local` 🟢.
+
+**g) §18 — `restic check` observável:** já roda **diariamente** no job local
+(após retenção, ~2 s com cache) e o **stamp só é escrito após check OK** —
+o frescor do stamp observa backup **e** check no mesmo ciclo; check remoto
+terá stamp próprio na ativação. **§15 — sequência proposta:** 05:29
+snapshot → 05:37 local → **05:47 off-site** (`RandomizedDelaySec`,
+`Persistent=true`, `IOSchedulingClass=idle`) — falha remota nunca mascara o
+local (§16).
+
+**i) §10 — reconfirmação:** **0 credenciais RTSP vivas** em `/opt/reports`
+(placeholder do relatório rev.2 corrigido). Remoção de relatório **não**
+substitui rotação — **M4 segue obrigatória**.
+
+**Status: 🔴 BLOQUEADA** — destino/credenciais inexistentes; checklist de
+ativação (10 passos acima) intacto.
+
 ---
 
 ## Pendência 3 — Gravações do LightNVR

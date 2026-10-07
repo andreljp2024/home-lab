@@ -45,7 +45,7 @@ neste documento.
 
 ## Docker
 
-- 8 containers `no-new-privileges:true` e `cap_drop: ALL` (todos, desde
+- 9 containers `no-new-privileges:true` e `cap_drop: ALL` (todos, desde
   2026-10-03); nenhum `privileged` nem `host-network`. `cap_add` mínimas:
   Traefik `NET_BIND_SERVICE`; Pi-hole `NET_ADMIN`/`NET_BIND_SERVICE`/
   `SETFCAP` (+ `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID` para o

@@ -417,17 +417,17 @@ if [ -f "$STATE_DIR/state/backup-restic-last" ]; then
   B_TS=$(cat "$STATE_DIR/state/backup-restic-last" 2>/dev/null || echo "")
 fi
 if [ -z "$B_TS" ] || ! echo "$B_TS" | grep -qE '^[0-9]+$'; then
-  cond CRIT backup_restic "Backup restic: sem registro de ultimo sucesso"
+  cond CRIT backup_restic_local "Backup restic: sem registro de ultimo sucesso"
 elif [ -x /opt/docker/scripts/backup-restic.sh ] && [ ! -d /var/backups/restic ]; then
-  cond CRIT backup_restic "Backup restic: repositorio /var/backups/restic ausente"
+  cond CRIT backup_restic_local "Backup restic: repositorio /var/backups/restic ausente"
 else
   B_AGE=$(( $(date +%s) - B_TS ))
   if [ "$B_AGE" -gt 187200 ]; then   # 52h
-    cond CRIT backup_restic "Backup restic: ultimo em $B_TS (ha $((B_AGE/3600))h, > 52h)"
+    cond CRIT backup_restic_local "Backup restic: ultimo em $B_TS (ha $((B_AGE/3600))h, > 52h)"
   elif [ "$B_AGE" -gt 100800 ]; then # 28h
-    cond WARN backup_restic "Backup restic: ultimo em $B_TS (ha $((B_AGE/3600))h, > 28h)"
+    cond WARN backup_restic_local "Backup restic: ultimo em $B_TS (ha $((B_AGE/3600))h, > 28h)"
   else
-    cond OK backup_restic "Backup restic: ultimo ha $((B_AGE/3600))h$(( (B_AGE%3600)/60 ))m (<= 28h)"
+    cond OK backup_restic_local "Backup restic: ultimo ha $((B_AGE/3600))h$(( (B_AGE%3600)/60 ))m (<= 28h)"
   fi
 fi
 

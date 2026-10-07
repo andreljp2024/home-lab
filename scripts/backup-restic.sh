@@ -11,6 +11,8 @@
 #     NAO sao duplicados aqui sem justificativa;
 #   - gravações do NVR e logs/gravidade regeneraveis sao EXCLUIDOS;
 #   - retencao: 7 diarios + 4 semanais + 3 mensais (--prune);
+#   - fontes, exclusoes, tag e retencao vem do config COMUM
+#     scripts/restic-backup-common.sh (A1.2, compartilhado c/ o remoto);
 #   - apos o backup roda `restic check` (integridade estrutural);
 #   - marca timestamp do ultimo sucesso p/ o health-check (monitoramento);
 #   - senha do repositorio em /var/backups/restic/.repo-password (600),
@@ -41,9 +43,10 @@ LOG=/var/log/backup-restic.log
 LOCK=/run/lock/backup-restic.lock
 STAMP=/opt/docker/data/monitoring/state/backup-restic-last
 
-RET_DAILY=7        # manter 7 backups diarios
-RET_WEEKLY=4       # manter 4 backups semanais
-RET_MONTHLY=3      # manter 3 backups mensais
+# A1.2: fontes, exclusoes, tag e retencao vêm do CONFIG COMUM compartilhado
+# com o futuro backup remoto (restic-backup-common.sh) — fonte única da
+# verdade; não duplicar listas neste script (spec A1.2 §13).
+COMMON=/opt/docker/scripts/restic-backup-common.sh
 
 # Etapa 31.5/31.6/31.7: snapshot consistente do LightNVR deve existir e ser recente.
 # SNAP_MAX_AGE = idade (s) MAXIMA aceitavel do snapshot usado pelo backup.
@@ -63,6 +66,11 @@ SNAP_MIN_SIZE=1048576  # 1 MiB
 
 LOG_MSG() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 ERRO()   { printf 'ERRO: %s\n' "$*" >&2; LOG_MSG "ERRO: $*"; }
+
+# --- config comum (fontes/exclusoes/tag/retencao — A1.2) ---------------------
+[ -f "$COMMON" ] || { ERRO "config comum ausente: $COMMON."; exit 1; }
+# shellcheck source=scripts/restic-backup-common.sh
+. "$COMMON"
 
 if [ "$(id -u)" -ne 0 ]; then
   ERRO "execute como root."
@@ -151,61 +159,14 @@ fi
 
 LOG_MSG "=== inicio backup-local restic ==="
 
-# --- backup (fontes + exclusoes) --------------------------------------------
-# sources: /opt/docker, /opt/scripts, /opt/reports, /var/backups/lightnvr
-# (snapshots consistentes do LightNVR — Etapa 31.5), e config de sistema local
-# (cron + units systemd relevantes) nao reproduziveis unicamente pelo Git.
-# exclusoes:
-#   database/ do lightnvr        - banco ATIVO em voo NAO e fonte; a fonte e
-#                                  o snapshot consistente em /var/backups/lightnvr
-#   lightnvr/var-log             - logs do NVR (descartaveis)
-#   kuma error.log               - 146 MiB+, log regeneravel
-#   *.bak-* / *.backups          - copias internas do propio lightnvr.db (160MiB)
-#   *.tmp                        - artefatos temporarios de snapshot
-#   gravity*/pihole-FTL*         - dbs regeneraveis pelo Pi-hole
-#   www do lightnvr              - interface web, reproduzida pela imagem
-#   *.log                        - logs (descartaveis)
-#   .git, __pycache__, *.pyc    - repos internos / artefatos Python
-#   var/log/*, crash, sessions  - estado temporario do lightnvr
-if ! restic backup \
-    --tag homelab \
-    --verbose 1 \
-    --exclude '/opt/docker/data/lightnvr/var-log/' \
-    --exclude '/opt/docker/data/lightnvr/var-lib/lightnvr/www/' \
-    --exclude '/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/' \
-    --exclude '/opt/docker/data/management/uptime-kuma/error.log' \
-    --exclude '*.bak-*' \
-    --exclude '*.backups' \
-    --exclude '*.tmp' \
-    --exclude 'gravity.db' \
-    --exclude 'gravity_old.db' \
-    --exclude 'gravity.db-journal' \
-    --exclude 'pihole-FTL.db' \
-    --exclude 'pihole-FTL.db-wal' \
-    --exclude 'pihole-FTL.db-shm' \
-    --exclude '/opt/docker/data/pihole/config/listsCache/' \
-    --exclude '/opt/docker/data/pihole/config/config_backups/' \
-    --exclude '/opt/docker/data/pihole/config/gravity_backups/' \
-    --exclude '*.log' \
-    --exclude '*.log.?' \
-    --exclude '/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/*.backups' \
-    --exclude '.git/' \
-    --exclude '__pycache__/' \
-    --exclude '*.pyc' \
-    --exclude '/opt/docker/data/lightnvr/var-lib/lightnvr/data/models/' \
-    /opt/docker \
-    /opt/scripts \
-    /opt/reports \
-    /var/backups/lightnvr \
-    /etc/cron.d \
-    /etc/systemd/system/homelab-health.timer \
-    /etc/systemd/system/homelab-health.service \
-    /etc/systemd/system/homelab-firewall.service \
-    /etc/systemd/system/lightnvr-storage-guard.service \
-    /etc/systemd/system/lightnvr-storage-guard.timer \
-    /etc/systemd/system/postboot-validate.service \
-    /etc/systemd/system/docker.service.d \
-    >>"$LOG" 2>&1; then
+# --- backup (fontes + exclusoes do CONFIG COMUM; A1.2) ----------------------
+# As listas vivem em restic-backup-common.sh (fonte única da verdade,
+# compartilhada com o backup remoto futuro) — o comentário completo das
+# exclusões está lá. Este script só monta e executa o comando.
+BACKUP_CMD=(restic backup --tag "$RESTIC_TAG" --verbose 1)
+for ex in "${RESTIC_EXCLUDES[@]}"; do BACKUP_CMD+=(--exclude "$ex"); done
+BACKUP_CMD+=("${RESTIC_SOURCES[@]}")
+if ! "${BACKUP_CMD[@]}" >>"$LOG" 2>&1; then
   ERRO "restic backup falhou (ver $LOG)."
   exit 1
 fi

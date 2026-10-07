@@ -468,6 +468,48 @@ independência e 3-2-1: NÃO COMPROVADOS.** Rebuild completo continua 🔴
 
 ---
 
+### 12.10 Revisão 3 da A1 (spec `contiinua13`) — 2026-10-07
+
+**Status: 🔴 BLOQUEADA (mantido)** — reinspeção confirmou nenhum
+destino/credencial (nada ativado; §34 proíbe inventar fornecedor/bucket/preço).
+Executado o que não exige credenciais:
+
+- **§6/§7 — preços atuais pesquisados** (fontes datadas, `PLANO-EVOLUCAO.md`
+  Revisão 3): B2 **$6,95/TB** (10 GB grátis, API grátis desde 05/2026, sem
+  duração mínima) · R2 **$0,015/GB** + free tier 10 GB, egress grátis ·
+  Wasabi **$7,99/TB com mínimo de 1 TB e 90 dias de duração** · VPS
+  **€2,21–5,49/mês**. **Decisão: 1) B2, 2) R2, 3) VPS/SFTP; Wasabi
+  rejeitado** (mínimo de 1 TB + 90 dias conflitam com prune e com 0,26 GB).
+- **§8 — delete × prune × imutabilidade resolvido:** host com credencial
+  **sem delete** só cria (backup não apaga nada); `forget`/`prune` rodam
+  **fora do host** com credencial destrutiva do operador; Object Lock/
+  versionamento a **testar na ativação**; risco aceito: flood de gravação.
+- **§9 — SFTP puro NÃO é append-only** (POSIX não separa criar × deslink;
+  restic gerencia locks) — design documentado (`rest-server --append-only`,
+  snapshot no VPS, ou B2/R2 direto): **NÃO COMPROVADO** sem VPS.
+- **§13 — config comum implementado:** `scripts/restic-backup-common.sh`
+  (fontes/exclusões/tag/retenção) + `backup-restic.sh` refatorado;
+  **paridade comprovada** com dois backups reais (`ls` idêntico exceto o
+  novo arquivo; 12 fontes/23 exclusões iguais; rc=0; check/stamp OK). Fonte
+  única p/ local + futuro remoto.
+- **§17 — `backup_restic` → `backup_restic_local`** (health-check +
+  RECOVERY; rc=0 🟢); `backup_restic_offsite` continua não criada (sem
+  implementação → condição falsa proibida). **§18:** `restic check` diário já
+  é observável pelo stamp (só escrito após check OK).
+- **§25 — correções históricas:** "8/8/8 containers" → **9/9** em
+  `FAILURE-SCENARIOS.md`/`SECURITY.md` (9/9 `no-new-privileges`+
+  `cap_drop:ALL` verificados por `docker inspect`); linha histórica do
+  `RESILIENCE.md` anotada com contexto (sem apagar histórico). **§10:**
+  reconfirmação — **0** credenciais RTSP vivas em `/opt/reports`; **M4
+  (rotação) segue obrigatória**.
+- **§14/§15:** units `backup-restic-offsite.{service,timer}` **não criadas**
+  (só após infra definida); sequência 05:29 → 05:37 → 05:47 proposta.
+
+**Critério §1/§32 não atendido:** sem destino remoto real, restore remoto e
+independência, **3-2-1 segue NÃO COMPROVADA**. Rebuild 🔴 NÃO TESTADO.
+
+---
+
 ### Transição 31.4 → 31.5 (2026-10-07)
 
 A proposta A (snapshot online, sem parada) foi **implementada e comprovada na

@@ -4,6 +4,54 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [A1 — revisão 3] — 2026-10-07 — spec `/tmp/contiinua13.txt` — 🔴 BLOQUEADA (mantido)
+
+- **Objetivo**: implementação final da A1/3-2-1 (spec `contiinua13`).
+  **Sem destino/credencial real** (reinspeção reconfirmou) → **nada foi
+  ativado; A1 continua 🔴 BLOQUEADA** (§34: não inventar fornecedor/bucket/
+  preço/restore).
+- **§6 preços pesquisados com fontes (não inventados)**: B2 **$6,95/TB/30d**
+  (10 GB grátis, API grátis desde 01/05/2026, sem duração mínima, egress
+  grátis até 3×) · R2 **$0,015/GB-mês** + free tier 10 GB, egress grátis ·
+  Wasabi **$7,99/TB-mês com mínimo de 1 TB e duração mínima 90 dias** ·
+  VPS **€2,21 (Netcup) a €5,49/mês (Hetzner)**. Custo projetado p/ o cenário
+  (257 MiB, +6–9 GB/ano): B2/R2 ≈ **$0/mês** no free tier; Wasabi $7,99
+  fixos; VPS €2–5/mês.
+- **§7 decisão**: **1) B2, 2) R2, 3) VPS/SFTP**; **Wasabi rejeitado**
+  (mínimo de 1 TB cobra $7,99/mês para 0,26 GB; 90 dias conflitam com
+  `prune`). Revalidar preços na ativação.
+- **§8 delete × prune × imutabilidade**: host com credencial **sem delete**
+  apenas cria (backup não apaga); `forget`/`prune` **fora do host** com
+  credencial destrutiva do operador; Object Lock/versionamento **a testar na
+  ativação**; risco aceito: flood de gravação (mitigar com cota/alerta).
+- **§9 SFTP ≠ append-only**: POSIX não separa criar × deslink; design
+  documentado (`rest-server --append-only` recomendado / snapshot no VPS /
+  B2-R2 direto) — **NÃO COMPROVADO** (sem VPS para testar).
+- **§13 config comum IMPLEMENTADO E TESTADO**: novo
+  `scripts/restic-backup-common.sh` (fontes, exclusões, tag, retenção 7/4/3)
+  + `backup-restic.sh` refatorado (monta array e executa). Paridade
+  comprovada: dois backups reais consecutivos com `restic ls latest`
+  idêntico **exceto** `+ scripts/restic-backup-common.sh` (12 fontes e 23
+  exclusões iguais; rc=0; retenção/check/stamp OK). Fonte única p/ local e
+  futuro remoto.
+- **§17 monitoramento**: condição renomeada `backup_restic` →
+  **`backup_restic_local`** (`monitoring/health-check.sh` + `RECOVERY.md`);
+  `backup_restic_offsite` **não criada** (condição falsa proibida sem
+  implementação). Rename seguro (alert-engine consome `code\tkey\tmsg`);
+  health-check rc=0, `backup_restic_local` 🟢. **§18:** `restic check`
+  diário já observável via stamp (escrito só após check OK).
+- **§25 correções históricas**: "8/8"/"8 containers" → **9/9** em
+  `FAILURE-SCENARIOS.md` e `SECURITY.md` (hardening 9/9 verificado por
+  `docker inspect`); `RESILIENCE.md` (tabela de reboot histórica) anotada
+  com contexto. **§10 reconfirmação**: 0 credenciais RTSP vivas em
+  `/opt/reports`; **rotação M4 segue obrigatória**.
+- **§14 units off-site NÃO criadas** (só após infra); sequência 05:29 →
+  05:37 → 05:47 proposta. Testes: `bash -n` ×3 OK; `docker compose config`
+  OK; `check-secrets.sh` OK; `git diff --check` OK; dois backups reais OK.
+- **A1 NÃO é declarada concluída** (§1/§32): sem destino remoto real, restore
+  remoto e independência → **3-2-1 NÃO COMPROVADA**. Relatório:
+  `/opt/reports/etapa-A1-contiinua13.md`.
+
 ## [A1 — revisão 2] — 2026-10-07 — spec `/tmp/contiinua12.txt` — 🔴 BLOQUEADA (mantido)
 
 - **Objetivo**: revisão da A1 com as fases novas do spec: benchmark das

@@ -46,7 +46,7 @@ RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
 RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
   restic -r /var/backups/restic check --with-cache
 
-# Monitore a condição backup_restic no health-check (OK <= 28h / CRIT > 52h).
+# Monitore a condição `backup_restic_local` no health-check (OK <= 28h / CRIT > 52h).
 ```
 
 > Secret: a **senha** do repositório está em `/var/backups/restic/.repo-password`

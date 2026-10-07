@@ -86,10 +86,18 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
    repo independente**, **auditoria `/opt/reports` (12 credenciais RTSP vivas
    redigidas → 0; rotação = M4)** e correção da nomenclatura 31.1, em
    `backups/PLANO-EVOLUCAO.md` e `docs/stages/031-backup-offsite.md`
-   §12.8/§12.9. Nada ativado (sem inventar credenciais). A1 só fecha com
+   §12.8/§12.9. **Revisão 3** (contiinua13) acrescentou: **preços atuais
+   pesquisados com fontes** (decisão 1) B2 $6,95/TB, 2) R2, 3) VPS;
+   **Wasabi rejeitado** — mínimo 1 TB + 90 dias), **delete×prune×imutabilidade
+   resolvido** (host só grava; prune só do operador fora do host), **design
+   SFTP append-only (NÃO COMPROVADO)**, **config comum implementado e
+   testado** (`scripts/restic-backup-common.sh`, paridade provada),
+   rename `backup_restic`→`backup_restic_local` e refs "8/8"→9/9, em
+   `backups/PLANO-EVOLUCAO.md` e `docs/stages/031-backup-offsite.md`
+   §12.8–§12.10. Nada ativado (sem inventar credenciais). A1 só fecha com
    **destino real + restore remoto comprovado**; 3-2-1 **não** é declarada
    antes disso._
-   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.8/§12.9.
+   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.8–§12.10.
   2. **Etapa 32 — SSH por chave pública (pendência A2)** —
    desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
    em acesso administrativo.
