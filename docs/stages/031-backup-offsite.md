@@ -510,6 +510,43 @@ independência, **3-2-1 segue NÃO COMPROVADA**. Rebuild 🔴 NÃO TESTADO.
 
 ---
 
+### 12.11 Ativação — verificação de destino (spec `contiinua14`) — 2026-10-07
+
+Spec de **ativação real** (§5/§29: sem destino, **PARE**). Verificação
+exaustiva do host → **destino/credencial/autorização de custo INEXISTENTES**
+→ nada foi implementado: **sem** `scripts/backup-restic-offsite.sh`, **sem**
+units `backup-restic-offsite.*`, **sem** condição falsa
+`backup_restic_offsite=OK`, **sem** declaração de 3-2-1.
+
+- **§5 varredura (todas as rotas de destino)**: `secrets/` só
+  alerting/esphome/mosquitto/pihole/traefik (nenhuma credencial de backup);
+  sem NFS/CIFS/SSHFS (`findmnt`/`fstab`), sem `rclone`/`s3cmd`/`mc`/`b2`,
+  sem env `AWS_*`/S3, sem chave SSH de backup (só RouterOS), sem cron restic,
+  sem units/condição off-site; `git status` limpo (`cc58557`).
+- **§12 segredos**: `check-secrets.sh` **OK (114 arquivos)**; RTSP re-auditado
+  — **0 credenciais reais** em `/opt/reports` (só placeholders
+  `<redacted>`/`<host>`); varredura ampla (`AKIA…`/`ghp_…`/`sk-…`/`BEGIN …
+  PRIVATE`) em `docs/`, `host/`, `systemd/`, `scripts/`, `backups/` = **0**.
+  **M4 (rotação da credencial RTSP) segue pendente.**
+- **§22 validação verde**: `bash -n` ×4 · `systemd-analyze verify` OK ·
+  `docker compose config -q` **todas as stacks** · `restic check
+  --read-data-subset=2%` local **no errors** (4 snapshots, retenção 7/4/3) ·
+  health-check **rc=0** (`backup_restic_local` 🟢) · **9/9** containers
+  `healthy` · timers OK (05:29/05:37) · stamp `backup-restic-last` atual ·
+  journal/logs sem erros reais. CRIT único = CPU `load5` (**pré-existente**).
+- **Housekeeping do monitoramento**: `data/monitoring/state/backup_restic.state`
+  (chave antiga pós-rename) era re-normalizado a `0 … condicao normalizada`
+  pelo loop de recuperação do `alert-engine.sh:136-148` (por design) — órfão
+  **removido**; o pipeline segue apenas com `backup_restic_local`
+  (`active-conditions.tsv`).
+
+**§25 (16 questões): sem backup remoto, restore remoto, independência,
+imutabilidade, RPO/RTO remoto e 3-2-1 — todos NÃO COMPROVADOS; rebuild 🔴
+NÃO TESTADO.** Próximo passo: checklist de ativação (`§10` de
+`backups/PLANO-EVOLUCAO.md`) quando existir destino autorizado.
+
+---
+
 ### Transição 31.4 → 31.5 (2026-10-07)
 
 A proposta A (snapshot online, sem parada) foi **implementada e comprovada na

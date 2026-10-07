@@ -75,8 +75,8 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
    **preparação/hardening**, não ativação; o destino off-site **não** foi
    entregue). Motivo: hoje só existe backup local (cifrado com restic); queda
    física do host = perda total.
-   _Estado (2026-10-07, Etapa A1 — specs `/tmp/contiinua11.txt` +
-   `/tmp/contiinua12.txt`): **A1 BLOQUEADA (implementação)** — inspeção
+   _Estado (2026-10-07, Etapa A1 — specs `/tmp/contiinua11.txt` a
+   `/tmp/contiinua14.txt`): **A1 BLOQUEADA (implementação)** — inspeção
    reiterada sem destino/credencial (sem NFS/SMB/SSHFS, sem rclone, sem
    S3/B2/R2/Wasabi/VPS, sem chave de backup; `secrets/` sem credencial).
    Entregues **recomendação + desenho técnico (Opção B restic, retenção
@@ -94,10 +94,13 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
    testado** (`scripts/restic-backup-common.sh`, paridade provada),
    rename `backup_restic`→`backup_restic_local` e refs "8/8"→9/9, em
    `backups/PLANO-EVOLUCAO.md` e `docs/stages/031-backup-offsite.md`
-   §12.8–§12.10. Nada ativado (sem inventar credenciais). A1 só fecha com
-   **destino real + restore remoto comprovado**; 3-2-1 **não** é declarada
-   antes disso._
-   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.8–§12.10.
+    §12.8–§12.10. **Ativação** (contiinua14): verificação §5 exaustiva sem
+    destino → implementação **PARADA** (sem script/units/condição falsa);
+    §22 verde + segredos OK; housekeeping (`backup_restic.state` órfão
+    removido), doc §12.11. Nada ativado (sem inventar credenciais). A1 só
+    fecha com **destino real + restore remoto comprovado**; 3-2-1 **não** é
+    declarada antes disso._
+    Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.8–§12.11.
   2. **Etapa 32 — SSH por chave pública (pendência A2)** —
    desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
    em acesso administrativo.

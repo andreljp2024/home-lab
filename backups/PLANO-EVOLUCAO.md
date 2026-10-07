@@ -202,6 +202,11 @@ do spec). Não inventar valores.
 7. `health-check.sh` com `backup_restic_offsite` → auditoria → commit → push →
    atualizar esta seção e o ROADMAP (A1 → 🟢).
 
+> **2026-10-07 — tentativa de ativação (spec `contiinua14`):** verificação §5
+> exaustiva → **etapa 1 deste checklist ainda ausente** (sem destino +
+> credencial + autorização de custo). **Nada ativado** (sem script/units/
+> condição falsa); checklist segue **pendente e íntegro**.
+
 ### Revisão 2 — spec `/tmp/contiinua12.txt` (2026-10-07)
 
 Reinspeção confirmou o bloqueio (sem destino NFS/SFTP/S3/B2/R2/Wasabi, sem

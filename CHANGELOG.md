@@ -4,6 +4,30 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [A1 — ativação] — 2026-10-07 — spec `/tmp/contiinua14.txt` — 🔴 BLOQUEADA (sem destino)
+
+- **Verificação §5 exaustiva do host → destino/credencial/autorização de
+  custo INEXISTENTES** (`secrets/` sem credencial de backup; sem NFS/SMB/
+  SSHFS; sem `rclone`/`s3cmd`/`mc`; sem env/cron/chave SSH de backup; sem
+  units nem condição off-site). Spec §29: **implementação PARADA** — não
+  criou `backup-restic-offsite.sh`, units nem condição falsa; **3-2-1 não
+  declarada**.
+- **§12 segredos**: `check-secrets.sh` **OK (114)**; RTSP **0 credenciais
+  reais** em `/opt/reports` (só placeholders `<redacted>`/`<host>`);
+  varredura `AKIA…`/`ghp_…`/`sk-…`/`BEGIN … PRIVATE` = **0**. M4 segue
+  pendente.
+- **§22 validação verde**: `bash -n` ×4 · `systemd-analyze` · compose
+  **todas as stacks** · `restic check` local **no errors** (4 snapshots) ·
+  health-check **rc=0** (`backup_restic_local` 🟢) · **9/9 healthy** ·
+  timers/stamps/logs OK. CRIT único = CPU `load5` (pré-existente).
+- **Housekeeping**: removido órfão `data/monitoring/state/backup_restic.state`
+  (chave antiga pós-rename; o `alert-engine.sh` o normalizava para
+  `condicao normalizada` por design) — pipeline só com `backup_restic_local`.
+- **§25 (16 questões)**: remoto/restore remoto/independência/imutabilidade/
+  RPO-RTO remoto/3-2-1 = **NÃO COMPROVADO**; rebuild 🔴 **NÃO TESTADO**.
+  Docs: `docs/stages/031-backup-offsite.md` §12.11, `ROADMAP.md`,
+  `backups/PLANO-EVOLUCAO.md`.
+
 ## [A1 — revisão 3] — 2026-10-07 — spec `/tmp/contiinua13.txt` — 🔴 BLOQUEADA (mantido)
 
 - **Objetivo**: implementação final da A1/3-2-1 (spec `contiinua13`).
