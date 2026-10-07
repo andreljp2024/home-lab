@@ -4,6 +4,42 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.7] — 2026-10-07 — Endurecimento da validação do snapshot LightNVR + correção documental — CONCLUÍDA (off-site continua bloqueado)
+
+- **Objetivo**: corrigir lacunas da auditoria da Etapa 31.6 sem reabrir a
+  arquitetura (spec `/tmp/contiinua8.txt`): `backup-restic.sh` aceitava
+  "stamp recente + **qualquer** `lightnvr-*.db`", sem associar stamp→arquivo,
+  sem tamanho mínimo e sem verificar cabeçalho SQLite.
+- **`scripts/backup-restic.sh` — `SNAP_FRESH` endurecido (Etapa 31.7)**:
+  além do stamp (presente, numérico, idade ≤ 26 h), o **snapshot mais recente
+  (por nome** `lightnvr-YYYYMMDD-HHMMSS.db`) deve estar a **≤ 600 s**
+  (`SNAP_STAMP_SKEW`) do stamp (associação **determinística** stamp→arquivo —
+  o próprio script gera nome e stamp na mesma execução), ter **≥ 1 MiB**
+  (`SNAP_MIN_SIZE`) e **magic header SQLite** (16 bytes `SQLite format 3\0`).
+  Rejeita: stamp novo + snapshot antigo, arquivo "qualquer" (tamanho/header),
+  nome mais novo que o stamp. **Fail-safe preservado**: qualquer falha →
+  self-heal (≤3 tentativas) → só então `exit 1`; banco ativo **nunca** é fallback
+  (continua excluído da fonte). Correções baratas (stat + 16 bytes), sem
+  manifestos/hashes — sem `integrity_check` no fluxo do backup (o snapshooter
+  já valida na publicação).
+- **Correção documental**: ROADMAP 31.5 reescrito para **preservar o histórico**
+  (na 31.5 o restic foi projetado para abortar sem snapshot) e deixar claro que
+  o comportamento **vigente** (desde a 31.6) é **sem snapshot válido → self-heal →
+  aborta só se não conseguir**.
+- **Testes**: `bash -n`×3 OK; `systemd-analyze verify`×4 OK; fixture isolada de
+  `SNAP_FRESH` em `/tmp` (9 casos, não destrutivo) **pegou um bug real** nos
+  índices de substring do nome (corrigido: `ts:9:2/11:2/13:2`) → 9/9 PASS;
+  snapshot real (`lightnvr-20261007-140643.db`, `quick=ok integrity=ok`, 65
+  tabelas); `systemctl start backup-restic.service` → log
+  `snapshot lightnvr.db OK: …140643.db (106610688 B, ha 33s)` → backup concluído
+  → `restic check` sem erros (4 snapshots); health-check `[OK] Snapshot
+  lightnvr.db` (leve, sem integrity periódico).
+- **Docs**: `ROADMAP.md`, `CHANGELOG.md`, `README-DOCUMENTATION.md`,
+  `docs/stages/031.5-lightnvr-db-backup.md` (§16).
+- Relatório: `/opt/reports/etapa-317-contiinua8.md`. Off-site (A1) **continua
+  bloqueado**; não iniciar Etapa 32/33/34/35 nem GenieACS/WA-AKG/MaIA sem nova
+  autorização.
+
 ## [Etapa 31.6] — 2026-10-07 — Hardening da orquestração do backup LightNVR — CONCLUÍDA (off-site continua bloqueado)
 
 - **Objetivo**: fechar as ressalvas de orquestração/tratamento de erro/documentação

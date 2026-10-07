@@ -25,6 +25,7 @@ atualizado ao criar/remover documentos.
   | Etapa 31.4 (fechamento das lacunas + estado do host versionado) | `docs/stages/031-backup-offsite.md` §12.7; `host/README.md` |
   | Etapa 31.5 (snapshot consistente do LightNVR + restore ensaiado) | `docs/stages/031.5-lightnvr-db-backup.md` |
   | Etapa 31.6 (hardening da orquestração: self-heal + erro explícito + docs) | `docs/stages/031.5-lightnvr-db-backup.md` §13–§15 |
+  | Etapa 31.7 (endurecimento da validação do snapshot consumido + correção documental) | `docs/stages/031.5-lightnvr-db-backup.md` §16 |
   | Estrutura docs/ | `docs/README.md` |
 
 ## Operação
