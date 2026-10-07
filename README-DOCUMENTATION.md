@@ -1,0 +1,106 @@
+# Índice da Documentação
+
+Mapa de toda a documentação do Home Server. Mantenha este índice
+atualizado ao criar/remover documentos.
+
+## Por onde começar
+
+1. `README-DOCUMENTATION.md` (este) — mapa geral.
+2. `README.md` — identidade do projeto (Home Lab) + infra.
+3. `HOME-SERVER.md` — documento principal (hardware, rede, serviços,
+   operação, limitações, segurança).
+4. `SERVICES.md` / `INVENTORY.md` — o que existe, de fato.
+5. `RUNBOOK.md` — comandos do dia a dia.
+
+## Etapa atual e rotas
+
+| Item | Documento |
+|------|-----------|
+| Etapa em curso | `ROADMAP.md` (histórico 02–30 + próximos objetivos) |
+| Etapa 30 (display/HDMI) | `docs/stages/030-display-hdmi.md` |
+| Estrutura docs/ | `docs/README.md` |
+
+## Operação
+
+| Documento | Quando usar |
+|-----------|-------------|
+| `RUNBOOK.md` | Comandos operacionais rotineiros |
+| `REBOOT-CHECKLIST.md` | Antes/depois de reiniciar o servidor |
+| `MAINTENANCE-CHECKLIST.md` | Rotina diária/semanal/mensal/trimestral/anual |
+| `INCIDENT-CHECKLIST.md` | Falha ou indisponibilidade |
+| `RECOVERY.md` | Recuperar cenários específicos (12 cenários) |
+| `REBUILD.md` | Reconstrução completa do zero |
+| `FAILURE-SCENARIOS.md` | Cenários de falha catalogados |
+| `RESILIENCE.md` | Propriedades de resiliência do sistema |
+
+## Referência
+
+| Documento | Conteúdo |
+|-----------|----------|
+| `HOME-SERVER.md` | Documento principal |
+| `AGENTS.md` | Instruções para agentes de IA (regras, gotchas, fluxo) |
+| `INVENTORY.md` | Hardware, containers, volumes, timers |
+| `SERVICES.md` | Serviços por função/status |
+| `DEPENDENCIES.md` | Mapa e ordem de dependências |
+| `ARCHITECTURE-DECISIONS.md` | ADRs (contexto→decisão→consequência) |
+| `SECURITY.md` | Postura de segurança e riscos residuais |
+| `CHANGELOG.md` | Histórico de mudanças por etapa |
+| `ARCHITECTURE.md` | Arquitetura técnica (doc original mantida) |
+| `MAINTENANCE.md` | Políticas de manutenção (doc original) |
+
+## Documentação de componentes
+
+| Documento | Componente |
+|-----------|------------|
+| `monitoring/README.md` | Monitoramento, indicadores e limites |
+| `stacks/lightnvr/README.md` | LightNVR (câmeras, retenção, HD) |
+| `docs/services/inventory.md` | Inventário consolidado dos containers |
+| `docs/services/traefik.md` | Traefik (TLS, middlewares, painel, kiosk) |
+| `docs/services/homepage.md` | Homepage (painel central, kiosk) |
+| `docs/services/uptime-kuma.md` | Uptime Kuma (monitoramento) |
+| `docs/network/current-network.md` | Topologia de rede real + tabela CFTV |
+| `backups/README.md` | Estrutura de backups |
+| `backups/PLANO-EVOLUCAO.md` | Plano de evolução |
+| `backups/system/recovery/RECONSTRUCTION.md` | Reconstrução detalhada |
+| `backups/system/recovery/README.md` | Recuperação de sistema |
+| `config/automation/homeassistant/AUTOMATIONS.md` | Preparação de automações do HA |
+
+## Relatórios das etapas
+
+Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
+`health-current.txt` traz a última verificação de saúde.
+
+## Legenda de status
+
+**ATIVO** · **CONFIGURADO** · **TESTADO** · **PLANEJADO** · **PENDENTE** ·
+**NÃO IMPLEMENTADO**. Nada planejado deve ser lido como instalado.
+
+## Pendências conhecidas
+
+- **A1** backup off-site (3-2-1 incompleto) — ALTO.
+- **A2** SSH apenas com senha — ALTO.
+- **M1** dashboard Traefik — RESOLVIDO (BasicAuth `traefik-auth`).
+- **M2/cap_drop** — RESOLVIDOS (Pi-hole/LightNVR por digest; `cap_drop: ALL`
+  em todos os containers).
+- Rotação da credencial RTSP (exposta em relatórios da Etapa 11; já
+  redigida).
+- Reserva DHCP e DNS do RouterOS apontando para o Pi-hole.
+- Sem dispositivos ESPHome reais.
+- **Validar o drop-in do Docker** (`10-lightnvr-mount.conf`) — **RESOLVIDO em
+  2026-10-05**: reboot executado, Docker subiu 8,7 s **depois** do mount e o
+  relatório `/opt/reports/postboot-9b7849de.txt` deu OK. A checagem agora é
+  automática a cada boot (`postboot-validate.service`).
+- Canal externo de alertas (Telegram/SMTP) — sem credenciais.
+- Descoberta ONVIF periódica **quebrada upstream** no LightNVR 0.42.9 — usar o
+  botão "Discover" da UI.
+- Folga do HD do NVR **resolvida em 2026-10-05**: retenção de 3 → 2 dias levou o
+  disco de 78% para **55%** (392 GB livres). Ressalva: ~105 arquivos órfãos
+  (1,9 GB) sem linha no banco, que o reaper não recupera — monitorar.
+
+## Manutenção da documentação
+
+- Toda mudança de infraestrutura: atualizar `CHANGELOG.md` + o doc afetado.
+- Nunca incluir senhas, chaves ou tokens.
+- Manter este índice coerente com os arquivos existentes.
+- Documentos originais (`README.md`, `ARCHITECTURE.md`, `MAINTENANCE.md`)
+  foram preservados; este conjunto os complementa.

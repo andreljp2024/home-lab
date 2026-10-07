@@ -1,0 +1,89 @@
+# ROADMAP — Home Lab
+
+Referência oficial da evolução do projeto a partir da **Etapa 30.1**.
+
+> Regra: somente etapas cujo histórico foi **confirmado** no projeto/CHANGELOG
+> são listadas em "Etapas concluídas". Lacunas são marcadas como
+> "Histórico não recuperado nesta etapa." — nada é preenchido por suposição.
+
+---
+
+## Etapas concluídas
+
+O histórico das etapas 02–30 está registrado em `CHANGELOG.md` e nos
+relatórios em `/opt/reports/` (`etapa-NN-*.txt`).
+
+| Etapa | Título | Fonte de confirmação |
+|---|---|---|
+| 01 | Fundação / levantamento inicial | Histórico não recuperado nesta etapa. |
+| 02 | Debian 13 (trixie) | `CHANGELOG.md`; `reports/etapa-02-debian13.txt` |
+| 03 | Docker | `CHANGELOG.md`; `reports/etapa-03-docker.txt` |
+| 04 | Estrutura Docker | `CHANGELOG.md`; `reports/etapa-04-docker-estrutura.txt` |
+| 05 | Traefik | `CHANGELOG.md`; `reports/etapa-05-traefik.txt` |
+| 06 | Pi-hole | `CHANGELOG.md`; `reports/etapa-06-pihole.txt` |
+| 07 | RouterOS (MikroTik) | `CHANGELOG.md`; `reports/etapa-07-routeros-pihole.txt` |
+| 08 | VPN | `CHANGELOG.md`; `reports/etapa-08-vpn.txt` |
+| 09 | LightNVR e armazenamento | `CHANGELOG.md`; `reports/etapa-09-lightnvr-storage.txt` |
+| 10 | Autorização + preparação LightNVR | `CHANGELOG.md`; `reports/etapa-10-*.txt` |
+| 11 | Câmeras | `CHANGELOG.md`; `reports/etapa-11-*.txt` |
+| 12 | Capacidade do LightNVR | `CHANGELOG.md`; `reports/etapa-12-*.txt` |
+| 13 | Home Assistant | `CHANGELOG.md`; `reports/etapa-13-homeassistant.txt` |
+| 14 | MQTT (Mosquitto) | `CHANGELOG.md`; `reports/etapa-14-mqtt.txt` |
+| 15 | ESPHome | `CHANGELOG.md`; `reports/etapa-15-esphome.txt` |
+| 16 | Hardening (firewall/SSH/kernel) | `CHANGELOG.md`; `reports/etapa-16-hardening.txt` |
+| 17 | Backup e recuperação | `CHANGELOG.md`; `reports/etapa-17-backup-recuperacao.txt` |
+| 18 | Monitoramento | `CHANGELOG.md`; `reports/etapa-18-monitoramento.txt` |
+| 19 | Manutenção | `CHANGELOG.md`; `reports/etapa-19-manutencao.txt` |
+| 20 | Alertas | `CHANGELOG.md`; `reports/etapa-20-alertas.txt` |
+| 21 | Auditoria completa | `CHANGELOG.md`; `reports/etapa-21-auditoria-completa.txt` |
+| 22 | Home Assistant (automações) | `CHANGELOG.md`; `reports/etapa-22-homeassistant-automacoes.txt` |
+| 23 | Consolidação do LightNVR | `CHANGELOG.md`; `reports/etapa-23-lightnvr-consolidacao.txt` |
+| 24 | Recuperação e resiliência | `CHANGELOG.md`; `reports/etapa-24-*.txt` |
+| 25 | Documentação completa | `CHANGELOG.md`; `reports/etapa-25-documentacao.txt` |
+| 26 | Segurança M1–M5 / aceite | `CHANGELOG.md`; `reports/ETAPA-26-ACEITE-FINAL.md` |
+| 27 | Homepage (painel central) | `CHANGELOG.md`; `reports/etapa-27-homepage.txt` |
+| 28 | Uptime Kuma | `CHANGELOG.md`; `reports/etapa-28-uptime-kuma.txt` |
+| 29 | Console local (Fluxbox + Chromium) | `CHANGELOG.md`; `reports/etapa-29-console-local.txt` |
+| 30 | Display, rotação e HDMI | `CHANGELOG.md`; `reports/etapa-30-display-hdmi.txt`; `docs/stages/030-display-hdmi.md` |
+| 30.1 | **Versionamento Git + GitHub (esta etapa)** | Este repositório |
+
+Etapas **anteriores à 01** e eventuais lacunas em 01:
+
+> Histórico não recuperado nesta etapa.
+
+Mudanças incrementais após a Etapa 30 (2026-10-03 → 06) — ver `CHANGELOG.md`:
+IP fixo `.254`, auto-login do console, grade do NVR ordenada por IP, retenção
+do NVR, tema do Homepage, kiosk no monitor externo (perfil `extend`), etc.
+
+---
+
+## Próximas etapas
+
+Prioridade sugerida (a confirmar antes de abrir cada etapa):
+
+1. **Etapa 31 — Backup off-site cifrado (pendência A1)** — fechar o 3-2-1.
+   Motivo: hoje só existe backup local; queda física do host = perda total.
+2. **Etapa 32 — SSH por chave pública (pendência A2)** —
+   desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
+   em acesso administrativo.
+3. **Etapa 33 — Rotação/gestão de credenciais RTSP (pendência M4)** —
+   `cam-02` (.14) está em lockout por tentativas. Motivo: restaurar o
+   monitoramento CFTV completo.
+4. **Etapa 34 — Expoção segura da credencial do painel Traefik** —
+   remover o arquivo `traefik_pass.txt` lido no build/`test-render.js`.
+5. (Futuras) — VLAN, GenieACS, WA-AKG, Home Assistant (novas integrações),
+   novas capacidades de IA/experimentação. Nenhuma será iniciada enquanto a
+   base Git desta etapa não estiver consolidada.
+
+---
+
+## Política de etapas
+
+A partir da Etapa 30.1, toda etapa segue o ciclo:
+
+```text
+INSPECIONAR → PLANEJAR → IMPLEMENTAR → TESTAR → DOCUMENTAR → AUDITAR → COMMIT → PUSH
+```
+
+Uma etapa somente é **concluída** após: implementação + testes + documentação
++ auditoria + commit.

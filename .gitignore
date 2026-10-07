@@ -1,0 +1,92 @@
+# .gitignore — Home Lab (Etapa 30.1)
+# Protege segredos, dados de runtime, backups e artefatos locais.
+
+# ============================================================
+# 1. Segredos e credenciais
+# ============================================================
+# Árvore de segredos do host (gerenciada fora do Git)
+secrets/
+.envs/
+*.htpasswd
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.key
+*.pem
+*.crt
+!*.crt.example
+*.p12
+*.pfx
+*~1.htpasswd
+passwd
+acme.json
+*.db
+*.db-shm
+*.db-wal
+*_pass.txt
+*.token
+tokens/
+cookies/
+
+# ============================================================
+# 2. Dados persistentes / runtime (volumes)
+# ============================================================
+data/
+logs/
+backups/*
+!backups/README.md
+!backups/PLANO-EVOLUCAO.md
+backup-configs/
+monitoring/state
+monitoring/active-conditions.tsv
+monitoring/alerts.log
+monitoring/boot-id
+monitoring/restart-counts/
+
+# ============================================================
+# 3. Configuração de runtime de aplicativos
+# ============================================================
+# Home Assistant: estado, banco, logs, tokens, blueprints baixados
+config/automation/homeassistant/.storage/
+config/automation/homeassistant/*.db
+config/automation/homeassistant/*.db-shm
+config/automation/homeassistant/*.db-wal
+config/automation/homeassistant/*.log*
+config/automation/homeassistant/secrets.yaml
+config/automation/homeassistant/deps/
+config/automation/homeassistant/tts/
+config/automation/homeassistant/.HA_VERSION
+config/automation/homeassistant/.ha_run.lock
+
+# Mosquitto: hashes de credenciais e ACL sensível
+config/automation/mosquitto/passwd
+config/automation/mosquitto/acl
+
+# ============================================================
+# 4. Certificados
+# ============================================================
+certs/
+# preserva o script gerador (não a chave):
+!certs/local/gen-local-cert.sh
+
+# ============================================================
+# 5. Artefatos de sistema / editor
+# ============================================================
+*.swp
+*.swo
+*~
+.rej
+.orig
+.vscode/
+.idea/
+.DS_Store
+__pycache__/
+*.pyc
+
+# ============================================================
+# 6. Backups do Homepage (gerados pelo app)
+# ============================================================
+config/management/homepage/.bak/
+config/management/homepage/*.bak.*
+config/management/homepage/**/*.bak.*

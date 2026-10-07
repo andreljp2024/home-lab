@@ -1,0 +1,4 @@
+# Instância Docker local via socket (montado em /var/run/docker.sock:ro).
+# Leitura apenas: status e estatísticas dos containers.
+homelab:
+  socket: /var/run/docker.sock

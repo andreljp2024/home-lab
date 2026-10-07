@@ -1,0 +1,61 @@
+# Serviços realmente existentes no Home Lab (revisado na Etapa 29).
+# Ordem orientada à operação: primeiro status, depois infraestrutura,
+# automação e câmeras. Somente links funcionais (nenhum link quebrado).
+# A integração Docker (server/container) usa o socket montado em ro.
+# Não existe grupo "Segurança": não há VPN nem ferramenta web administrativa
+# instalada (Etapas 24-29 proíbem instalar VPN). Mosquitto não tem interface web.
+- Monitoramento:
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        href: https://uptime.home.arpa
+        description: Disponibilidade dos serviços
+        server: homelab
+        container: uptime-kuma
+        widget:
+          type: uptimekuma
+          url: http://uptime-kuma:3001
+          slug: homelab
+
+- Infraestrutura:
+    - Home Server:
+        icon: homepage.png
+        href: https://home.home.arpa
+        description: Painel central (este console)
+        server: homelab
+        container: homepage
+    - Traefik:
+        icon: traefik.png
+        href: https://traefik.homelab.local/
+        description: Borda HTTP/HTTPS e TLS
+        server: homelab
+        container: traefik
+    - Pi-hole:
+        icon: pi-hole.png
+        href: https://pihole.home.arpa/admin/
+        description: DNS local e bloqueio
+        server: homelab
+        container: pihole
+
+- Automação:
+    - Home Assistant:
+        icon: home-assistant.png
+        href: https://ha.home.arpa
+        description: Automação local
+        server: homelab
+        container: homeassistant
+    - ESPHome:
+        icon: esphome.png
+        href: https://esphome.home.arpa
+        description: Firmware ESP
+        server: homelab
+        container: esphome
+
+- Câmeras:
+    - LightNVR:
+        icon: mdi-cctv
+        # LightNVR 0.42.9: o seletor da UI so oferece grade quadrada.
+        # cols/rows na query string NAO sao honrados (verificado na UI).
+        href: https://nvr.home.arpa/
+        description: CFTV — 10 câmeras (9 no ar + 1 desativada)
+        server: homelab
+        container: lightnvr

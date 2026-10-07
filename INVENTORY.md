@@ -1,0 +1,138 @@
+# Inventário
+
+Inventário do Home Server `homelab`. Valores reais; sem credenciais.
+
+## Hardware
+
+| Componente | Detalhe |
+|------------|---------|
+| Equipamento | Notebook Samsung R430/R480/R440 |
+| Firmware | 05UZ.M013.20100525.XW |
+| CPU | Intel Core i3 M 380 @ 2.53 GHz (2C/4T) |
+| RAM | ~8 GB (7.930.220 kB / 7,6 GiB) |
+| SSD sistema | ~111,8 GB (KEEPDATA 120 GB), LUKS+LVM, ext4 ~105 GB |
+| HDD gravações | 1 TB WDC WD10SPZX (UUID `204f585b-…`), ext4 `LIGHTNVR-REC` |
+| UUID HDD | `204f585b-3f1d-4a77-b7fc-796ca8b1792c` (montagem por UUID) |
+| NIC | Marvell 88E8040 Fast Ethernet (100 Mbps) `enp6s0` |
+| WiFi | Broadcom BCM4313 `wlp2s0b1` (DOWN, não usada) |
+| MAC | `e8:11:32:46:f2:c2` |
+
+## Sistema
+
+| Item | Valor |
+|------|-------|
+| SO | Debian GNU/Linux 13 (trixie) 13.7 |
+| Kernel | `6.12.111+deb13-amd64` |
+| Hostname / FQDN | `homelab` / `homelab.home.arpa` |
+| IP / Gateway | `192.168.18.254/24` **fixo** (`inet static`) / `192.168.18.1` |
+| DNS host | `94.140.14.14`, `94.140.15.15` (ifupdown `post-up`) |
+| DNS LAN | Pi-hole `192.168.18.254:53` |
+| Firewall | nftables, INPUT policy drop (`homelab-firewall`) |
+| SSH | porta 22, `PermitRootLogin no`, senha habilitada (A2 pendente) |
+| Console local | X.Org 1.21.1.16 + Fluxbox 1.3.7 + Chromium 154 (quiosque; sem display manager) |
+
+## Docker
+
+| Item | Valor |
+|------|-------|
+| Engine | 29.8.2 |
+| Compose | v5.6.0 |
+| Buildx | v0.37.1 |
+| Root Dir | `/var/lib/docker` |
+| Storage driver | `overlay2` |
+| Cgroup | v2 |
+| Logging | `json-file` (10m × 3) |
+| Redes | `proxy` 172.18.0.0/16; `automation` 172.19.0.0/16 |
+
+## Containers (9/9)
+
+| Nome | Imagem | Rede / IP | Portas host | Status |
+|------|--------|-----------|-------------|--------|
+| traefik | `traefik:v3.7.13@sha256:24841fe2…` (3.7.13) | proxy / .2 | 80, 443 | ATIVO |
+| pihole | `pihole/pihole@sha256:5b9c8cf5…` (v6.4.3, pinado) | proxy / .6 | 53/tcp+udp | ATIVO |
+| homeassistant | `homeassistant/home-assistant:2026.9.4` | proxy .8; automation .2 | via Traefik | ATIVO |
+| mosquitto | `eclipse-mosquitto:2.1.2-alpine` | automation / .3 | — (interna) | ATIVO |
+| esphome | `ghcr.io/esphome/esphome:2026.9.1` | proxy / .3 | via Traefik | ATIVO |
+| homepage | `ghcr.io/gethomepage/homepage:v2.4.0` | proxy / .4 | via Traefik | ATIVO |
+| uptime-kuma | `louislam/uptime-kuma:2.5.5` | proxy / .5 | via Traefik | ATIVO |
+| lightnvr | `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (0.42.9, pinado) | proxy / .7 | — (interna) | ATIVO |
+
+> Os IPs de container são atribuídos **dinamicamente** pelo Docker e mudam
+> quando um container é recriado (ordem de criação). Serviços e monitores
+> devem referenciar-se pelos **nomes** (rede `proxy`/`automation`), não pelos
+> IPs. Confirmar com `docker inspect -f
+> '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' <container>`.
+
+Imagens adicionais presentes: **nenhuma** (somente as 8 em uso). Removidas em
+2026-10-03: as de rollback `traefik:v3.6` e `caubequay00/lightnvr:latest`
+(reaproveitáveis por `docker pull` se necessário) e, antes, o alias
+`homeassistant:stable` (da `2026.9.4`), `caddy:latest`, `python:3.12-alpine`,
+`alpine:3` e `alpine:3.20`.
+
+Hardening (2026-10-03): todos os containers usam `no-new-privileges:true`
+e `cap_drop: ALL`, com `cap_add` mínimas por serviço.
+
+## Volumes persistentes (bind mounts)
+
+| Container | Host | Container |
+|-----------|------|-----------|
+| traefik | `/opt/docker/data/traefik`; `/opt/docker/configs/traefik/dynamic`; `/opt/docker/stacks/traefik/traefik.yml`; `/opt/docker/certs/local`; `/opt/docker/logs/traefik`; `/var/run/docker.sock` (ro) | `/etc/traefik`; `/etc/traefik/dynamic`; `/etc/traefik/traefik.yml`; `/etc/traefik/certs`; `/var/log/traefik`; `/var/run/docker.sock` |
+| pihole | `/opt/docker/data/pihole/config`; `/opt/docker/data/pihole/dnsmasq`; `/opt/docker/logs/pihole` | `/etc/pihole`; `/etc/dnsmasq.d`; `/var/log/pihole` |
+| homeassistant | `/opt/docker/config/automation/homeassistant`; `/opt/docker/data/automation/homeassistant`; `/opt/docker/backups/homeassistant` | `/config`; `/data`; `/backups` |
+| mosquitto | `/opt/docker/config/automation/mosquitto` (ro); `/opt/docker/data/automation/mosquitto/{data,log}`; `/opt/docker/secrets/mosquitto/healthcheck_pass.txt` | `/mosquitto/config`; `/mosquitto/data`; `/mosquitto/log`; `/mosquitto/secrets/healthcheck_pass` |
+| esphome | `/opt/docker/data/automation/esphome` | `/config` |
+| homepage | `/opt/docker/config/management/homepage`; `/var/run/docker.sock` (ro) | `/app/config`; `/var/run/docker.sock` |
+| uptime-kuma | `/opt/docker/data/management/uptime-kuma` | `/app/data` |
+| lightnvr | `/opt/docker/data/lightnvr/etc-lightnvr`; `/opt/docker/data/lightnvr/var-log`; `/opt/docker/data/lightnvr/var-lib/lightnvr/data`; `/opt/lightnvr-recordings` | `/etc/lightnvr`; `/var/log/lightnvr`; `/var/lib/lightnvr/data`; `/var/lib/lightnvr/data/recordings` |
+
+## Dispositivos
+
+### Câmeras (rede IP)
+
+| Nome | IP | Resolução | Estado |
+|------|----|-----------|--------|
+| cam-01 | 192.168.18.13 | 1080p30 h264 (Hik) | ATIVO (áudio) |
+| cam-02 | 192.168.18.14 | 1080p30 h264 (Hik) | ATIVO |
+| cam-03 | 192.168.18.15 | 1080p30 h264 (Hik) | ATIVO |
+| cam-04 | 192.168.18.17 | 1080p30 h264 (Hik) | ATIVO |
+| cam-05 | 192.168.18.18 | 1080p30 h264 (Hik) | ATIVO |
+| cam-06 | 192.168.18.19 | 1080p30 h264 (Hik) | ATIVO |
+| cam-07 | 192.168.18.12 | 1080p30 h264 (Hik) | ATIVO |
+| cam-08 | 192.168.18.22 | 1080p30 h264 (Hik) | ATIVO |
+| cam-09 | 192.168.18.26 | 1080p30 h264 (Hik) | ATIVO |
+| cam-10 | 192.168.18.10 | 1080p30 h264 (Axis) | ATIVO |
+
+Todas com `sub_stream_url` (640x360) para preview da grade desde 2026-10-06.
+
+### ESP
+
+Nenhum dispositivo ESP32/ESP8266 real (NÃO IMPLEMENTADO). Busca mDNS = 0.
+
+## Console local
+
+| Item | Valor |
+|------|-------|
+| X.Org | 1.21.1.16 (driver `xserver-xorg-video-intel`) |
+| WM | Fluxbox 1.3.7 (sem display manager) |
+| Navegador | Chromium 154.0.8037.92 (kiosk, software rendering) |
+| Resolução | 1366×768 |
+| Sessão | `~/.xinitrc` → `~/.fluxbox/startup` |
+| Launcher | `/usr/local/bin/homelab-kiosk` (755) |
+| Perfis de tela | `/usr/local/bin/homelab-display` + symlinks (rotação/monitor) |
+| Destino | `https://home.home.arpa` (Homepage) |
+| CA local | `/usr/local/share/ca-certificates/home.arpa.crt` |
+| Perfil | `/home/andreljp/.config/chromium-kiosk` |
+| Energia | suspensão/hibernação mascaradas (`logind` + targets) |
+
+## Timers / cron
+
+| Unidade | Frequência | Função |
+|---------|-----------|--------|
+| `homelab-health.timer` | 5 min | `alert-engine.sh` |
+| `lightnvr-storage-guard.timer` | 2 min | Guard do HDD NVR |
+| `/etc/cron.d/backup-homeassistant` | diário 04:23 | Backup HA |
+| `/etc/cron.d/backup-mosquitto` | diário 04:23 | Backup Mosquitto |
+| `/etc/cron.d/backup-esphome` | diário 04:33 | Backup ESPHome |
+| `/etc/cron.d/backup-uptime-kuma` | diário 04:43 | Backup Uptime Kuma |
+
+`/opt/scripts/backup-home-server.sh` existe mas **NÃO está agendado**.

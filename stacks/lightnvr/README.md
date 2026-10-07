@@ -1,0 +1,230 @@
+# LightNVR — stack de gravação de câmeras
+
+Consolidação operacional da Etapa 23. Sem senhas neste documento (as credenciais
+de câmera ficam no banco do LightNVR e no `go2rtc.yaml`, ambos com acesso root).
+
+## Container
+
+- Compose: `/opt/docker/stacks/lightnvr/docker-compose.yml`
+- Imagem: `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (oficial; **digest fixado**)
+- Versão: `0.42.9` (upgrade de `caubequay00/lightnvr` `0.34.5` em 2026-10-03)
+- Rede: `proxy` (externa). **Nenhuma porta publicada no host.**
+- `security_opt: no-new-privileges:true`; bridge (não host); sem socket Docker.
+- Healthcheck: `curl -fsS http://127.0.0.1:8080/api/health`.
+- TZ: `America/Fortaleza`.
+
+## Persistência (bind mounts)
+
+| Container | Host |
+|---|---|
+| `/etc/lightnvr` | `/opt/docker/data/lightnvr/etc-lightnvr` (700) |
+| `/var/log/lightnvr` | `/opt/docker/data/lightnvr/var-log` |
+| `/var/lib/lightnvr/data` | `/opt/docker/data/lightnvr/var-lib/lightnvr/data` |
+| `.../data/recordings` | `/opt/lightnvr-recordings` (**HD 1 TB**) |
+
+> A UI (`/var/lib/lightnvr/www`) **não** é mais montada: desde a 0.42.9 os assets
+> vêm embutidos na imagem. O compose define `SKIP_PERMISSIONS_CHECK=true` para o
+> entrypoint não rodar `chmod -R 755 /etc/lightnvr` (preserva `lightnvr.ini` 600).
+
+## Armazenamento
+
+- Dispositivo: HD USB WDC WD10SPZX-35Z10T0, 1 TB, SMR (a letra `/dev/sdX` pode
+  mudar entre boots; identificar pelo UUID / by-id).
+- UUID: `204f585b-3f1d-4a77-b7fc-796ca8b1792c`; LABEL `LIGHTNVR-REC`; ext4.
+- fstab: `UUID=204f585b-… /opt/lightnvr-recordings ext4 defaults,nofail 0 2`
+  → unidade systemd `opt-lightnvr-recordings.mount`.
+- Capacidade: 916 GB; uso típico ~5%. Gravações em `.../mp4/<stream>/`.
+
+### Proteção contra HD desmontado (§7)
+
+Se o HD cair, o mountpoint continua existindo no SSD e o LightNVR gravaria no SSD.
+O `lightnvr-storage-guard.timer` (2 min) **para o container** nesse caso e o
+reinicia quando o HD volta. Detecção também em `nvr_mount` (CRIT). Nada é apagado
+ou formatado automaticamente.
+
+## Câmeras
+
+Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101`
+(a senha contém `@`, que **precisa** ser codificado como `%40`).
+
+| Stream | IP | Resolução | Codec | FPS | Bitrate | Grava | Áudio | Estado |
+|---|---|---|---|---|---|---|---|---|
+| cam-01-192.168.18.13 | .13 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | sim | ativo |
+| cam-02-192.168.18.14 | .14 | — | — | — | — | **não** | — | **desabilitada (lockout)** |
+| cam-03-192.168.18.15 | .15 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
+| cam-04-192.168.18.17 | .17 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
+| cam-05-192.168.18.18 | .18 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
+| cam-06-192.168.18.19 | .19 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
+| cam-07-192.168.18.12 | .12 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
+
+- Gravando: **10 câmeras** simultâneas (1080p, H.264, contínuo) —
+  `cam-01..09` Hikvision (`.13 .14 .15 .17 .18 .19 .12 .22 .26`) + `cam-10`
+  Axis (`.10`).
+- **Modo:** gravação contínua (`detection_based_recording=0`). Sem detecção/IA.
+- Segmentos de 900 s (`mp4_segment_duration`); o writer fecha no
+  keyframe/limite efetivo.
+- `cam-10` (Axis, `.10`) cadastrada desde a Etapa 11 (`homelab` full).
+
+## Capacidade e retenção
+
+- **Taxa real medida (2026-10-06): ~16 GB/h ≈ 380–400 GB/dia** em 1080p com 10
+  câmeras (validado por `ffprobe` e tamanho dos segmentos mp4; a estimativa
+  antiga de ~39 GB/dia/câmera superestimava para 6 cams).
+- Disco 916 GB → ~2,2 dias no máximo físico em 1080p.
+- **Retenção configurada: 1 dia** (global e `mp4_retention_days=1`) desde
+  2026-10-06, com `auto_delete_oldest=true`. Uso em ~216–230 GB (~27%).
+- O LightNVR gerencia a remoção (tabela `recordings`, `storage_deletions`,
+  disk-pressure; ciclo `StorageManager` 900 s / deep 21600 s). **Não** há script
+  externo de limpeza.
+- Alavanca para mais retenção: reduzir o bitrate **na câmera** (ex.: 2 Mbps ≈
+  dobra o tempo). Alternativa testada — gravar só o substream — **não é
+  suportada pelo app**: por design, *gravação e fullscreen sempre usam a stream
+  principal* (ver `subStreamUrlHelp`); o substream só alimenta o preview da grade.
+- **Substream nas 10 câmeras (2026-10-06)**: `sub_stream_url` = `Channels/102`
+  (Hikvision) / `resolution=640x360` (Axis). O preview da grade 3x4 do quiosque
+  usa o substream (640x360); fullscreen e gravação continuam 1080p.
+- Onde a retenção vive (validado no SQLite, `data/database/lightnvr.db`):
+  - `streams.retention_days` = **1** por stream (atualizado via API nas 10 cams;
+    a gravação/limpeza usa o valor **por stream**);
+  - `storage_policies` está **vazia** (novo storage engine sem policy);
+  - A retenção global é **1 dia**: `lightnvr.ini` `[storage] retention_days=1` e
+    `mp4_retention_days=1` — para propagar o global é preciso **também** atualizar
+    cada `streams.retention_days` (a API aceita `PUT /api/streams/<nome>` com o
+    campo; `POST /api/settings` faz o global). INI sozinho **não** basta.
+- **Atenção:** `storage_targets.mount_required = 0` — o LightNVR **não** exige o
+  mount por conta própria; a proteção é o guard externo
+  (`lightnvr-storage-guard.timer`) + o drop-in de boot do Docker. Manter os dois.
+
+## Desempenho medido
+
+- CPU LightNVR ~31–34% do host (i3 M380 2c/4t) com 6 câmeras; RAM ~320 MiB.
+- Load ~2,6–3,6. Temperatura CPU ~63–65 °C. HD ~38 °C. Swap ~0.
+- Sem transcoding de vídeo; hardware acceleration desligada (`/dev/dri` existe mas
+  não é necessário). Não habilitar transcoding.
+
+## SMART do HD
+
+`smartctl -a -d sat /dev/disk/by-id/ata-WDC_WD10SPZX-35Z10T0_WXR2AC0N5X6V`:
+
+- Health **PASSED**; 1263 h; 35 °C; `Reallocated=0`, `Pending=0`
+  (leitura em 2026-10-03).
+- `UDMA_CRC_Error_Count=48` — observar se cresce (cabo/ponte USB).
+- `Start_Stop_Count=85617` e `Load_Cycle_Count=112225` — altos; indica
+  estacionamento agressivo de cabeças (power management). Monitorar.
+
+## Acesso → Traefik: duas upstreams (app + go2rtc)
+
+- Painel: `https://nvr.home.arpa` (Traefik, TLS). Sem port forwarding/DMZ/UPnP.
+- RTSP/ONVIF restritos à LAN.
+- O Traefik expõe **dois** roteadores para o mesmo container (recomendação do
+  `docs/REVERSE_PROXY.md` do upstream — corrigido em 2026-10-06):
+  - `Host(nvr.home.arpa)`           → porta **8080** (app lightnvr);
+  - `Host(nvr.home.arpa) && PathPrefix(/go2rtc)` (prioridade 100) → porta
+    **1984** (go2rtc embed). O proxy interno da 8080 é HTTP-only (libcurl) e
+    **não** faz upgrade WebSocket: sem essa rota, o Live View fica sem vídeo
+    porque `/go2rtc/api/ws` (MSE) e `/go2rtc/api/webrtc` (SDP) retornam 404 e o
+    HLS via 8080 também quebra. Com a rota direta, o frontend (que detecta
+    `https:` e monta base `${origin}/go2rtc`) acha o go2rtc na mesma origem.
+  - Middleware `nvr-go2rtc-origin` (`ipAllowList`) restringe `/go2rtc/*` à LAN
+    (192.168.18.0/24) + host (127.0.0.1 e gateway 172.18.0.1), porque o embed
+    go2rtc não tem autenticação própria (`origin '*'` no `go2rtc.yaml`).
+- Labels em `/opt/docker/stacks/lightnvr/docker-compose.yml` (não em arquivo
+  dinâmico); rollback em `/root/lightnvr-go2rtc-route-20261006/`.
+
+## Layout da visualização ao vivo (grade)
+
+A grade ao vivo é montada **100% no navegador** (estado em `localStorage`), não
+no servidor. A partir da **0.31.3** o LightNVR impõe **grade quadrada** no
+seletor de layout: a dimensão máxima é `ceil(√número de streams)` — hoje com
+**10 câmeras ativas o teto é 4×4**, então **3×4 não é oferecido** pela UI
+(3×3 = 9 células não comporta as 10 cams).
+
+O renderizador, porém, ainda aceita retângulo via `--grid-cols`/`--grid-rows`.
+Duas formas de forçar **3 colunas × 4 linhas (12 células)** (4 células sobram;
+exibe só as 10 streams cadastradas):
+
+- **URL** (vale por carregamento, sobrevive à troca de modo Auto/WebRTC/HLS, que
+  preserva a query string): `https://nvr.home.arpa/?cols=3&rows=4`.
+  Exige janela **≥1200px** (abaixo disso o CSS limita a 2 colunas).
+- **`localStorage`** (persiste no navegador entre recarregamentos), no console
+  (F12) com a página aberta:
+  `localStorage.setItem('lightnvr-live-cols','3');`
+  `localStorage.setItem('lightnvr-live-rows','4');` e recarregar.
+
+Notas: `cols`/`rows` são limitados a 1–9 e o total a 36 células; a URL tem
+precedência sobre o `localStorage`. **Evitar clicar em "aplicar layout"** no
+seletor depois — ele regrava um layout quadrado no `localStorage`. O quiosque da
+TV abre com `?cols=4&rows=4&controls=0` (10 cams = 10 tiles preenchidas de 16) e
+o substream configurado em todas as cams (≤640x360) alivia a carga da grade.
+**Importante:** o Live View só renderiza vídeo se o Traefik tiver a rota
+`/go2rtc` → 1984 (ver seção "Acesso → Traefik"). Sem ela, a página abre mas as
+tiles ficam brancas (404 em `/go2rtc/api/*`). Não é possível mudar o layout no
+servidor sem alterar os assets embutidos na imagem (prática **não** adotada).
+
+## Monitoramento e alertas (Etapas 18/20/23)
+
+- `nvr_mount` CRIT (HD desmontado) · `nvr_uuid`, `nvr_fstype` WARN ·
+  `nvr_write` CRIT · `nvr_usage` WARN/CRIT (80/90%) ·
+  `nvr_cam_<nome>` WARN/CRIT (sem novo segmento >15/>30 min) ·
+  `smart_ssd_*` e `smart_hdd_*`.
+- Guard ativo: `lightnvr-storage-guard.timer`.
+
+## Backup (§28)
+
+- **Config/DB/metadados** entram no backup (`/opt/docker/data`): `lightnvr.ini`,
+  `go2rtc.yaml`, `lightnvr.db`.
+- **Gravações NÃO são backup** — são retenção operacional no HD. Preservação de
+  evidências exigiria política específica futura. Nunca copiar 1 TB para o SSD.
+
+## Validação pós-boot (drop-in do Docker)
+
+O drop-in `/etc/systemd/system/docker.service.d/10-lightnvr-mount.conf`
+(`After=` apenas) garante que o Docker só suba **depois** do mount do HDD — é o
+que impede o LightNVR de gravar no SSD no início do boot. Falha de ordenação é
+silenciosa, então o serviço `postboot-validate.service` roda **uma vez por boot**
+(`After=docker.service`) e grava `/opt/reports/postboot-<8 do boot_id>.txt` com:
+
+- comparação dos timestamps **monotônicos** do mount vs `docker.service`
+  (docker depois do mount ⇒ drop-in efetivo; antes ⇒ corrida de boot);
+- HD montado, UUID presente, fstype e uso;
+- **nenhum `.mp4`** gravado no SSD (`.../var-lib/lightnvr/data/recordings`);
+- `lightnvr` running/healthy, guard ativo, units em falha e health-check.
+
+O script é idempotente por `boot_id` (não repete no mesmo boot). Para forçar:
+apagar o relatório e rodar `systemctl start postboot-validate.service`.
+
+## Recuperação
+
+### HD indisponível
+1. `findmnt /opt/lightnvr-recordings` e `lsblk -f` (confirmar UUID `204f585b-…`).
+2. `systemctl status opt-lightnvr-recordings.mount`; `journalctl -b -u opt-lightnvr\x2drecordings.mount`.
+3. Verificar hardware/cabo USB e SMART (`smartctl -a -d sat /dev/disk/by-id/ata-WDC_WD10SPZX-35Z10T0_WXR2AC0N5X6V`).
+4. Restabelecer: `mount /opt/lightnvr-recordings` (ou `systemctl start` da unit).
+5. Validar: `docker ps` (lightnvr healthy) e novos `.mp4` crescendo.
+6. O guard reinicia o container automaticamente se ele o parou.
+
+### LightNVR parado
+1. `docker logs --tail 100 lightnvr` e `tail -100 /opt/docker/data/lightnvr/var-log/lightnvr.log`.
+2. Validar armazenamento (acima) e `lightnvr.ini`.
+3. `docker restart lightnvr`; aguardar health `healthy`.
+4. Validar uma câmera (novo segmento em `.../mp4/<stream>/`).
+
+## Troubleshooting
+
+- Painel não abre: `curl -sk -o /dev/null -w '%{http_code}' --resolve nvr.home.arpa:443:192.168.18.254 https://nvr.home.arpa/`; checar Traefik e rede `proxy`.
+- Câmera sem gravar: ver `nvr_cam_<nome>`; conferir RTSP (`%40` na senha) e lockout.
+- `Error reading frame -5` esporádico na rotação de segmento é benigno (arquivos
+  finais válidos); acompanhar frequência.
+- Disco/HD: `df -h /opt/lightnvr-recordings`; alertas `nvr_usage`.
+
+## Manutenção
+
+- Não alterar codec/transcoding sem medir.
+- Não religar `cam-02` (.14) sem probe RTSP `200 OK`.
+- Revisar `UDMA_CRC` e `Load_Cycle` periodicamente.
+- Logs internos (`.../var-log/lightnvr.log`, `go2rtc.log`) rotacionados por
+  `/etc/logrotate.d/lightnvr` (diário, `size 20M`, mantém 7, `copytruncate`).
+  Verificado 2026-10-05: o `logrotate.service` roda diario às 00:20; como o
+  `size` **ignora** o intervalo, a rotação só ocorre quando o arquivo passa de
+  20 MB na execução (~12 MB/dia ⇒ a cada ~1,5–2 dias). teto ≈ 7 × 20 MB.
+- Backup: `/opt/scripts/backup-home-server.sh`.

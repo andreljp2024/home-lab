@@ -1,0 +1,61 @@
+# Checklist de Reboot
+
+Procedimento para reiniciar o Home Server `homelab` com segurança.
+Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
+
+## Antes
+
+- [ ] Avisar usuários (HA/LightNVR ficam indisponíveis alguns minutos).
+- [ ] `uptime` — registrar carga atual.
+- [ ] `df -h / /opt/lightnvr-recordings` — confirmar HDD montado.
+- [ ] `docker ps` — confirmar 9/9 containers `healthy`.
+- [ ] `findmnt /opt/lightnvr-recordings` — confirmar HDD por UUID montado.
+- [ ] `tail -n 20 /opt/docker/data/monitoring/logs/alerts.log` — ver pendências.
+- [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard'`.
+- [ ] Anotar `boot_id`: `cat /proc/sys/kernel/random/boot_id`.
+- [ ] Opcional: backup manual do geral: `/opt/scripts/backup-home-server.sh`.
+
+## Durante
+
+- [ ] `sudo reboot` (via console) — aguardar.
+- [ ] (Opcional) monitorar por ping: `ping -c1 192.168.18.254`.
+
+## Depois
+
+- [ ] `uptime` e `cat /proc/sys/kernel/random/boot_id` (deve mudar).
+- [ ] `systemctl --failed` — esperado: vazio (0 failed).
+- [ ] `docker ps` — 9/9 `healthy` (aguardar ~2–3 min).
+- [ ] `findmnt /opt/lightnvr-recordings` — HDD remontado por UUID.
+- [ ] `systemctl status homelab-firewall --no-pager` — ativo.
+- [ ] `dig @192.168.18.254 ha.home.arpa +short` — resolver.
+- [ ] `curl -kI https://ha.home.arpa` / `https://nvr.home.arpa` /
+      `https://pihole.home.arpa` / `https://esphome.home.arpa` (401 é OK).
+- [ ] `tail -n 30 /opt/docker/data/monitoring/logs/alerts.log` —
+      esperar `[RECOVERED]`/estado normal; conferir aviso `system_reboot`.
+- [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard'` — ativos.
+- [ ] Verificação rápida de gravação nova em `/opt/lightnvr-recordings`.
+- [ ] (Se usar o console físico) a `tty1` faz **autologin** do `andreljp` e a
+      sessão gráfica inicia sozinha (`startx` → Fluxbox → Chromium/
+      Homepage). Conferir com `pgrep -a -x Xorg fluxbox chromium`.
+- [ ] Console visual (Etapa 30): `homelab-display status` (como
+      `andreljp` no console) — confirma `LVDS-1` e o perfil salvo; sem HDMI
+      o perfil deve resolver para `notebook`/normal.
+- [ ] Registrar o reboot (data/hora, motivo, resultado, anomalias).
+
+## Verificação rápida (referência real Etapa 24)
+
+| Métrica | Esperado |
+|---------|----------|
+| Boot total | ~36 s (kernel ~24,4 s + userspace ~11,9 s) |
+| Serviços completos | ~2–3 min |
+| Containers | 9/9 `healthy` automáticos |
+| `systemctl --failed` | 0 |
+| HDD | remontado por UUID |
+| Alertas | `system_reboot` WARNING detectado e limpo |
+
+## Se algo falhar
+
+1. Console físico (`andreljp` em `tty1`).
+2. `systemctl --failed` e `journalctl -p err -b`.
+3. Recuperação: `/opt/docker/RECOVERY.md` (§ servidor reiniciado / § HDD).
+4. Incidente: `/opt/docker/INCIDENT-CHECKLIST.md`.

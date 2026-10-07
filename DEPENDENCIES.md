@@ -1,0 +1,86 @@
+# Dependências
+
+Mapa de dependências do Home Server. Ajuda a avaliar o impacto de cada
+componente e a ordem correta de recuperação/rebuild.
+
+## Diagrama
+
+```text
+Energia / RouterOS (192.168.18.1)
+        |
+   Rede LAN 192.168.18.0/24
+        |
+   SO Debian + Docker
+        |
+   +----+-------------------------------------------------+
+   |                                                      |
+ HDD (UUID 204f...)                         rede docker proxy/automation
+   |                                                      |
+ LightNVR  <-- câmeras LAN                    +-----------+-----------+
+                                              |           |           |
+                                            Traefik     Pi-hole    Mosquitto
+                                               |                       |
+                                      HA / ESPHome / Pi-hole / NVR   Home Assistant
+                                                |
+                                   Homepage (painel, docker.sock:ro)
+                                                |
+                                Uptime Kuma (disponibilidade, monitores
+                                falam direto com os containers na proxy)
+```
+
+## Dependências por serviço
+
+| Serviço | Depende de | É dependência de |
+|---------|-----------|------------------|
+| LightNVR | HDD montado, câmeras LAN, Docker | — (crítico isolado) |
+| Traefik | Docker socket, rede `proxy`, certs | acesso web a HA/ESPHome/Pi-hole/NVR |
+| Pi-hole | Docker, rede `proxy`, upstream | DNS local (LAN) |
+| Home Assistant | Mosquitto, rede `automation`, Traefik | — |
+| Mosquitto | Docker, rede `automation` | Home Assistant |
+| ESPHome | Docker, rede `proxy`, Traefik | — (sem dispositivo) |
+| Homepage | Docker socket (ro), rede `proxy`, Traefik, Pi-hole (DNS) | — (só o painel; não é dependência de outros) |
+| Uptime Kuma | rede `proxy`, Traefik (acesso), Pi-hole (DNS do nome) | — (só monitora; não é dependência de outros) |
+
+## Regras de ouro
+
+1. **LightNVR NÃO deve depender do Home Assistant.** Se o HA cair, o NVR
+   continua gravando.
+2. Docker é pré-requisito de todos os containers; reiniciá-lo não destrói
+   dados (Etapa 24, teste 02).
+3. O HDD é pré-requisito apenas do LightNVR.
+4. Traefik e Pi-hole são "de acesso"; sua queda afeta o acesso, não os
+   dados.
+
+## Ordem de inicialização (recuperação/rebuild)
+
+1. Rede/energia (RouterOS).
+2. SO e Docker.
+3. HDD (montagem por UUID).
+4. Mosquitto → Traefik → Pi-hole.
+5. Home Assistant / ESPHome.
+6. Homepage (painel) e Uptime Kuma (monitoramento).
+7. LightNVR.
+
+## Dependências externas
+
+| Recurso | Uso | Observação |
+|---------|-----|------------|
+| Upstream DNS `94.140.14.14`/`.15` | Pi-hole | Internet opcional |
+| `1.1.1.1`, `8.8.8.8` | Pi-hole | Fallback |
+| Câmeras IP (`192.168.18.10/.12/.13/.14/.15/.17/.18/.19/.22/.26`) | LightNVR | Dependências de hardware |
+| Relógio/`America/Fortaleza` | Logs e agendamentos | Host + HA |
+
+## Onde quebra primeiro
+
+- Sem HDD → LightNVR não grava (guard alerta em 2 min).
+- Sem Docker → tudo para.
+- Sem Pi-hole → DNS da LAN degrada para o secundário `94.140.14.14` (sem
+  nomes locais `.home.arpa`; bloqueio de anúncios desliga). Com os dois up, DNS
+  normal.
+- Sem Traefik → web dos serviços internos para.
+- Sem Mosquitto → HA perde MQTT; NVR segue.
+- Sem Homepage → perde apenas o painel; serviços e gravações seguem.
+- Sem Uptime Kuma → perde a visão de disponibilidade; **não afeta** DNS,
+  serviços nem gravação (o Kuma nunca é pré-requisito de nada, §14).
+
+Detalhes de recuperação: `/opt/docker/RECOVERY.md`.

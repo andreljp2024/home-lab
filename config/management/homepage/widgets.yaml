@@ -1,0 +1,16 @@
+# Widgets leves (revisado na Etapa 29). O widget `resources` responde de
+# imediato "o servidor esta saudavel?" (CPU/RAM/uptime/disco). O monitoramento
+# detalhado continua nas Etapas 18/20 e no Uptime Kuma; o Homepage nao o
+# substitui.
+- resources:
+    label: Home Server
+    cpu: true
+    memory: true
+    uptime: true
+    disk: /
+- datetime:
+    text_size: xl
+    format:
+      dateStyle: long
+      timeStyle: short
+      hour12: false

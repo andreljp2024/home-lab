@@ -1,0 +1,75 @@
+# =========================================================================
+# Homepage v2.4.0 - painel central do Home Lab (Etapa 27)
+#
+# Decisões de arquitetura:
+#   - Imagem oficial fixada em v2.4.0 (nunca :latest), conforme §4.
+#   - Rede `proxy`; acesso somente pelo Traefik (sem portas publicadas).
+#   - Sem privileged, sem host network, sem host PID.
+#   - Socket do Docker montado SOMENTE LEITURA, exclusivamente para a
+#     integração de status/stats dos containers (§7). O Homepage apenas lê
+#     metadados; não cria, inicia nem para containers. Mesmo em ro, o socket
+#     expõe configuração dos containers — risco documentado no relatório.
+#   - `cap_drop: ALL` + `group_add` no GID do grupo docker do host (989):
+#     sem DAC_OVERRIDE, o root do container precisa do grupo para abrir o
+#     socket (0660 root:docker). O GID foi verificado no host.
+#   - Persistência apenas de configuração em /app/config; nenhum
+#     armazenamento redundante foi criado (§5).
+# =========================================================================
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.4.0
+    container_name: homepage
+    hostname: homepage
+    restart: unless-stopped
+
+    networks:
+      - proxy
+
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/config/management/homepage:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    environment:
+      TZ: America/Fortaleza
+      # §12: restringe os Host headers aceitos (anti host header injection).
+      # kiosk.home.arpa entra aqui porque o quiosque é servido por esse nome
+      # (rota local, sem basicAuth — ver configs/traefik/dynamic/kiosk.yml).
+      HOMEPAGE_ALLOWED_HOSTS: home.home.arpa,kiosk.home.arpa
+      # Sem arquivo de log em disco: o json-file já cobre o container.
+      LOG_TARGETS: stdout
+
+    cap_drop:
+      - ALL
+    group_add:
+      - "989"
+
+    security_opt:
+      - no-new-privileges:true
+
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.homepage.rule: "Host(`home.home.arpa`)"
+      traefik.http.routers.homepage.entrypoints: "websecure"
+      traefik.http.routers.homepage.tls: "true"
+      traefik.http.routers.homepage.service: "homepage"
+      traefik.http.services.homepage.loadbalancer.server.port: "3000"
+      traefik.http.routers.homepage.middlewares: "homepage-auth@file,secure-headers@file,default-headers@file"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --header \"Host: home.home.arpa\" -O /dev/null http://127.0.0.1:3000/ || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  proxy:
+    external: true

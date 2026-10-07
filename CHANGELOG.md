@@ -1,0 +1,1407 @@
+# Changelog
+
+Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
+Datas exatas de execução constam nos relatórios em `/opt/reports/`.
+Mudanças mais recentes primeiro.
+
+## [Etapa 30.1] — 2026-10-06 — Versionamento Git + documentação estruturada + preparação GitHub
+
+- **Objetivo**: transformar `/opt/docker` em repositório Git versionado com
+  documentação estruturada e pronta para auditoria — sem alterar a
+  infraestrutura funcional.
+- **Feito**:
+  - `git init` no `/opt/docker` (branch `main`); identidade local
+    `homelab <andreljp@gmail.com>`.
+  - `.gitignore` cobrindo segredos/artefatos (secrets/, .envs/, .htpasswd,
+    chaves/certificados, acme.json, data/, logs/, backups/ e seus tarballs,
+    base do HA, `.db`, etc.);
+    exceção consciente: `backups/README.md` e `backups/PLANO-EVOLUCAO.md`
+    (documentação, não dados).
+  - `.env.example` sanitizado no raiz (valores nunca commitados).
+  - `README.md`: novo preâmbulo com identidade do projeto (objetivo,
+    hardware confirmado, SO, infraestrutura real, estado atual, próximos
+    objetivos).
+  - `ROADMAP.md`: histórico das etapas 02–30 com fonte de confirmação +
+    próximas etapas prioritárias (31 backup off-site, 32 SSH por chave,
+    33 rotação RTSP/cam-02 lockout, 34 credencial do painel Traefik).
+  - `CONTRIBUTING.md`: boas práticas, fluxo de mudança, não-fazer.
+  - `docs/`: estrutura nova;
+    `docs/stages/030-display-hdmi.md` (Etapa 30 consolidada);
+    `docs/services/{inventory,traefik,homepage,uptime-kuma}.md`;
+    `docs/network/current-network.md` (topologia real + tabela CFTV
+    cam↔IP confirmada no go2rtc.yaml).
+  - Verificação pré-commit: dry-run `git add -n` + `git check-ignore` com
+    76 arquivos elegíveis; **nenhum** segredo na lista; mapeamento de
+    câmeras corrigido (.10 = Axis cam-10, não "cam-06").
+- **Status**: commit inicial + tag `v0.1.0` e push para repo privado
+  (pendente autenticação do usuário — ver `etapa-31-versionamento.txt` em
+  `/opt/reports/` quando publicado).
+
+## [Alterado] — 2026-10-06 — Console: grade do NVR ordenada por IP (todas as 10 câmeras validadas)
+
+- **Sintoma**: a grade 4×4 do LightNVR exibia as câmeras na ordem do banco
+  (`cam-01`…`cam-10`, ou seja .13, .14, .15, .17, .18, .19, .12, .22, .26, .10),
+  longe da ordem numérica de IP — difícil correlacionar câmera ↔ posição na TV.
+- **Causa**: o LightNVR ordena o Live View por `localStorage["lightnvr-camera-order"]`
+  no perfil do navegador (array com os nomes dos streams na ordem desejada;
+  função `yi()` em `LiveView-*.js`). A chave nunca tinha sido definida e o grid
+  caía na ordem da API (id de criação). Não há persistência server-side
+  (a coluna `priority` da tabela `streams` não é usada pela grade).
+- **Correção**: definida a chave no Chrome do kiosk (`~/.config/chromium-kiosk`)
+  com a ordem **crescente de IP**:
+  `cam-10(.10), cam-07(.12), cam-01(.13), cam-02(.14), cam-03(.15), cam-04(.17),
+  cam-05(.18), cam-06(.19), cam-08(.22), cam-09(.26)`. Foi injetada via CDP:
+  Chromium relançado com `--remote-debugging-port=9222` (só loopback), expressão
+  `localStorage.setItem(...)` avaliada com websocket puro (helper novo
+  `/opt/scripts/cdp-eval.py`, sem dependências), página recarregada.
+- **Validação**: reload do grid em modo debug → células no DOM com
+  `data-stream-name` na ordem por IP; depois que o buffer estabilizou, todas as
+  **10 câmeras** com `<video>` `readyState=4` reproduzindo (`currentTime`
+  avançando, incluindo a `.10` AXIS que conecta via HLS e demora a encher o
+  buffer). Voltei a subir o kiosk **sem** a porta de debug (fechada, nada
+  exposto) e a ordem persistiu (localStorage vive no perfil, sobrevive a
+  reboots/matadas dos Chromium).
+- **Nota de manutenção**: se o perfil do kiosk for recriado, redefinir a chave
+  (`CHANGELOG` + `SERVICES.md` documentam o procedimento via `cdp-eval.py`).
+
+## [Corrigido] — 2026-10-06 — Console: ordem do grid NVR voltava a `null` (permissão do Local Storage do kiosk)
+
+- **Sintoma**: dias depois de definir a ordem por IP, as câmeras `.17`/`.18`
+  (cam-04/cam-05) apareciam sem imagem — e a grade voltava à ordem do banco.
+  Mesmo reaplicando `localStorage['lightnvr-camera-order']`, a chave sumia a
+  cada religada do Chromium.
+- **Causa raiz**: a pasta
+  `/home/andreljp/.config/chromium-kiosk/Default/Local Storage/leveldb` estava
+  `root:root` mode `775`. O Chromium roda como `andreljp`, que não tem escrita
+  nos outros — logo o LevelDB **nunca** era gravado em disco; o `localStorage`
+  ficava só em memória e evaporava no `pkill`/fechamento. (A pasta havia sido
+  criada numa execução antiga como root.)
+- **Correção**: `chown -R andreljp:andreljp .../leveldb` + `chmod 700`. Única
+  entrada fora do dono `andreljp` em todo o profile.
+- **Validação**: reaplicada a ordem e confirmado pelo decodificador do LevelDB
+  (`000003.log`) que `nvr.home.arpa` → `lightnvr-camera-order` agora **persiste
+  no disco**; kiosk relançado normal (porta 9222 fechada) e as 10 câmeras
+  exibidas EM MOVIMENTO na ordem por IP.
+- **Investigações descartadas**: backend 100% saudável (producers `.17`/`.18`
+  recebendo ~844MB/~842MB, player `mse/fmp4` conectado, gravação ativa, zero
+  erros nos logs) — não era problema de RTSP/rede; os segmentos vazios vistos
+  no log eram consequência do `pkill` durante a manutenção.
+
+## [Corrigido] — 2026-10-06 — Console local: quiosque sobe sozinho no boot (autologin tty1)
+
+- **Sintoma**: após reboot físico o X/Fluxbox/Chromium não subiam — o autostart
+  dependia de um helper em `/tmp` (`/tmp/quiosque-up.sh`), que sumia a cada boot.
+  Em 2026-10-06 isso foi observado: o host reiniciou e o quiosque saiu sem X;
+  recuperação manual via `xinit` + `.xinitrc` → fluxbox → kiosk.
+- **1ª tentativa (unit `homelab-kiosk.service`)**: unit `WantedBy=graphical.target`
+  → wrapper `/usr/local/sbin/homelab-kiosk-x11` (espera DNS 120 s, limpa lock
+  stale, idempotente se já há X em `:0`, roda
+  `runuser -u andreljp -- xinit ... -- :0 vt1 -nolisten tcp`). No 1º boot o X
+  morria ~1 s: corrida com o `systemd-logind` (unit subia antes; ao assumir o
+  seat o logind revogava DRM/input). `After=systemd-logind.service` corrigiu o
+  1º boot, mas **não o 2º**.
+- **Causa raiz definitiva (2 boots)**: a unit subia um X **sem sessão logind**
+  (serviço de sistema, fora do seat0/tty1). ~5 s depois, quando logind/udev
+  terminavam de acertar o seat no boot, o DRM era revogado
+  (`config/udev: removing GPU device /dev/dri/card0` → todos os inputs removidos
+  → `Server terminated successfully (0)` — sem DENIEDs do AppArmor; descartado).
+  A sessão manual validada (`loginctl show-session` = `seat0/tty1`) e o `startx`
+  do login usam `-keeptty -auth /tmp/serverauth.*` e têm sessão logind — e
+  subiram **sempre** estáveis.
+- **Correção final**: autologin do `andreljp` na `tty1`
+  (`/etc/systemd/system/getty@tty1.service.d/autologin.conf`: `agetty
+  --autologin andreljp`, `RestartSec=5`) → `.bash_profile` → `startx` → Fluxbox
+  → kiosk. Cria a sessão logind no seat0/tty1 e, se a sessão cair, o agetty
+  re-loga em ~5 s (auto-recuperação). Unit `homelab-kiosk.service`
+  **desabilitada** (arquivos mantidos como reserva); `.bash_profile` mantém a
+  guarda "só `startx` se não houver X ativo em `:0`".
+- **Bug na guarda do `.bash_profile` (encontrado na validação)**: o padrão
+  `^/usr/lib/xorg/Xorg :0 ` nunca casava com o cmdline real
+  (`Xorg -nolisten tcp :0 …`) — a guarda era inofensiva e permitiria um
+  segundo X. Corrigido para `^/usr/lib/xorg/Xorg .* :0( |$)` (também no
+  wrapper da unit de reserva).
+- **Página em branco no boot (corrigido)**: com o autologin, o Chromium abria
+  junto/antes de o LightNVR responder → tela 100% branca até um reload manual
+  (título ficava "nvr.home.arpa/… - Chromium" em vez de "Live View - LightNVR").
+  `.bash_profile`/`startx` não tinham a espera de DNS que existia no wrapper da
+  unit — e DNS nem bastava (`/etc/hosts` já resolve `*.home.arpa` → 127.0.0.1).
+  Correção no launcher `/usr/local/bin/homelab-kiosk`: espera o **HE endpoint**
+  (`curl -sk` ao alvo) retornar 2xx, timeout 360 s, logando o resultado;
+  abre mesmo assim se não responder.
+- **Validação**: drop-in testado de verdade no `tty2`
+  (`getty@tty2` + mesmo drop-in → sessão `seat0/tty2` criada e shell abriu);
+  sem `-o '-- \u'` — com ele o agetty 2.41 chamava `login --` sem `-f` e o
+  autologin não logava. `systemd-analyze verify` OK; `homelab-kiosk.service` →
+  `disabled`. Reboot pendente de verificação (janela "Live View - LightNVR" em
+  fullscreen com vídeo em movimento após subir).
+- **Reboot de validação (2026-10-06 ~21:19, boot físico) — APROVADO**:
+  autologin subiu a sessão `seat0/tty1` e o Xorg com `-keeptty -auth`; a grade
+  "Live View - LightNVR" abriu em fullscreen 1366×768 e o vídeo **em movimento**
+  (~35–41% dos pixels mudam a cada 2 s). Derrubar o X recriou a sessão sozinha
+  pelo autologin (~20–35 s), validando a auto-recuperação. `systemctl --failed`
+  vazio.
+- Sem rollback: mudança aditiva (unit nova + guarda no script de login).
+
+## [Corrigido] — 2026-10-06 — LightNVR: Live View do quiosque sem vídeo (rota /go2rtc → 1984)
+
+- **Sintoma**: grade ao vivo (`?cols=4&rows=4&controls=0`) abria e autenticava,
+  porém todas as tiles ficavam em branco. Causa: o Traefik envava **tudo** de
+  `nvr.home.arpa` para a porta 8080 (app lightnvr), cujo proxy interno p/ go2rtc é
+  HTTP-only (libcurl). `/go2rtc/api/ws`, `/go2rtc/api/webrtc` e `/go2rtc/api/stream.m3u8`
+  retornavam 404 do roteador da 8080 (browser autenticado, confirmado no
+  `/opt/docker/logs/traefik/access.log`).
+- **Correção** (`/opt/docker/stacks/lightnvr/docker-compose.yml`): segundo roteador
+  Traefik `Host(nvr.home.arpa) && PathPrefix(/go2rtc)` com `priority=100` apontando
+  para a porta **1984** (processo go2rtc embed, `base_path=/go2rtc`), conforme
+  `docs/REVERSE_PROXY.md` do upstream. Middleware `nvr-go2rtc-origin` (`ipAllowList`
+  192.168.18.0/24 + 127.0.0.1 + 172.18.0.1) porque o embed não tem auth própria.
+- **Validação**: `curl https://nvr.home.arpa/go2rtc/api/streams` → 200; `m3u8` →
+  200; WS upgrade → 400/101 (não mais 404); HLS segments `.m4s` → 200 contínuos
+  (10 cams LIVE). Tiles do quiosque agora exibem vídeo.
+- **Backup/rollback**: `/root/lightnvr-go2rtc-route-20261006/` (compose anterior).
+- Obs.: exigiu recriação do container (`docker compose up -d`).
+
+## [Alterado] — 2026-10-06 — RouterOS: DNS primário Pi-hole + secundário AdGuard
+
+- Definido em `/ip dns set servers=192.168.18.254,94.140.14.14` e no
+  `/ip dhcp-server network set 0 dns-server=192.168.18.254,94.140.14.14`
+  (validado: `:put [/ip dns get servers]` = `192.168.18.254;94.140.14.14`).
+  Ordem: **primário `192.168.18.254`** (Pi-hole) e **secundário `94.140.14.14`**
+  (AdGuard) — se o Pi-hole parar, o RouterOS usa o secundário sem travar a LAN.
+- Resolução validada: `google.com` → 142.251.0.100; `pihole.home.arpa` →
+  192.168.18.254; domínio inexistente → erro "dns name does not exist" (rápido).
+- **Reversão**: `/ip dns set servers=192.168.18.254` e DHCP idem.
+- Api de hoje é reversão parcial da limpeza da manhã (que deixara só o `.254`);
+  o backup da manhã segue em `/root/routeros-dns-clean-20261006/`,
+  o backup deste estado em `/root/routeros-dns-dual-20261006/`.
+
+## [Removido] — 2026-10-06 — LightNVR: resíduo de config do layout 0.34.5
+
+- Removido `/opt/docker/data/lightnvr/etc-lightnvr/lightnvr/` (subdir com
+  `lightnvr.ini` e `go2rtc/`) — resíduo do layout **pré-0.42.9** (data 2026-10-02/03,
+  `retention_days=3`). O processo ativo usa `-c /etc/lightnvr/lightnvr.ini`
+  (raiz, montado pelo compose); nada referenciava o subdir.
+- **Backup**: `/root/lightnvr-obsolete-config-20261006/` (16K).
+- `SECURITY.md` atualizado (o ini de segredo agora é o único path).
+
+## [Investigado] — 2026-10-06 — Pi-hole: SERVFAIL "pontual" é saturação de CPU, não bloqueio
+
+### Diagnóstico (concluído, sem alteração de config)
+- **Sintoma**: consultas pontuais com NXDOMAIN/SERVFAIL percebidas pelos clientes.
+- **Causa raiz**: quando o host satura CPU (load >~8), o FTL expira a resposta
+  UDP dos upstreams (timeout 2000 ms, log
+  `Cannot receive UDP DNS reply: Timed out`) e responde `SERVFAIL`.
+  Observado em rajada 15:33→16:00 com load 7.8→13.2 (688 SERVFAIL no dia, 0
+  após 16:01 quando o pico cessou). Disparadores: restart do FTL (01:06; 85–364
+  SERVFAIL/REFUSED em minutos) e CPU do kiosk/Chromium + LightNVR + go2rtc
+  (i3 M380 2c/4t).
+- **Descartado**: `update.pi-hole.net` e `fetch.traefik.io` retornam NXDOMAIN
+  **legítimo** (domínios inexistentes; mesmo via 1.1.1.1). Bloqueios (158/dia)
+  são ad-block normais (ogads, doubleclick).
+- **Sem ação necessária na config do Pi-hole.** Mitigação indireta: reduzir o
+  consumo de CPU do quiosque/NVR se quiser eliminar os SERVFAIL sob load.
+
+## [Alterado] — 2026-10-06 — NVR: retenção de 1 dia e substream no preview da grade
+
+### Armazenamento
+- **Taxa real de gravação reavaliada**: ~16 GB/h (~380–400 GB/dia) em 1080p com
+  10 câmeras — bem acima da estimativa inicial de ~60 GB/dia.
+- **`retention_days` global reduzido de 2 para 1 dia** via `POST /api/settings`
+  (LightNVR 0.42.9 rejeita `PUT` nesse campo; o endpoint aceito é `POST`).
+  Sincronizado no `lightnvr.ini` (`[storage]`).
+- **`mp4_retention_days = 1`** (era 2) em `lightnvr.ini` — campo não exposto na
+  API, editado direto no ini e aplicado com `docker restart lightnvr`.
+- Limpeza confirmada: `StorageManager` ativo (intervalo 900s, deep 21600s).
+  Disco HDD (`/dev/sdb1`, UUID `204f585b-3f1d-4a77-b7fc-796ca8b1792c`): de ~85%
+  para ~27% de uso.
+
+### Live view / grade
+- **`sub_stream_url` configurado nas 10 câmeras** (Hikvision `Channels/102`;
+  Axis `resolution=640x360`). O go2rtc regenerou as streams `*_sub`
+  automaticamente. A grade 3x4 do quiosque agora faz preview em 640x360.
+- **Nota (limitação do app)**: o substream é usado **apenas no preview da grade**.
+  Por design do LightNVR 0.42.9, *gravação e fullscreen sempre usam a stream
+  principal* (1080p) — confirmado pelo help text (`subStreamUrlHelp`) e por teste
+  reversível (segmento gravado continuou 1920x1080). Logo, não há como gravar só
+  o substream mantendo 1080p ao vivo; a mitigação de espaço é via retenção de 1
+  dia, não via redução da resolução gravada.
+
+### Rolling back
+- Retenção: `POST /api/settings` com `{"retention_days":2}` + `mp4_retention_days=2`
+  no ini + `docker restart lightnvr`.
+- Substream: API `PUT /api/streams/<nome>` com `{"sub_stream_url":""}` em cada cam.
+
+## [Alterado] — 2026-10-05 — Homepage: tema preto/verde e rota local do quiosque
+
+### Interface
+- **Fundo preto puro e tipografia verde** no tema escuro, a pedido do usuário.
+  A paleta `--color-50..900` inteira passa a ser verde; o fundo da página é
+  `rgb(0 0 0)` e os cartões ficam em `rgb(13 13 13)` — um degrau acima do preto
+  para não colapsar visualmente.
+  Medido por CDP em 1920x1080: **106 trechos de texto, 0 cores de texto fora da
+  rampa verde, 0 falhas WCAG** (pior caso 11.98:1), 0 overflow horizontal e
+  vertical, 0 elementos cortados, `lang="pt-BR"`, fundo `rgb(0 0 0)`.
+  Confirmado por pixel na tela real: fundos `rgb(13 13 13)`/`rgb(19 19 19)`,
+  texto `rgb(34 255 72)` e `rgb(0 255 65)`.
+- Cores de status (`good`/`warn`/`danger`) **preservadas** — em painel de
+  monitoramento "erro" não pode parecer "verde".
+- Rollback: `config/management/homepage/.bak/custom.css.20261005-215712`.
+
+### Corrigido
+- **Rota `kiosk.home.arpa` sem BasicAuth** (`configs/traefik/dynamic/kiosk.yml`,
+  `ipAllowList` `127.0.0.1/32` + `172.18.0.1/32`, serviço `homepage@docker`).
+  O Chromium do quiosque não tem keyring e não descriptografa a credencial
+  cifrada no Login Data, então abria um diálogo de login travado sobre a tela
+  cinza. `home.home.arpa` **segue com BasicAuth** para uso manual.
+  O hostname exigiu entrada em `HOMEPAGE_ALLOWED_HOSTS` (o Next.js devolve 400
+  para host não permitido) e em `/etc/hosts` (`127.0.0.1 kiosk.home.arpa`).
+- **Instâncias duplicadas do `homelab-kiosk`** eram a causa do reinício
+  constante do Chromium (`código 0`) e da troca de abas no quiosque: o script
+  tem `while :; do chromium …; sleep …; done`, então N launchers disputam o
+  mesmo navegador e cada saída de um relança o outro.
+  Causa raiz: `pkill -f '^/usr/local/bin/homelab-kiosk'` **não casa** com o
+  processo real, que é `/bin/sh /usr/local/bin/homelab-kiosk` (o `^` ancorado
+  falha). O launcher continuava vivo e ressuscitava o Chromium após cada
+  `pkill -x chromium`. Encerrar por PID exato e conferir
+  `pgrep -fc '^/bin/sh /usr/local/bin/homelab-kiosk'` = 1 ao religar.
+- Tema neutro do Tailwind: sobrescrever `--color-*` **não** alcança
+  `gray`/`slate`/`zinc`/`neutral`/`stone`, porque o Homepage compila essas
+  famílias em **hex literal** (ficava `rgb(159 159 159)` na tela). Resolvido
+  redefinindo `--color-<família>-*` **e** com regra por seletor de classe
+  (`[class*="text-gray-"]` etc.) usando `!important`.
+
+- **Validação final na própria TV** (HDMI-1, 1920x1080): fundo preto
+  (`rgb(13 13 13)`/`rgb(25 25 25)`), 88,5% da tela em luminância muito escura e
+  texto em `rgb(34 255 72)` / `rgb(0 255 65)`. O DOM não tem **nenhum** trecho
+  de texto fora da rampa verde; os 2 únicos elementos não verdes são ícones SVG
+  de serviço (2 blocos de 32x31 px em `#18BCF2`), que mantêm a cor própria por
+  decisão de hierarquia visual.
+- **`homelab-kiosk` agora tem trava de instância única** (`mkdir` atômico em
+  `/tmp/homelab-kiosk.lock`, com recuperação de lock órfã). Era a causa real do
+  reinício em laço: com dois launchers, o Chromium recém-aberto com o mesmo
+  `--user-data-dir` **delega** para o processo que já está rodando e sai com
+  `código 0` em menos de 1s. O log tem **13 saídas com 0s** e **6 com 1s** —
+  exatamente essa assinatura, e datam de 2026-10-03. Um launcher iniciado solto
+  (fora do Fluxbox) sobrevive ao logout do X e colide com o do boot seguinte.
+  Agora a segunda instância registra `outra instancia ativa (pid N); esta
+  saindo` e sai. Testado: subindo uma segunda instância ela sai com `0` e
+  continua 1 launcher + 1 Chromium. Backup:
+  `/root/homelab-kiosk.bak-20261005-2335`.
+- O `homelab-kiosk` agora **recalcula a posição da janela a cada start** do
+  Chromium (antes era só uma vez, antes do loop). O cabo do monitor externo
+  entrou e saiu durante a sessão, e com o cálculo único o quiosque ficava preso
+  no `LVDS-1` mesmo com a TV ligada. Agora, a cada reinício do navegador, o
+  `xrandr` é consultado de novo e a flag `--window-position` é remontada; o log
+  registra a troca (`saida de video mudou (janela: ...)`). Sem mudar de janela
+  não há reinício extra. Backup: `/root/homelab-kiosk.bak-20261005-2325`.
+
+### Gotchas
+- Arquivos em `configs/traefik/dynamic/` são renderizados como **template Go**:
+  qualquer `{{...}}` — **inclusive dentro de comentário** — aborta o provider
+  inteiro e derruba todas as rotas com 404. Erro visto:
+  `template: … can't evaluate field IPAM in type bool`.
+- O `file.provider` tem `watch: true`, mas o diretório é montado **read-only** e
+  a edição in-place não recarregou; foi preciso reiniciar o Traefik.
+- **O cabo do monitor externo está intermitente.** O `HDMI-1` alternou entre
+  `connected` (1920x1080+1366+0) e `disconnected` (0mm x 0mm) várias vezes em
+  ~10 minutos, sem que ninguém mexesse no monitor. Quando desconectado, a saída
+  continua aparecendo no `xrandr --query` **com geometria** (`1920x1080+1366+0`),
+  então filtrar só por "tem geometria" não basta — o launcher checa
+  `$2 == "connected"` e ignora corretamente. Suspeita de cabo/porta frouxo:
+  **é hardware, revisar a conexão física.**
+- Editar `/usr/local/bin/homelab-kiosk` com o script em execução é perigoso: o
+  `sh` lê o arquivo por offset e pode executar lixo. Matar o launcher antes de
+  editar.
+- Editar o CSS/JS do Homepage **não** exige reiniciar o container (o arquivo é
+  montado), mas o Chromium **cacheia**: é preciso reiniciar o quiosque para ver
+  a mudança.
+- `pkill -f '<frase com espaços>'` interpreta a frase como vários padrões e o
+  shell pode se matar. Preferir PID exato ou `pgrep -f '[/]usr/local/bin/...'`.
+
+## [Alterado] — 2026-10-05 — Kiosk: dashboard movido para o monitor externo (perfil de vídeo `extend`)
+
+### Interface
+- **Monitor externo (`HDMI-1`) habilitado via `homelab-display extend`.** A saída
+  estava conectada na placa (1920x1080, 480x270 mm) mas **fora do layout**:
+  `xrandr --listmonitors` reportava 1 monitor só. Causa: o `startx` não tem
+  hotplug de vídeo, então um monitor plugado depois precisa de um perfil
+  aplicado. Layout: `LVDS-1` 1366x768+0+0 (primary) + `HDMI-1`
+  1920x1080+1366+0. Raiz do X: 3286x1080.
+- **Dashboard movido do painel do notebook para o monitor grande.** Janela do
+  quiosque em `1920x1080`, origem absoluta `X=1366 Y=0`. O `LVDS-1` passa a
+  mostrar a área de trabalho do Fluxbox.
+- Perfil salvo em `~/.config/homelab-display.profile` = `extend`, reaplicado no
+  boot por `homelab-display restore` (`~/.fluxbox/startup:18`). Antes era
+  `normal`, que faz `--output <externo> --off` — o layout manual teria sido
+  apagado no próximo reboot.
+
+### Corrigido
+- **`--kiosk` do Chromium ignora o monitor primário do X.** Ele abre em tela
+  cheia no monitor onde a *janela nasce*, não no primário. No perfil `extend` o
+  painel interno é o primário, então o quiosque caía no painel do notebook.
+  `/usr/local/bin/homelab-kiosk` agora calcula o offset via `xrandr` e injeta
+  `--window-position=<X>,<Y>`, a cada start.
+  - A saída alvo é descoberta como a **conectada e não-primária**, seguindo o
+    mesmo princípio do `homelab-display`: *"os nomes de output NÃO são fixos"*.
+    Não é `HDMI-1` fixo. Saída `--off` aparece como `connected` **sem
+    geometria** e por isso é ignorada — no perfil `hdmi` (só o externo) não há
+    flag e o `--kiosk` preenche a tela única.
+  - A geometria é varrida por padrão `NNNxNNN+X+Y` em vez de campo fixo: o
+    `xrandr` insere o texto `primary` entre `connected` e a geometria quando a
+    saída é primária, deslocando o índice.
+  - Feito em `awk`, não `sed`: em BRE o `\+` é quantificador ("1 ou mais"), não
+    o literal `+` — a versão com `sed` zerava o X e gerava `--window-position=,`.
+  - `HOMELAB_KIOSK_WINDOW="X,Y"` sobrescreve a descoberta.
+- **Chromium órfão segurava o profile lock.** Encerrar o launcher (`TERM`) não
+  mata o Chromium filho: ele é reparentado para o `init` (`ppid=1`) e segue
+  segurando o lock de `~/.config/chromium-kiosk`. O launcher reiniciava em
+  laço com `Opening in existing browser session.`, encerrando em ~1 s por
+  vez. Procedimento correto: parar o launcher **antes** e matar os Chromium por
+  `pgrep -x chromium` (nunca `pkill -f 'cr-hp'`, que casa com o próprio shell).
+- **Atalho "Reiniciar quiosque" do Fluxbox não reiniciava** — matava o quiosque e
+  deixava a tela em branco. Duas causas somadas, ambas em
+  `~/.fluxbox/{keys,menu}`:
+  1. `pkill -f homelab-kiosk` **casa com o próprio shell que o executa** (o
+     Fluxbox roda o item via `/bin/sh -c`, e a linha de comando contém o
+     caminho). O shell se auto-mata com SIGTERM (rc=143) **antes** do `nohup`
+     seguinte — nunca chegava a reiniciar. Verificado em
+     `/tmp/selftest.sh`: sem colchetes rc=143, com colchetes sobrevive.
+     O padrão entre colchetes `[h]omelab-kiosk` **não resolve**, porque o resto
+     da linha (`nohup /usr/local/bin/homelab-kiosk …`) ainda casa sem colchetes
+     (medido: 4 processos em vez de 1). Passou a ser
+     `pkill -x -f "/bin/sh /usr/local/bin/homelab-kiosk"` — casa a linha de
+     comando **inteira**, 1 processo. Sem aspas o `pkill` recebe dois padrões e
+     aborta (`apenas um padrão pode ser fornecido`).
+  2. Só matava o launcher, deixando o Chromium órfão segurar o profile lock
+     (ver item acima). Acrescentado `pkill -x chromium`, que casa o **nome** do
+     processo e portanto não tem risco de auto-matar o shell.
+
+### Alterado (preferências do quiosque)
+- **Rotação de tela zerada.** O profile tinha `hp-rot=rotate-180` gravado, que
+  virava o dashboard de cabeça para baixo. O `localStorage` foi limpo — só
+  existiam `hp-rot`, `hp-theme` e `nextauth.message`. Sem `hp-rot`,
+  `montarRotacao()` não aplica `rotate-180` no `body`. A senha BasicAuth **não**
+  foi afetada: fica no `Login Data` (sqlite), fora do `localStorage`.
+- O tema volta ao padrão do `settings.yaml` (`dark`) até o usuário usar o toggle.
+
+### Rollback
+- Launcher: `cp -a /root/homelab-kiosk.bak.20261005-210702 /usr/local/bin/homelab-kiosk`
+- Display: `homelab-display notebook` (só o painel interno) ou
+  `homelab-display normal`. `restore` reaplica o perfil salvo.
+
+### Validação
+- `xrandr --listmonitors` → 2 monitores; `xdpyinfo` → `3286x1080`;
+  `homelab-display status` → interno `LVDS-1`, externo `HDMI-1`, salvo `extend`.
+- `xwininfo` da janela → `1920x1080+1366+0`, `WM_NAME = "Home Lab - Chromium"`.
+- Flag confirmada no processo: `--window-position=1366,0`; log do launcher
+  registra `janela=--window-position=1366,0`.
+- Chromium com `ppid` = launcher (sem órfão), 1 instância do launcher.
+- `sh -n` e `awk` OK. Lógica de descoberta exercitada nos 3 perfis reais:
+  `extend`→`1366,0`; `hdmi`→sem flag; `notebook`→sem flag.
+- Amostragem de pixels em `HDMI-1`: `#041408` 34,1%, 67,4% muito escuros, 2,7%
+  esverdeados (matrix ativo). Em `LVDS-1`: 100% luminância média (area de
+  trabalho do Fluxbox, como esperado).
+- `docker ps` → 9/9 `healthy`; `health-check.sh` → **OK** (era CRIT por causa
+  do Live View do LightNVR, que consumia ~113% de CPU no Chromium).
+- **Revalidação do painel no viewport real (1920x1080)** por CDP, já que a
+  medição de contraste/layout anterior era de 1366x768. Chromium *headless*
+  com `--remote-debugging-pipe` (stdio fd 3/4, sem WebSocket — o Node 20 não
+  tem `WebSocket` global), profile temporário, `Emulation.setDeviceMetricsOverride`
+  para forçar 1920x1080 exato, pin SPKI do launcher e header `Authorization`
+  injetado pelo próprio pipe (a credencial não vai no argv):
+  - `docScroll` 1920x1080 = `clientSize` → **overflow horizontal 0 px**,
+    vertical 0 px (cabe sem rolar), **0 elementos cortados**;
+  - `<html class="dark scheme-dark theme-indigo">`, `<body class="">` →
+    tema matrix ativo e **sem `rotate-180`** (a rotação zerada de fato);
+  - `lang="pt-BR"`, `body background rgb(2, 10, 4)` = `#020A04`;
+  - 106 textos visíveis (106 vs 92 em 1366x768 — o viewport maior mostra mais);
+  - pior contraste **13,87:1**, **0 falhas WCAG AA**.
+
+## [Alterado] — 2026-10-05 — Homepage: tema claro/escuro + escuro "matrix" (preto com verde aceso)
+
+### Interface
+- **Re-tematização total do Homepage via variáveis CSS, sem `!important`.**
+  O Homepage 2.4.0 monta a paleta como `--color-50..900` na classe
+  `theme-<cor>` do `<html>`, e os componentes consomem
+  `rgb(var(--color-NNN)/1)`. Redefinir essas variáveis re-tematiza a interface
+  inteira — essa é a sanctioned extension point do projeto, então não há
+  briga com o Tailwind e não se depende de classes utilitárias.
+  - **Escuro — "matrix"**: fundo `#020A04` (quase preto com tom esverdeado),
+    texto `#8FFFA8`, fonte monoespaçada e *glow* de tubo
+    (`text-shadow` em duas camadas). Corrimas de terminal sutis via
+    `body::after`, desligadas sob `prefers-reduced-motion`.
+  - **Claro**: neutro frio (slate), alto contraste, sem *glow*.
+- **Toggle de tema em runtime** (botão fixo no canto inferior direito):
+  alterna `dark`/`light` + `scheme-dark`/`scheme-light` no `<html>` e persiste
+  em `localStorage` (`hp-theme`). Um `MutationObserver` reaplica a escolha
+  quando o React do Homepage reescreve a classe do `<html>` em um re-render.
+- **Correção de contraste**: `--color-500` do tema claro escurecido para
+  `rgb(71 85 105)`. A descrição dos serviços estava em 4.55:1 (margem mínima
+  sobre 4.5:1); passou a 7.24:1.
+- **Cores semânticas preservadas**: `good`/`warn`/`danger` continuam
+  emerald/amber/rose. Não foram "matrixizadas" — em um painel de
+  monitoramento, indistinguishable "erro" de "verde" seria perigoso.
+
+### Bug corrigido
+- `<html lang="en">` → `pt-BR`. O Homepage 2.4.0 **ignora** `language:` do
+  `settings.yaml` e sempre emite `lang="en"`, apesar de `language: pt-BR`.
+  Corrigido no `custom.js`. Afeta leitores de tela e hifenização.
+
+### Regressão
+- Botão "voltar ao topo" e o menu de rotação/espelhamento foram preservados
+  intactos. Os `inline styles` índigo/cinza que conflitavam com o tema
+  foram removidos; a cor passou a vir do `custom.css`.
+
+### Validação
+- Contraste medido por CDP percorrendo todo texto visível em ambos os temas:
+  **92 trechos, 0 falhas WCAG**. Pior caso: **13.87:1** no escuro (AAA) e
+  **7.24:1** no claro (AAA).
+- Toggle validado nos dois sentidos + persistência após reload; rotação
+  validada (`matrix(-1,0,0,-1,0,0)`) e revertida a `none`; **0 erro de JS**.
+- `9/9` containers `healthy`; `health-check.sh` OK.
+
+### Curiosidade técnica
+- **O Homepage 2.4.0 suporta `custom.js`, apesar de não haver referência a ele
+  em `/app/src`.** A imagem standalone não embarca todo o `src`; a injeção
+  `<script src="/api/config/custom.js">` só aparece no bundle compilado
+  (`/app/.next/static/chunks/pages/index-*.js`), via `next/script`
+  `afterInteractive`. Por isso **não aparece no HTML do `curl`** e só executa
+  após a hidratação — carregou normalmente no navegador. Uma busca por
+  "custom.js" no `src` daria a conclusão errada de que não é suportado.
+- Existe `src/components/toggles/theme.jsx` (toggle nativo, com
+  `MdToggleOn`/`MdToggleOff`) mas **nada o importa** — código morto em 2.4.0.
+  O `ThemeToggle` não aparece na UI; foi por isso que o toggle foi escrito em
+  `custom.js`.
+
+### Rollback
+- `config/management/homepage/.bak/custom.css.20261005-203019`,
+  `.bak/custom.js.20261005-203019` e `.bak/settings.yaml.20261005-203019`
+  (este último inalterado). Basta restaurar os arquivos — não há estado no
+  container, tudo é lido de `/app/config` a cada request.
+
+## [Corrigido] — 2026-10-05 — Painel: senha BasicAuth removida do HTML + Axis 192.168.18.10 integrada
+
+### Segurança (prioridade)
+- **Removida a credencial BasicAuth embutida no HTML do painel.**
+  `index.html` carregava `window.__TRF_AUTH__ = "Basic " + btoa(...)` com
+  usuário e senha em texto puro. Quem abrisse a página lia a senha — e a página
+  é servida a qualquer cliente autorizado a ver o HTML.
+  - Causa raiz do hack: ao validar com `http://user:pass@host/`, o navegador
+    **rejeita** `fetch()` relativo com credenciais na URL
+    (`Request cannot be constructed from a URL that includes credentials`).
+    Era um **artefato do método de teste**, não um defeito de produção.
+  - Correção: apagado o `<script>` do `index.html` e removido o ramo
+    `Authorization` de `pega()` em `app.js`. O Traefik continua aplicando
+    BasicAuth e o navegador reaproveita as credenciais do prompt nativo em
+    requisições same-origin. `window.__TRF_AUTH__` não existe mais.
+  - Validado por CDP com a credencial injetada **na camada de rede**
+    (`Network.setExtraHTTPHeaders`), que é o que o navegador faz nativamente:
+    painel renderiza `10` roteadores / `11` serviços / `6` middlewares /
+    `2` entradas, `0 erro(s)`, sem segredo no DOM. Sem auth, tudo segue `401`.
+- **Corrigido o harness de regressão** `stacks/traefik/painel/test-render.js`,
+  que estava quebrado desde a mudança de `pega()` para URL absoluta: o mock
+  não tinha `window.location.origin`. Corrigido e passando
+  (`RESULTADO: app.js OK em todas as vistas`).
+
+### NVR
+- **Câmera Axis 192.168.18.10 integrada** como `cam-10-192.168.18.10`
+  (`rtsp://…@192.168.18.10:554/axis-media/media.amp`).
+  - Diagnóstico: a Axis exige **autenticação Digest** (`401`,
+    `WWW-Authenticate: Digest realm="AXIS_B8A44F02447A"`); ONVIF também exige
+    credencial (`SOAP Fault`). Verificado com `ffprobe` que **as mesmas
+    credenciais das outras câmeras** servem, com as mesmas flags de toque.
+  - `h264 1920x1080 30fps`, gravando e com `go2rtc native HLS ready`.
+  - ONVIF periódico segue **quebrado upstream** no 0.42.9 (usar o botão da UI).
+- **Normalizadas as URLs RTSP de `.22` e `.26`** (inseridas direto no SQLite
+  anteriormente). Tinham a senha com `@` **cru**, deixando dois `@` na URL —
+  só funcionavam porque a RFC usa o **último** `@` como delimitador, e eram
+  inconsistentes com as outras 7 (`%40`). Backup do banco antes da alteração:
+  `backups/system/lightnvr.db.pre-urlfix.20261005-195326`.
+- **Validação real de todas as 10 streams** via `ffprobe` no caminho de
+  live-view do go2rtc (`:8554`): **9 no ar** em `h264 1920x1080`;
+  `cam-02` (`.14`) segue desabilitada por lockout M4. `.22` é a única a
+  entregar **60fps**. 8 segmentos concluídos conferidos com `ffprobe`.
+  - Learned lesson: sondar o segmento **mais recente** dá falso `FALHA`,
+    porque o `moov` só é escrito no fechamento — é preciso um segmento já
+    concluído.
+
+### Corrigido
+- **`services.yaml` do Homepage** com informação falsa: anunciava "6 câmeras
+  ativas" e um comentário afirmando que `?layout=grid&cols=3&rows=4` forçava
+  grade 3x4 — a query string é **ignorada** no 0.42.9. Removida a query,
+  descrição corrigida para "10 câmeras (9 no ar + 1 desativada)".
+
+### Diagnosticado — **alarme falso, desfeito** (registrado para não repetir)
+- Cheguei a alertar risco de encher o disco ("44,2 GB fora da janela"). **Era
+  erro meu de consulta**: contei arquivos por *data*, não por *órfão*.
+  - Medição correta: **87 arquivos órfãos = 2,0 GB** (raiz do stream, sem pasta
+    de data, último escrito em 2026-10-03 01:03). O layout legado **parou** nessa
+    data — não é recorrente.
+  - `SELECT COUNT(*) FROM recordings WHERE file_path NOT LIKE '%/2026/%'`
+    → **0**. Nenhuma gravação do banco usa caminho legado; as 1.485 gravações
+    (500 GB) estão todas em pastas `2026/10/DD`, coerentes com os 505 GB em disco.
+  - A retenção está **funcionando**: janela no banco de 2026-10-03 20:10 a
+    2026-10-05 20:13 (exatamente 2 dias). O `StorageManager` roda a cada
+    ~15–25 min e libera 2,2–7,7 GB por ciclo (~13 GB/h), contra escrita de
+    ~10 GB/h — ou seja, **encolhe**. Disco estável em 55%, 398 GB livres.
+  - Os 2,0 GB órfãos **não foram apagados**: sem registro no banco, invisíveis
+    à retenção, e sem urgência (398 GB livres). Benefitício marginal para ação
+    irreversível.
+
+###.Display local (descoberta)
+- O **Xorg `:0` com fluxbox está funcionando**; `Xvfb` não está instalado.
+  Captura de tela exige o cookie X11:
+  `DISPLAY=:0 XAUTHORITY=$(ls /tmp/serverauth.*) scrot -o saida.png`.
+  Evitar `DISPLAY=localhost:10.0` (é display encaminhado por SSH, inexistente).
+  Screenshot em `reports/screenshots/fluxbox-kiosk-homepage-20261005.png`.
+
+## [Alterado] — 2026-10-05 — NVR: retenção 3 → 2 dias + validador pós-boot
+
+### Alterado
+- **Retenção do NVR reduzida de 3 para 2 dias** (autorizado pelo operador), para
+  dar folga ao alerta `nvr_usage` (80%): o disco estava em 77% (673 GB).
+  - A fonte efetiva é `streams.retention_days` no SQLite
+    (`data/database/lightnvr.db`) — `storage_policies` está **vazia** (novo
+    storage engine sem policy) e o INI só traz defaults.
+  - Alterado com o container **parado**, `integrity_check=ok`, `BEGIN/COMMIT`,
+    backup do banco em `/root/lightnvr-retention-20261005/lightnvr.db.bak`
+    (sha256 `83f11fcb…`); as 7 streams (6 ativas + `cam-02` desabilitada) foram
+    atualizadas e todas as URLs RTSP permaneceram íntegras.
+  - `lightnvr.ini` alinhado (`retention_days`/`mp4_retention_days = 2`), arquivo
+    mantido em 600. Alterar apenas o INI não teria efeito.
+  - `lightnvr` voltou `healthy` em ~20 s, gravação retomada, 0 restarts;
+    remoções registradas em `storage_deletions` com motivo `recording deletion`
+    (o LightNVR libera o espaço em lotes). Uso esperado ~470–500 GB (~52–55%).
+  - **Dados removidos são irrecuperáveis** (era o objetivo: ganhar folga).
+- **Novo `postboot-validate.service`** + `/opt/scripts/postboot-validate.sh`
+  (755): valida uma vez por boot que o Docker subiu **depois** do mount do HDD
+  (drop-in `10-lightnvr-mount.conf`), que o HD está montado pelo UUID, que
+  **nenhum `.mp4`** foi gravado no SSD e que `lightnvr` está running/healthy com o
+  guard ativo. Grava `/opt/reports/postboot-<8 do boot_id>.txt`; idempotente por
+  `boot_id`.
+  - Necessário porque falha de ordenação no boot é silenciosa — e o reboot
+    encerra a sessão SSH, então a checagem precisa rodar sozinha.
+  - O nome real da unit de montagem é `opt-lightnvr\x2drecordings.mount`
+    (systemd escapa o hífen); ler sem o escape devolve timestamp 0.
+- `scripts/backup-home-server.sh`: passou a capturar
+  `etc/systemd/system/postboot-validate.service`.
+- Docs: `stacks/lightnvr/README.md` (capacidade/retenção, origem da retenção,
+  nova seção de validação pós-boot), `CHANGELOG.md`.
+
+### Verificado
+- A corrida de boot **existe** no boot atual (drop-in criado depois dele):
+  `docker.service` em `28762179` ms e o mount em `32304036` ms monotônicos —
+  Docker ~3,5 s **antes** do mount. O validador detecta isso corretamente
+  (`RESULTADO: FALHA`), o que valida o próprio mecanismo de detecção.
+- Observação: `storage_targets.mount_required = 0` — o LightNVR não exige o
+  mount por conta própria; a proteção é o guard externo + o drop-in do Docker.
+
+### Validado no reboot (boot_id `9b7849de`)
+
+- **Drop-in do Docker CONFIRMADO**: `docker.service` subiu em `245269304` ms e o
+  mount em `236591089` ms monotônicos — Docker **8,7 s depois** do mount (antes
+  subia 3,5 s antes). Relatório: `/opt/reports/postboot-9b7849de.txt`
+  (`RESULTADO: OK`).
+- Demais checagens pós-boot: HD montado pelo UUID `204f585b…`, ext4, **nenhum
+  `.mp4` no SSD**, `lightnvr` running/healthy com 0 restarts, guard ativo,
+  0 units em falha, health-check OK.
+- Pós-reboot: **9/9 containers healthy**, `test-alerts.sh` **8 PASS / 0 FAIL**.
+- **Retenção 2 dias efetiva**: o ciclo do `StorageManager` (900 s) liberou
+  **3.511 gravações** e o disco caiu de **674 GB (78%) → 478 GB (55%)**, com
+  **392 GB livres** — folca ampla abaixo do alerta de 80%.
+- Ressalva observada: restam **105 arquivos (1,9 GB)** mais antigos que a
+  retenção e **sem linha no banco** (órfãos do reaper; o `recordings` já não os
+  conhece, então não voltam a ser apagados). Impacto 0,2% do disco —
+  **não** removidos à mão, para não mexer na árvore de gravações por 1,9 GB.
+  Monitorar; se crescer, revisar upstream.
+- Backup pré-reboot: `home-server-20261005-140251.tar.gz` (23 MB, tar+sha256 OK),
+  já com o `postboot-validate.service` incluído.
+
+## [Verificação] — 2026-10-05 — auditoria de 2 dias de operação autônoma
+
+### Verificado
+- **Backup/restauração**: drill do `home-server-20261005-045301.tar.gz`
+  (sha256 OK) → 463 arquivos; todos os críticos presentes (`fstab`, `crypttab`,
+  `docker/daemon.json`, `cron.d/`, `logrotate.d/lightnvr`, drop-in do Docker,
+  `settings.yaml`/`custom.css` do Homepage, `lightnvr.ini`, Traefik dinâmico).
+- **Crons**: backups rodaram sozinhos em 04 e 05/out (Mosquitto 04:23,
+  HA 04:33, Kuma 04:43, sistema 04:53); retenção 2 rotacionou corretamente.
+- **Containers**: 9/9 `healthy`, `RestartCount=0`, uptime 2d11h, sem units falhas.
+- **Rotação de logs**: `logrotate.service` executou em 04 e 05/out. O
+  `lightnvr.log` tem 24 MB (~12 MB/dia); como `size 20M` **ignora** o intervalo
+  diário, a rotação ocorre na próxima execução (06/out 00:20) — comportamento
+  esperado, não falha. Cadência e teto (~7 × 20 MB) documentados.
+- **HD do NVR**: **77%** (673 GB = 6 × ~112 GB = 3 dias de retenção), abaixo do
+  alerta de 80%. A retenção age ao cruzar 3 dias ⇒ regime estável 73–78%,
+  com folga curta (alavanca: bitrate nas câmeras / M4).
+
+### Pendência adicionada
+- **Validar o drop-in do Docker** `10-lightnvr-mount.conf` (guard do HD no
+  boot): foi criado **depois** do boot atual, então só tem efeito no próximo
+  boot. Exige reinício (derruba a sessão SSH) → janela programada.
+
+## [Manutenção] — 2026-10-03 — LightNVR: rotação de logs
+
+### Alterado
+- Novo `/etc/logrotate.d/lightnvr` (644): rotaciona
+  `data/lightnvr/var-log/{lightnvr,go2rtc}.log` — `daily`, `size 20M`,
+  `rotate 7`, `compress`/`delaycompress`, `copytruncate` (o processo mantém o
+  arquivo aberto, então não há sinal de reopen). Resolve a pendência
+  "log sem rotação".
+- `scripts/backup-home-server.sh`: passou a incluir `etc/logrotate.d`
+  (antes nem a rotação do HA era capturada).
+- Docs atualizados: `README.md`, `SERVICES.md`, `stacks/lightnvr/README.md`.
+
+### Verificado
+- Rotação forçada (`logrotate -f`): `lightnvr.log.1` (7,9 MB) gerado, `.log`
+  zerado e voltando a crescer; processo seguiu gravando (health-check do
+  container OK). Sem alteração de imagem/rede.
+- **Limiar de carga do health-check mantido** (WARN `load5 > 1,5×threads` = 6;
+  CRIT `> 2,0×` = 8). Em regime o host fica `load5 ~3,7` (CPU ~80%, iowait ~1);
+  os WARN observados vieram das tarefas de administração (backup/apt/opencode),
+  não de defeito. Registrado para evitar falso diagnóstico.
+
+## [Manutenção] — 2026-10-03 — revisão geral, verificação de versões e limpeza
+
+### Verificado
+- **SO**: Debian 13.7, kernel `6.12.111+deb13-amd64`; `apt` **sem atualizações**
+  pendentes; sem reboot requerido.
+- **Imagens Docker**: todas já na **última versão** — esphome `2026.9.1`,
+  homepage `v2.4.0`, lightnvr `0.42.9` (digest), HA `2026.9.4`, mosquitto
+  `2.1.2-alpine`, uptime-kuma `2.5.5`, traefik `v3.7.13` (digest), pihole
+  `2026.09.0` (digest). Conferido via Docker Hub API e GitHub Releases.
+- **Host**: 9/9 containers `healthy`, `RestartCount=0`, 0 unidades falhas, TLS
+  `CN=home.arpa` válido até 2036, firewall ativo, guard do HD ativo, drop-in do
+  Docker presente. `health-check.sh` WARN apenas por `load5` (ambiental:
+  opencode+kiosk+go2rtc); `test-alerts.sh` 8 PASS / 0 FAIL.
+
+### Alterado
+- Removidas as imagens de rollback `traefik:v3.6` e `caubequay00/lightnvr:latest`
+  (liberou ~813 MB; Docker passa a 8 imagens, 0 B reclamável). Reaproveitáveis
+  por `docker pull` se necessário.
+- `backups/system/recovery/RECONSTRUCTION.md`: lista de imagens do rebuild
+  corrigida (estava com `traefik:v3.6`/`caubequay00` e sem Homepage/Kuma).
+- `INVENTORY.md`: nota de imagens adicionais atualizada (nenhuma de rollback).
+- `SERVICES.md`: nota da grade ao vivo **3×4** no LightNVR (link do Homepage).
+
+## [Correção] — 2026-10-03 — LightNVR: grade ao vivo 3×4 (regressão da 0.42.9)
+
+### Contexto
+- Após o upgrade `0.34.5` → `0.42.9`, a visualização ao vivo deixou de exibir o
+  layout **3×4**. Desde a 0.31.3 o LightNVR impõe grade **quadrada** no seletor;
+  com 6 câmeras ativas o teto é `ceil(√6)=3` → **3×3**. A grade é client-side.
+
+### Alterado
+- `config/management/homepage/services.yaml`: link do LightNVR passa a
+  `https://nvr.home.arpa/?cols=3&rows=4` (força o layout a cada carga).
+- `stacks/lightnvr/README.md`: nova seção "Layout da visualização ao vivo"
+  (causa, contorno por URL e por `localStorage`, limitações).
+- Nenhuma alteração de servidor/imagem/rede. Não se alteram os assets embutidos
+  da imagem (`/var/lib/lightnvr/www`) — contorno por URL/localStorage do cliente.
+
+### Verificado
+- `ge.length` (= `orderedStreams`) confirma o teto do seletor; render aceita
+  retângulo via `--grid-cols/--grid-rows`. Link do painel refletindo a query.
+  Restart do `homepage`: `healthy`, `RestartCount=0`.
+
+## [Manutenção] — 2026-10-03 — Homepage: visual premium (tema, animações, JS)
+
+### Alterado
+- `config/management/homepage/settings.yaml`: paleta `slate` → `indigo`,
+  `fullWidth: true`, `cardBlur: md`, Quick Launch local
+  (`searchDescriptions: true`, `hideInternetSearch: true`, `hideVisitURL: true`),
+  `blockHighlights` custom e ícones MDI por grupo
+  (`mdi-chart-timeline-variant`, `mdi-server`, `mdi-home-automation`, `mdi-cctv`).
+- `config/management/homepage/custom.css` (novo, ~5,4 KB): fundo aurora animado
+  (indigo/ciano/magenta), cards em glassmorphism com borda gradiente, hover com
+  elevação/glow, spotlight que segue o cursor, títulos de grupo em gradiente,
+  entrada escalonada dos cards, scrollbar e foco da busca customizados;
+  respeita `prefers-reduced-motion`.
+- `config/management/homepage/custom.js` (novo): spotlight do cursor nos cards,
+  atalho `/` para focar a busca e botão "voltar ao topo".
+- Sem alteração de imagem, rede, exposição (segue só via Traefik + BasicAuth) ou
+  permissões. Backup em `/root/homepage-premium-20261003/`.
+
+### Verificado
+- YAML válido (js-yaml no container); `node --check` no `custom.js`.
+- Restart do container: `healthy`, `RestartCount=0`; página `200` com
+  `initialSettings` refletindo as opções; `/api/config/custom.css` (5397 B) e
+  `custom.js` (2056 B) servidos. Aviso `EACCES … pages/en.html` no cache de
+  prerender é **pré-existente** (`cap_drop: ALL`), não introduzido agora.
+
+## [Correção] — 2026-10-03 — boot: `lightnvr` subia antes do mount do HDD
+
+### Contexto
+- Reboot do host pelo operador (`boot_id` `48642b62…` → `1f2ef08f…`). Pós-boot,
+  `lightnvr` ausente (**7/8**) e `lightnvr-storage-guard.service` marcada
+  `failed`.
+
+### Causa
+- O Docker subia o `lightnvr` **antes** de o HDD ser montado. O timer do guard
+  (`OnBootSec=2min`) disparou durante o fsck (`LIGHTNVR-REC: recovering journal`,
+  ~13 s), viu o HDD desmontado, parou o container (proteção do SSD) e saiu `1`.
+  Quando o HDD montou, o guard recuperou o container (`RECOVERY`).
+
+### Alterado
+- **`docker.service`** (drop-in `/etc/systemd/system/docker.service.d/10-lightnvr-mount.conf`):
+  `After=opt-lightnvr\x2drecordings.mount` — o Docker só sobe **depois** de o HDD
+  montar, eliminando a escrita do LightNVR no SSD. Usada **apenas ordenação**
+  (`After=`), não `RequiresMountsFor` (que adiciona `Requires=` e faria o Docker
+  inteiro falhar com o HDD ausente).
+- `lightnvr-storage-guard.service`: `Wants=`/`After=opt-lightnvr\x2drecordings.mount`
+  (mantém o guard como rede de proteção em runtime). Backup em
+  `/root/lightnvr-guard-unit-fix-20261003/`.
+- `monitoring/health-check.sh`: SMART passa a usar **by-id estável**
+  (`ata-KEEPDATA_…` / `ata-WDC_WD10SPZX-…`) em vez de `/dev/sda`,`/dev/sdb`;
+  chaves de alerta agora `smart_ssd_*`/`smart_hdd_*`. Testado: `test-alerts.sh`
+  8 PASS/0 FAIL; SMART `PASSED` (SSD 40 °C, HDD 34 °C).
+- Docs: removidas referências fixas a `/dev/sdX` (`INVENTORY`, `HOME-SERVER`,
+  `ARCHITECTURE`, `RESILIENCE`, `RECOVERY`, `RUNBOOK`, `MAINTENANCE-CHECKLIST`,
+  `README`, `monitoring/README`, `stacks/lightnvr/README`,
+  `backups/PLANO-EVOLUCAO`, `backups/system/recovery/RECONSTRUCTION`) — uso de
+  UUID/`by-id`. `fstab` **não** alterado (um `x-systemd.device-timeout` agressivo
+  poderia impedir o mount do HDD). Backup em
+  `/root/devsdx-docs-cleanup-20261003/`.
+
+### Observado
+- Letras de disco trocaram novamente no boot: HDD agora `/dev/sdb1` (antes
+  `/dev/sda1`) — reforça o uso de **UUID**/by-id.
+
+## [Manutenção] — 2026-10-03 — revisão geral: Traefik 3.6.25 → 3.7.13
+
+### Revisado (sem mudanças necessárias)
+- SO Debian 13 (trixie) 100% atualizado: `apt update` + `full-upgrade` = 0
+  pendências; kernel `6.12.111` atual; sem reboot pendente. Fontes apt padrão
+  Debian + Docker (`stable`).
+- Imagens já na última versão: pihole `2026.09.0` (digest), esphome `2026.9.1`,
+  homepage `v2.4.0`, lightnvr `0.42.9` (digest), HA `2026.9.4` (última estável;
+  `2026.10.0` ainda beta), mosquitto `2.1.2-alpine`, uptime-kuma `2.5.5`.
+- Repositórios git: apenas o repo local de config do ESPHome (sem remote
+  upstream) — nada a atualizar.
+
+### Alterado
+- **Traefik `3.6.25` → `3.7.13`**, fixado por digest
+  (`traefik:v3.7.13@sha256:24841fe2…`) — antes a tag era `v3.6` (mutável).
+  Compatível com a config atual (providers Docker/file; sem k8s/CRD). Rotas
+  validadas: `nvr`=200, `ha`=302, `esphome`=401, `home`=401, `pihole`=403,
+  `uptime`=302, `traefik`=401; sem erros no log. Backup em
+  `/root/traefik-upgrade-20261003/`.
+
+### Corrigido
+- **Falso WARN de câmeras no `health-check.sh`:** o 0.42.9 passou a gravar em
+  subpastas por data (`cam-XX/AAAA/MM/DD/*.mp4`), mas a checagem usava
+  `find -maxdepth 1`, enxergando só os MP4 "planos" antigos (último ~01:55) →
+  câmeras reportadas como paradas embora gravando. Corrigido para recursar.
+  Resultado volta a **OK** (câmeras a 0s); `test-alerts.sh` 8 PASS / 0 FAIL.
+
+### Limpeza
+- Removidas imagens órfãs (não referenciadas por compose/containers):
+  `homeassistant/home-assistant:stable` (alias da `2026.9.4`), `caddy:latest`,
+  `python:3.12-alpine`, `alpine:3`, `alpine:3.20`. Mantidas as de rollback
+  `traefik:v3.6` e `caubequay00/lightnvr:latest`.
+- Gravações antigas (layout plano, ~3111 registros) **mantidas**: já indexadas
+  no DB por `file_path`; migrar quebraria as referências. Não migrado.
+
+### Auditoria (pós-manutenção)
+- Sem unidades systemd falhas; portas de escuta conforme esperado (22, 53, 80,
+  443). `apt-get check` / `dpkg --audit` limpos; sem configs `dpkg-dist`.
+- Corrigido `Documentation=` sem URI em `lightnvr-storage-guard.service`
+  (aviso do systemd no boot) → `file:/opt/reports/...`; `systemd-analyze verify`
+  sem erros.
+- Removidos 11 volumes Docker `dangling` (~6 MB) — sobras das recriações do
+  LightNVR, incluindo cópias antigas de `lightnvr.ini`/DB (ganho de segurança).
+- Corrigidas referências `/dev/sdX` trocadas nos docs (letras trocaram entre
+  boots): SSD de sistema = `/dev/sdb`, HDD do NVR = `/dev/sda1`. Afetava
+  comandos de SMART em `MAINTENANCE-CHECKLIST.md`, `RUNBOOK.md`,
+  `RECOVERY.md` e `stacks/lightnvr/README.md` (checariam o disco errado), além
+  de tabelas em `HOME-SERVER.md`, `INVENTORY.md`, `ARCHITECTURE.md` e
+  `RESILIENCE.md`. UUID do HDD inalterado (`204f585b-…`).
+- Docs anteriores às Etapas 27/28 corrigidos: contagem de containers de 6 → **8**
+  em `INCIDENT-CHECKLIST.md`, `MAINTENANCE-CHECKLIST.md`, `REBOOT-CHECKLIST.md`,
+  `REBUILD.md`, `RECOVERY.md`, `RESILIENCE.md`, `SERVICES.md`,
+  `FAILURE-SCENARIOS.md` e `HOME-SERVER.md` (todos os 8 com
+  `restart: unless-stopped`).
+- SMART **PASSED** nos dois discos (`sda` HDD NVR; `sdb` SSD). Certificado TLS
+  local `home.arpa.crt` válido até 2036. Teste de restauração do backup OK
+  (extrai `system/`, `manifests/`, `recovery/`, `source/`).
+
+### Auditoria profunda da documentação (2026-10-03)
+- **IPs de container corrigidos** (estavam pré-recriação; Docker reatribui na
+  ordem de criação): pihole `.6`, lightnvr `.7`, homeassistant `.8` (proxy);
+  homeassistant/mosquitto `.2`/`.3` (automation); homepage `.4`; uptime-kuma
+  `.5`. Adicionada nota de "IPs dinâmicos, usar nomes" em `INVENTORY.md` e
+  `HOME-SERVER.md`.
+- **Tabela de bind mounts do `INVENTORY.md` reescrita** conforme
+  `docker inspect` (ESPHome só `data/`; Pi-hole `config`+`dnsmasq`; HA com
+  `/data` e `/backups`; traefik/mosquitto/lightnvr completos).
+- **Uso do HDD** `6%` → `~10%` (~82 GB de 916 GB) e **snapshot SMART** do HD
+  atualizado em `stacks/lightnvr/README.md` (1263 h, 35 °C,
+  `Load_Cycle_Count=112225`).
+- Conferidos e **OK**: Pi-hole v6.4.3/Web v6.6/FTL v6.7.1; 6 monitores do
+  Uptime Kuma; 10 nomes DNS locais; horários dos crons de backup; caminhos de
+  config/data/backup citados; separação `config/` (apps) × `configs/` (borda).
+- Observação: `data/pihole/dnsmasq/hosts.local` (5 registros) é sobra não
+  referenciada — a fonte autoritativa é `pihole.toml` `dns.hosts` (espelhada
+  em `99-local.conf`). Mantido por segurança.
+- Criado `AGENTS.md` (regras de ouro, gotchas do ambiente, fluxo seguro de
+  mudança, comandos úteis e pendências) e indexado em `README-DOCUMENTATION.md`.
+
+### Notas
+- As ~525 gravações antigas por câmera seguem no layout plano (0.34.5) ao lado
+  da nova árvore por data; continuam no HD. Migração **descartada**: já estão
+  indexadas no DB por `file_path` e mover os arquivos quebraria as referências.
+
+## [LightNVR] — 2026-10-03 — upgrade 0.34.5 → 0.42.9 e detecção de câmeras
+
+### Alterado
+- Imagem trocada de `caubequay00/lightnvr@sha256:e416869a…` (0.34.5) para a
+  oficial `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (**0.42.9**), fixada
+  por digest no compose.
+- Compose: removido o bind-mount de `/var/lib/lightnvr/www` (assets agora vêm
+  embutidos na imagem); adicionado `SKIP_PERMISSIONS_CHECK=true` para o
+  entrypoint novo não rodar `chmod -R 755 /etc/lightnvr` (mantém `lightnvr.ini`
+  em 600) e `LIGHTNVR_ONVIF_NETWORK=192.168.18.0/24`.
+- ONVIF: `discovery_network = 192.168.18.0/24` no `lightnvr.ini`. O scan
+  periódico de fundo (`discovery_enabled = true`) falha no 0.42.9
+  (`start_onvif_discovery is deprecated`); a descoberta funciona pelo botão da
+  UI (`POST /api/onvif/discovery/discover`) e grava em
+  `onvif_discovery_inventory`.
+
+### Corrigido
+- **Câmeras não apareciam/gravavam:** o DB herdado do fork tinha o histórico de
+  migrations completo (até 0087) mas não possuía as colunas
+  `streams.audio_voice_enhancement` (migration 0041) e `streams.detection_url`
+  (0042) — o app falhava com `no such column` e não carregava nenhum stream.
+  Colunas adicionadas via `ALTER TABLE`; o schema agora coincide com o oficial
+  (0 tabelas oficiais faltando; 5 tabelas extras do fork são ignoradas).
+
+### Validado
+- Versão 0.42.9; container `healthy`; `/api/health` 200 (container e Traefik);
+  UI `nvr.home.arpa` 200; **6/6 câmeras gravando** (novos `.mp4`).
+- Descoberta ONVIF manual HTTP 200, **10 dispositivos** na LAN em
+  `onvif_discovery_inventory` (inclui as 6 câmeras). `lightnvr.ini` segue 600.
+- `health-check.sh` rc=0 (0 CRIT / 0 WARN).
+
+### Backup/rollback
+- `/root/lightnvr-upgrade-20261003/` (700): tar de `etc-lightnvr` e do `data`,
+  `docker-compose.yml.bak`, `lightnvr.ini.bak`, `lightnvr.db.pre-alter` e
+  `rollback-image.txt` (imagem/digest antigos, preservados localmente).
+
+## [Uptime Kuma] — 2026-10-03 — 2FA desativado
+
+### Alterado
+- 2FA do usuário `admin` do Uptime Kuma **desativado a pedido do operador**:
+  em `kuma.db`, `twofa_status=0`, `twofa_secret=NULL`, `twofa_last_token=NULL`;
+  o segredo TOTP `/root/.kuma-2fa` foi removido. Backup do banco antes da
+  alteração em `/root/kuma-db-backup-20261003/` (700 — contém o segredo antigo).
+- Login passa a exigir apenas `admin` + senha; container reiniciado `healthy`.
+
+### Notas
+- Reduz a proteção da conta do Kuma (antes `admin` + 2FA). A **status page**
+  pública segue somente leitura de disponibilidade. Docs atualizados:
+  `HOME-SERVER.md`, `SECURITY.md`, `SERVICES.md` e
+  `ARCHITECTURE-DECISIONS.md` (ADR-017).
+
+## [Monitoramento] — 2026-10-03 — cobertura de checagens
+
+### Adicionado
+- `health-check.sh` passa a monitorar o container **`homepage`** (estava fora
+  de `CONTAINERS_CRIT`) e a checar os serviços HTTP **Homepage**
+  (`home.home.arpa`) e **Pi-hole** (`pihole.home.arpa`) via Traefik.
+- Checagem DNS: incluídos `homelab` e `home` em `*.home.arpa` e os aliases
+  `traefik.homelab.local` / `pihole.homelab.local` (nova condição
+  `dns_local_alias_<nome>`), cobrindo a lacuna que deixou o alias faltante
+  passar despercebido.
+- `monitoring/README.md`: lista de containers críticos (9/9), nomes locais,
+  serviços e nova condição documentados.
+
+### Validado
+- `health-check.sh` rc=0, **0 CRIT/0 WARN**; execução via systemd OK;
+  `test-alerts.sh` = **8 PASS / 0 FAIL**. Script segue `750 root:root`.
+
+## [Revisão e validação] — 2026-10-03 — pós-mudanças
+
+### Corrigido
+- **Segurança:** `data/lightnvr/etc-lightnvr/lightnvr.ini` (e a cópia
+  aninhada) estavam `755` e contêm a senha da app em texto → ajustados para
+  `600 root:root`; diretórios `etc-lightnvr` para `750`. O container (root)
+  segue `healthy`. Documentado em `SECURITY.md` e `HOME-SERVER.md`.
+
+### Validado (tudo OK)
+- 8/8 containers `healthy`; `health-check` rc=0, **0 CRIT / 0 WARN**.
+- IP fixo `192.168.18.254`; LAN liberada (TCP 22/53/80/443, UDP 53).
+- DNS: 8 nomes `*.home.arpa` + 2 `*.homelab.local` → `.254`; sem vazamento
+  upstream para `homelab.local`; resolução pública OK.
+- Traefik pela LAN: `ha`=302, `esphome`=401, `nvr`=200, `pihole`=403,
+  `home`=401, `uptime`=302, `traefik`=401. BasicAuth `admin`+senha nova →
+  `home`/`esphome` 200, `traefik` 302.
+- Hardening `cap_drop: ALL` nos 8 com `cap_add` mínimas; digests pinados
+  (`pihole`, `lightnvr`); secrets `600` (mosquitto healthcheck `640`).
+- SSH: `~/.ssh` `700` e `authorized_keys` `600` (root e `andreljp`).
+- Backup `home-server-20261003-011617.tar.gz` checksum OK, retenção 2,
+  cron `04:53`; HDD do NVR montado por UUID com `nofail`.
+- Segredos: nenhuma senha em `/opt/docker/*.md` nem em `/opt/reports` (só
+  menções descritivas); a senha reside apenas nos locais previstos.
+
+## [DNS interno] — 2026-10-03 — nomes `.homelab.local`
+
+### Adicionado
+- `traefik.homelab.local` e `pihole.homelab.local` → `192.168.18.254` em
+  `pihole.toml` `dns.hosts` e `dnsmasq/99-local.conf`; incluídos
+  `local=/homelab.local/` e os registros que faltavam no `99-local.conf`
+  (`esphome`, `home`, `uptime`), alinhando-o à fonte autoritativa.
+
+### Corrigido
+- `HOME-SERVER.md`/`README.md`: lista de registros locais atualizada
+  (faltavam `home`, `uptime` e os aliases `.homelab.local`); removida a
+  referência incorreta a `custom.list` como espelho.
+
+### Validado
+- `dig @192.168.18.254`: resolve os 8 `*.home.arpa` e os 2
+  `*.homelab.local`; nome inexistente sob `homelab.local` **não** vaza
+  upstream. HTTPS via LAN: `traefik.homelab.local` → 401,
+  `pihole.homelab.local` → 403 (`/admin` 302), iguais aos equivalentes
+  `.home.arpa`.
+
+## [Auditoria de backup/documentação] — 2026-10-03 — consistência
+
+### Corrigido
+- Documentação enganosa: `/opt/scripts/backup-home-server.sh` e
+  `backups/README.md` afirmavam que o arquivo **não** contém senhas; na
+  verdade ele **inclui `secrets/`** (necessário à recuperação), conforme a
+  Etapa 17 (§77) e o `RECONSTRUCTION.md` (Passo 6). Textos corrigidos.
+- `SECURITY.md`: agora alerta que o arquivo contém credenciais em claro e
+  que qualquer cópia off-site (**A1**) **deve** ser cifrada.
+- `backups/README.md`: nota de agendamento atualizada (cron `04:53` desde
+  2026-10-03).
+
+### Alterado
+- Backup geral reexecutado após hardening/senhas/idioma:
+  `home-server-20261003-011617.tar.gz` (8,2M, checksum validado, snapshot
+  consistente do HA incluído, retenção 2 aplicada).
+
+## [Idioma padrão pt-BR] — 2026-10-03 — localização
+
+### Alterado
+- Política: **português do Brasil** como idioma padrão sempre que o serviço
+  suportar. O SO já estava em `pt_BR.UTF-8` (`/etc/default/locale`,
+  `LANGUAGE=pt_BR:pt:en`, layout X11 `br`).
+- **Homepage:** `settings.yaml` `language: pt` → `pt-BR`.
+- **Quiosque Chromium:** adicionados `--lang=pt-BR` e
+  `--accept-lang=pt-BR,pt,en` + export de `LANG`/`LANGUAGE` em
+  `/usr/local/bin/homelab-kiosk`; kiosque reiniciado. Isso cobre as UIs que
+  seguem o idioma do navegador (Home Assistant, Uptime Kuma, ESPHome,
+  LightNVR).
+- `HOME-SERVER.md` (§3 e §31): documentada a política de idioma.
+
+### Notas
+- Pi-hole Web e o dashboard do Traefik **não possuem i18n** (permanecem em
+  inglês). Uptime Kuma e Home Assistant guardam idioma por usuário; o padrão
+  inicial segue o navegador (agora pt-BR).
+
+## [Rotação/padronização de senhas] — 2026-10-03 — usuário `admin`
+
+### Alterado
+- Padronizadas as credenciais das aplicações web para usuário **`admin`**
+  (quando aplicável) e uma **senha única** definida pelo operador (não
+  registrada neste changelog).
+- **BasicAuth (Traefik/ESPHome/Homepage):** htpasswd regenerados (user
+  `admin`) e secrets atualizados; Traefik recarrega por file provider,
+  ESPHome recriado. Validado: sem credencial → `401`; com credencial →
+  `200`/`302`.
+- **Pi-hole:** senha da UI aplicada via `PIHOLE_WEBPASSWORD`
+  (`stacks/pihole/.env` + `.envs/pihole.env`) e container recriado; login na
+  API v6 → `200` e DNS intacto.
+- **LightNVR:** senha atualizada no SQLite `lightnvr.db` e em `lightnvr.ini`
+  (usuário `admin`; PBKDF2-HMAC-SHA256, 10.000 iterações). Login novo →
+  `200`; antigo → `401`.
+- **Uptime Kuma:** hash bcrypt do `admin` atualizado em `kuma.db`
+  (**2FA preservado**); bcrypt confere a nova e rejeita a antiga.
+- **Home Assistant:** hash bcrypt (base64) do owner `admin` atualizado em
+  `.storage/auth_provider.homeassistant` (HA parado durante a troca);
+  validado dentro do HA. Usuário já era `admin`.
+- Quiosque: `Login Data` (credencial BasicAuth salva) removido e Chromium
+  reiniciado para usar a nova credencial.
+- Secrets de referência atualizados: `/root/.ha-owner-pass`,
+  `/root/.kuma-admin-pass`, `secrets/traefik/*_pass.txt`,
+  `secrets/esphome/dashboard.env`, `secrets/pihole/webpassword.txt`.
+- Backup das credenciais anteriores em
+  `/root/pw-rotation-backup-20261003/` (0700).
+- `ARCHITECTURE.md`/`RESILIENCE.md`: LightNVR `admin/admin` marcado como
+  resolvido.
+
+### Notas
+- Senha **única e reaproveitada** entre serviços → menor isolamento em caso
+  de vazamento. Foi digitada no chat/terminal do operador e deve ser tratada
+  como potencialmente exposta; considerar rotação futura.
+- MQTT (Mosquitto) e a credencial RTSP das câmeras **não** foram alterados
+  (dependências/integrações); permanecem como credenciais próprias.
+
+## [Hardening M1/M2/M3/M5] — 2026-10-03 — pendências da Etapa 26
+
+### Adicionado
+- **M1:** BasicAuth no dashboard do Traefik (`traefik.homelab.local`).
+  Middleware `traefik-auth` em `configs/traefik/dynamic/tls.yml` +
+  `traefik-auth.htpasswd` (600); segredo em
+  `secrets/traefik/traefik_pass.txt` (600). Sem credencial → `401`.
+- **M5:** backup geral agendado em `/etc/cron.d/backup-home-server`
+  (04:53, retenção 2); `backup-home-server.sh` validado (tar 8,1M).
+- **M3:** `cap_drop: ALL` em **todos os 8 containers**, com `cap_add`
+  mínimas: Traefik `NET_BIND_SERVICE`; Pi-hole `NET_ADMIN`/
+  `NET_BIND_SERVICE`/`SETFCAP`/`CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/
+  `SETUID`; HA `NET_RAW`; Mosquitto e LightNVR sem capability alguma.
+
+### Alterado
+- **M2:** imagens `:latest` do Pi-hole e do LightNVR fixadas por digest
+  (`sha256:5b9c8cf…` e `sha256:e416869…`).
+- Serviços recriados com o hardening; `health-check` = 0 CRIT / 0 WARN e
+  9/9 `healthy` (DNS, HTTPS e MQTT validados).
+- `SECURITY.md`: M1/M2/`cap_drop` marcados como resolvidos; A2 registrado
+  como "host preparado, aguardando chave pública do cliente"; `~/.ssh` de
+  `root`/`andreljp` criados (700) com `authorized_keys` (600).
+
+### Notas
+- **A1** (backup off-site) e **M4** (rotação RTSP) permanecem pendentes
+  (dependem de mídia externa / acesso às câmeras). **M6** (`X11Forwarding`)
+  mantido de forma intencional (túneis X11 em uso).
+
+## [IP fixo .254] — 2026-10-03 — endereço estático
+
+### Alterado
+- `enp6s0` passou de DHCP para **IP fixo `192.168.18.254/24`** (gateway
+  `192.168.18.1`; DNS `94.140.14.14`/`94.140.15.15` gravados pelo `post-up`
+  do ifupdown, não há `resolvconf`). Aplicado com **rollback automático**
+  via `systemd-run` e validado (IPOK/GWOK/EXTOK/SVC OK). Relatório:
+  `/opt/reports/ip-fixo-254.txt`; backup em `/root/net-254-backup-20261003/`.
+- Pi-hole: `dns.hosts` (e arquivos legados `custom.list`/`hosts.local`/
+  `99-local.conf`) atualizados de `.126` para `.254`; nomes `.home.arpa`
+  resolvem para `.254`.
+- Docs atualizados para `.254`: HOME-SERVER §4/§19, INVENTORY, ARCHITECTURE,
+  RECOVERY, REBUILD, SERVICES, RUNBOOK, RESILIENCE, REBOOT-CHECKLIST,
+  monitoring, lightnvr, uptime-kuma.
+
+### Notas
+- **Pendente no RouterOS:** excluir/reservar `.254` do pool DHCP (MAC
+  `e8:11:32:46:f2:c2`) para evitar conflito com o IP fixo.
+- `/etc/hosts` e `health-check.sh` seguem usando `127.0.0.1` (robustez).
+
+## [Pós-reboot Etapas 29/30] — 2026-10-03 — validação e correção de IP
+
+### Corrigido
+- **Reboot físico executado** (1º teste real do console). O host subiu com
+  8/8 containers `healthy` e sem units falhas; a sessão gráfica
+  (Xorg + Fluxbox + Chromium) subiu automaticamente no login de `andreljp`
+  em `tty1` e o Homepage abriu.
+- O reboot revelou que o **IP do host é dinâmico** (passou de `.126` para
+  `.125`; reserva DHCP ainda pendente). Referências do próprio host movidas
+  para `127.0.0.1`:
+  - `/etc/hosts` (nomes `.home.arpa`/`homelab.local` do console);
+  - `monitoring/health-check.sh` (DNS e `--resolve` HTTPS por `127.0.0.1`
+    + IP atual detectado, sem fixar endereço).
+- `INCIDENT-CHECKLIST.md`: `dig @127.0.0.1`.
+
+### Notas
+- Os registros do Pi-hole permanecem em `.126` (assumem a reserva); enquanto
+  ela não existir, clientes da LAN receberiam um IP obsoleto — mas a
+  integração RouterOS↔Pi-hole ainda não está ativa.
+- Console agora **independente do IP**: o quiosque usa `127.0.0.1` e não
+  quebra em futuras mudanças de endereço.
+
+## [Etapa 30] — 2026-10-03 — Console visual (rotação + HDMI + monitores)
+
+### Adicionado
+- Motor único de perfis de vídeo `/usr/local/bin/homelab-display` (755) com
+  atalhos por symlink `homelab-display-{normal,90,180,270,notebook,hdmi,
+  extend,mirror}`; descobre outputs via `xrandr` (sem nomes fixos);
+  `restore` reaplica o perfil salvo no autostart.
+- Perfil persistido em `~/.config/homelab-display.profile` (fallback para
+  `notebook` se o perfil exigir externo ausente).
+- Atalhos Fluxbox `Ctrl+Alt+0/1/2/3` (0/90/180/270°); submenu “Tela” com
+  rotações e perfis HDMI (notebook/hdmi/extend/mirror).
+- Chamada `homelab-display restore` no `~/.fluxbox/startup`.
+- Relatório `/opt/reports/etapa-30-display-hdmi.txt`.
+
+### Testado
+- Rotação `normal`/`inverted`(180°)/`left`(90°)/`right`(270°) no `LVDS-1`,
+  sempre com retorno a `normal`; Chromium redimensiona sozinho.
+- HDMI real detectado (`HDMI-1`, EDID 256 B, 1920×1080@60 preferido):
+  `extend` (`HDMI 1920x1080+1366+0`), `mirror` (1280×720 nos dois) e
+  `hdmi` (somente externo) funcionando; retorno a `notebook` OK.
+
+### Notas
+- Detecção de HDMI é **manual por perfil**, sem daemon/polling (ADR-019).
+- `mirror` usa o maior modo comum (1280×720): o HDMI não oferece 1366×768.
+- `DP-1` e `VGA-1` existem e estão desconectados.
+- Teste de reboot físico segue pendente (mesma limitação da Etapa 29).
+- Etapa exclusivamente local: Docker/serviços/rede/firewall inalterados.
+
+## [Etapa 29] — 2026-10-02 — Console local (Fluxbox + Chromium + Homepage)
+
+### Adicionado
+- Console físico: X.Org 1.21.1.16 (`xserver-xorg`, driver
+  `xserver-xorg-video-intel`, `xserver-xorg-legacy`), **Fluxbox 1.3.7**,
+  **Chromium 154.0.8037.92** (quiosque), `xterm`, `scrot`, `x11-utils`,
+  `dbus-x11`, fontes DejaVu/Liberation; **sem** display manager nem desktop
+  completo.
+- Sessão: `/home/andreljp/.xinitrc` (`dbus-run-session -- startfluxbox`),
+  `~/.fluxbox/{startup,menu,keys,init}`, `~/.bash_profile` (startx em
+  `tty1`); launcher `/usr/local/bin/homelab-kiosk` (755, backoff + SPKI).
+- `/etc/X11/Xwrapper.config` (`allowed_users=anybody`,
+  `needs_root_rights=yes`).
+- CA local confiada no host (`/usr/local/share/ca-certificates/home.arpa.crt`
+  + `update-ca-certificates`) e importada no banco NSS de `andreljp`.
+- Energia: `/etc/systemd/logind.conf.d/10-homelab-console.conf` (tampa/
+  idle/suspend ignorados); alvos `sleep/suspend/hibernate/hybrid-sleep`
+  mascarados.
+- `/etc/hosts` do host recebe os nomes `.home.arpa`/`homelab.local` usados
+  na LAN (o resolver externo não os conhece).
+- Homepage reorganizado: grupos Monitoramento, Infraestrutura, Automação e
+  Câmeras; widget `resources` (CPU/RAM/uptime/disco do host) + `datetime`.
+- Atalhos `Ctrl+Alt+T/H/K/R/Q/Espaço` e menu completo do Fluxbox.
+- Relatório `/opt/reports/etapa-29-console-local.txt`.
+
+### Testado
+- Quiosque relança sozinho ao morrer (backoff) e mantém fullscreen; restart
+  da sessão X restaura o painel; Homepage parado não afeta SSH/Docker;
+  painel abre direto quando a credencial está salva no navegador.
+
+### Notas
+- Chromium rejeita `*.home.arpa` (domínio de uso especial) — resolvido por
+  pinagem **SPKI** (ADR-018), sem desativar a verificação geral do certificado.
+- GPU Intel Ironlake sem EGL/ANGLE → software rendering.
+- BasicAuth mantido (§14); **nenhuma senha** em scripts/args/autostart.
+- Teste de **reboot físico** não executado remotamente (derrubaria a sessão
+  de administração): validar pré-requisitos de boot e marcar como pendente
+  de validação presencial.
+- Etapa aditiva: nenhum serviço existente alterado além do Homepage e do
+  `/etc/hosts`.
+
+## [Etapa 28] — 2026-10-02 — Uptime Kuma (disponibilidade)
+
+### Adicionado
+- `louislam/uptime-kuma:2.5.5` (imagem fixada, digest
+  `sha256:c74379ac…`) em `stacks/management/uptime-kuma/compose.yaml`;
+  rede `proxy`; sem portas publicadas; `cap_drop: ALL`; sem docker.sock.
+- Dados persistentes (SQLite) em `data/management/uptime-kuma/`; backend
+  definido declarativamente por `UPTIME_KUMA_DB_TYPE=sqlite`.
+- Rota Traefik `uptime.home.arpa` com TLS interno; registro DNS
+  `uptime.home.arpa`/`uptime` no Pi-hole (backup do toml antes).
+- Admin `admin` com **2FA habilitado**; senha em `/root/.kuma-admin-pass`
+  (600) e segredo em `/root/.kuma-2fa` (600) — fora dos relatórios.
+- 6 monitores: `Pi-hole DNS` (DNS via container `pihole`), `Traefik` (TCP
+  `traefik:443`), `Homepage`, `Home Assistant`, `ESPHome`, `LightNVR`
+  (HTTP direto nos containers da rede `proxy`); intervalos 120–180 s.
+- Status page pública `homelab` (grupos Infraestrutura, Automação,
+  Câmeras / NVR) e 3 tags.
+- Integração no Homepage: grupo **Monitoramento** com widget `uptimekuma`.
+- Health-check (Etapa 18) atualizado: container `uptime-kuma`, DNS e HTTP
+  de `uptime.home.arpa`.
+- Backup `backups/uptime-kuma/uptime-kuma-*.tar.gz` (600, snapshot online
+  do SQLite) + sha256; `scripts/backup-uptime-kuma.sh` agendado (04:43).
+- Relatório `/opt/reports/etapa-28-uptime-kuma.txt`.
+
+### Notas
+- Monitores falam direto com os containers na rede `proxy` (não pelo IP do
+  host): evita alterar o firewall e criar dependência circular de DNS
+  (ver ADR-017). O caminho TLS/roteamento via Traefik segue no health-check.
+- Canal de notificação não configurado (sem credenciais) — PENDENTE (§20).
+- Etapa aditiva: nenhum serviço existente alterado, exceto o health-check
+  local e um registro DNS no Pi-hole.
+
+## [Etapa 27] — 2026-10-02 — Homepage (painel central)
+
+### Adicionado
+- `ghcr.io/gethomepage/homepage:v2.4.0` (imagem fixada) em
+  `stacks/management/homepage/compose.yaml`; rede `proxy`; sem portas
+  publicadas.
+- Config em `config/management/homepage/`: `services.yaml`, `settings.yaml`,
+  `widgets.yaml`, `docker.yaml`, `bookmarks.yaml` (grupos Infraestrutura,
+  Rede, Automação, Câmeras).
+- Rota Traefik `home.home.arpa` com TLS interno e BasicAuth
+  (`homepage-auth`); segredo em `secrets/traefik/homepage_pass.txt` (600).
+- Registro DNS `home.home.arpa`/`home` no Pi-hole (`pihole.toml dns.hosts`;
+  backup do toml antes da alteração).
+- Backup `backups/homepage/homepage-config-*.tar.gz` (600) + sha256.
+- Relatório `/opt/reports/etapa-27-homepage.txt`.
+
+### Segurança
+- `HOMEPAGE_ALLOWED_HOSTS=home.home.arpa`, `disableIndexing: true`,
+  `cap_drop: ALL`, `no-new-privileges`, socket Docker somente leitura.
+- Risco documentado: socket ro permite leitura de metadados dos containers.
+
+### Notas
+- Homepage é apenas interface operacional: não substitui Etapa 18/20.
+- Etapa puramente aditiva; nenhum serviço existente foi alterado, exceto a
+  adição de um registro DNS no Pi-hole.
+
+## [Etapa 25] — 2026-10-02 — Documentação completa
+
+### Adicionado
+- `HOME-SERVER.md`, `REBOOT-CHECKLIST.md`, `MAINTENANCE-CHECKLIST.md`,
+  `INCIDENT-CHECKLIST.md`, `INVENTORY.md`, `SERVICES.md`,
+  `DEPENDENCIES.md`, `RUNBOOK.md`, `REBUILD.md`,
+  `ARCHITECTURE-DECISIONS.md`, `SECURITY.md`, `CHANGELOG.md`,
+  `README-DOCUMENTATION.md`.
+- Relatório `/opt/reports/etapa-25-documentacao.txt`.
+
+### Segurança
+- Varredura de segredos na documentação (§30): credencial RTSP redigida em
+  4 relatórios da Etapa 11; rotação registrada como pendência.
+- Registrada a interpretação do §5 (Estado B — saudável com pendências).
+
+### Notas
+- Etapa puramente documental: nenhuma mudança de infraestrutura.
+
+## [Etapa 24] — 2026-10-02 — Recuperação e resiliência
+
+### Adicionado
+- `RECOVERY.md` (230 linhas), `FAILURE-SCENARIOS.md`, `RESILIENCE.md`.
+- Snapshots `etapa24-pre-reboot.txt`, `etapa24-pos-reboot.txt`;
+  relatório `etapa-24-recuperacao-resiliencia.txt` (250 linhas).
+
+### Testado
+- 14 testes; 12 aprovados, 2 com ressalvas (ESPHome sem dispositivo;
+  MP4Writer), 0 reprovados. Reboot validado (~36 s; 6/6 healthy).
+- Recuperações: Docker, DNS, Traefik, HA, MQTT, LightNVR, guard, backups,
+  restauração de config, alertas.
+
+### Conhecido
+- `[MP4Writer] ... -5 (EIO)` pré-existente e intermitente (arquivos
+  válidos); log do LightNVR sem rotação (~16 MB).
+
+## [Etapa 23] — 2026-10-02 — Consolidação do LightNVR
+
+### Adicionado
+- `/opt/scripts/lightnvr-storage-guard.sh` + `lightnvr-storage-guard.timer`
+  (2 min).
+- Seção `nvr_cam_*` no `health-check.sh`; debounce `network_default_route`.
+- `stacks/lightnvr/README.md`, `monitoring/README.md`.
+
+### Alterado
+- Retenção do NVR: 30 → **3 dias**.
+- Permissões de config do LightNVR para 700/600.
+
+### Corrigido
+- Falso positivo `network_default_route` (B8) com debounce.
+
+## [Etapa 22] — 2026-10-02 — Home Assistant (preparação)
+
+### Adicionado
+- `config/automation/homeassistant/AUTOMATIONS.md`; backup
+  `ha-config-*.tar.gz`; relatório da etapa.
+
+### Notas
+- Nenhuma automação criada; preparação documental apenas.
+
+## [Etapa 21] — Auditoria completa
+
+### Adicionado
+- `etapa-21-auditoria-completa.txt` (0 CRÍTICO).
+
+### Identificado
+- A1 (backup off-site) e A2 (SSH por senha) como riscos altos; M1–M6,
+  B1–B8.
+
+## [Etapa 20] — 2026-10-02 — Alertas
+
+### Adicionado
+- `lib.sh`, `health-check.sh`, `alert-engine.sh`, `notifier.sh`,
+  `test-alerts.sh`; `homelab-health.timer` (5 min);
+  `secrets/alerting/notify.env.example`.
+
+### Testado
+- `test-alerts.sh`: 8 PASS / 0 FAIL.
+
+## [Etapa 19] — Manutenção
+
+### Adicionado
+- `MAINTENANCE.md`; políticas de não usar `full-upgrade`/`prune`/
+  autoupdates.
+
+## [Etapa 18] — Monitoramento
+
+### Adicionado
+- Monitoramento por scripts e relatórios de saúde.
+
+## [Etapa 17] — Backup e recuperação
+
+### Adicionado
+- Scripts de backup e estrutura `/opt/docker/backups/`; backups
+  agendados (HA, Mosquitto, ESPHome).
+
+## [Etapa 16] — Hardening
+
+### Adicionado
+- nftables (`homelab-firewall`), `no-new-privileges`, secrets 600/700.
+- Proibições de serviços/arquiteturas amplas (Zigbee, Z-Wave, Matter,
+  Node-RED, Frigate, Grafana, Prometheus, InfluxDB, Portainer, Cockpit).
+
+## [Etapa 15] — ESPHome
+
+### Adicionado
+- ESPHome 2026.9.1 com BasicAuth via Traefik; sem dispositivos reais.
+
+## [Etapa 14] — MQTT
+
+### Adicionado
+- Mosquitto 2.1.2 com autenticação e ACL; integração com HA.
+
+## [Etapa 13] — Home Assistant
+
+### Adicionado
+- HA em Docker; owner `admin`; TLS local autoassinado do Traefik.
+
+## [Etapa 12] — Capacidade do LightNVR
+
+### Adicionado
+- Testes de capacidade (6 câmeras 1080p30; ~4 Mbps cada).
+
+## [Etapa 11] — Câmeras
+
+### Adicionado
+- Configuração das câmeras RTSP/ONVIF no LightNVR.
+
+## [Etapa 10] — Autorização e preparação do LightNVR
+
+### Adicionado
+- Estrutura de autorização e preparação do NVR.
+
+## [Etapa 09] — LightNVR e armazenamento
+
+### Adicionado
+- HDD de 1 TB, ext4 `LIGHTNVR-REC`, montagem por UUID.
+
+## [Etapa 08] — VPN
+
+### Notas
+- Apenas auditoria/preparação. **Nenhuma VPN instalada.**
+
+## [Etapa 07] — RouterOS
+
+### Notas
+- Leitura/auditoria; recomendações de reserva DHCP e DNS (pendentes).
+
+## [Etapa 06] — Pi-hole
+
+### Adicionado
+- Pi-hole com registros locais `.home.arpa`.
+
+## [Etapa 05] — Traefik
+
+### Adicionado
+- Traefik v3.6 como reverse proxy.
+
+## [Etapa 04] — Estrutura Docker
+
+### Adicionado
+- Estrutura `/opt/docker` (stacks, configs, data, secrets, backups).
+
+## [Etapa 03] — Docker
+
+### Adicionado
+- Docker Engine 29.8.2, overlay2, cgroup v2.
+
+## [Etapa 02] — Debian 13
+
+### Adicionado
+- Debian 13 (trixie) com LUKS/LVM.

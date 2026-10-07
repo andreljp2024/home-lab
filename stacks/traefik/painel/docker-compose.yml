@@ -1,0 +1,52 @@
+# Painel do Traefik (pt-BR) — serve os arquivos estáticos do painel.
+#
+# Por que existe: a UI oficial do Traefik (/dashboard/) é um go:embed dentro do
+# binário — sem tradução, sem tema, somente leitura. O painel próprio em
+# /opt/docker/static/traefik-dashboard consome a mesma API (/api/).
+#
+# O Traefik v3 não serve arquivos estáticos, então este container faz esse papel.
+# Sem portas publicadas: o acesso externo continua sendo só pelo Traefik
+# (basicAuth + TLS), na rede interna `proxy`.
+services:
+  painel-traefik:
+    image: nginx@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2
+    container_name: painel-traefik
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # O nginx precisa destas três para abandonar o root e servir como o
+    # usuário "nginx" (chown dos diretórios temporários + setuid/setgid).
+    # Sem elas o container entra em loop de restart com
+    # "chown(/var/cache/nginx/client_temp) failed: Operation not permitted".
+    # listen 8080 => dispensa NET_BIND_SERVICE.
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+    volumes:
+      - /opt/docker/stacks/traefik/painel/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /opt/docker/static/traefik-dashboard:/usr/share/nginx/html:ro
+    networks:
+      - proxy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"
+
+networks:
+  proxy:
+    external: true

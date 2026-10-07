@@ -1,0 +1,39 @@
+title: Home Lab
+description: Painel central do Home Server
+language: pt-BR
+theme: dark
+color: indigo
+headerStyle: clean
+statusStyle: dot
+showStats: true
+useEqualHeights: true
+fullWidth: true
+cardBlur: md
+disableIndexing: true
+disableUpdateCheck: true
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: true
+  hideVisitURL: true
+blockHighlights:
+  levels:
+    good: "bg-emerald-500/20 text-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300"
+    warn: "bg-amber-500/20 text-amber-300 dark:bg-amber-500/15 dark:text-amber-300"
+    danger: "bg-rose-500/25 text-rose-200 dark:bg-rose-500/20 dark:text-rose-200"
+layout:
+  Monitoramento:
+    style: row
+    columns: 1
+    icon: mdi-chart-timeline-variant
+  Infraestrutura:
+    style: row
+    columns: 3
+    icon: mdi-server
+  Automação:
+    style: row
+    columns: 2
+    icon: mdi-home-automation
+  Câmeras:
+    style: row
+    columns: 1
+    icon: mdi-cctv

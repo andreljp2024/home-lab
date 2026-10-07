@@ -1,0 +1,418 @@
+#!/usr/bin/env bash
+#
+# health-check.sh — monitoramento leve do Home Server "homelab" (Etapa 18).
+# Atualizado na Etapa 20 para emitir CONDICOES ESTRUTURADAS consumidas pelo
+# motor de alertas (alert-engine.sh).
+#
+# Gera:
+#   /opt/reports/health-current.txt                     relatorio legivel
+#   /opt/docker/data/monitoring/active-conditions.tsv   condicoes (CODE<TAB>KEY<TAB>MSG)
+#   /opt/docker/data/monitoring/restart-counts          contadores de restart
+#
+# Nao reinicia containers, nao altera nada, somente observa.
+#
+set -uo pipefail
+MON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "$MON_DIR/lib.sh"
+
+STATE_DIR=/opt/docker/data/monitoring
+REPORT=/opt/reports/health-current.txt
+COND_FILE="$STATE_DIR/active-conditions.tsv"
+RESTART_FILE="$STATE_DIR/restart-counts"
+TMP="$(mktemp)"
+COND_TMP="$(mktemp)"
+mkdir -p "$STATE_DIR"
+chmod 750 "$STATE_DIR"
+
+# ---------------------------------------------------------------- limites ---
+# Valores conservadores, baseados no comportamento medido (Etapas 18/20).
+# Documentados em /opt/docker/monitoring/README.md.
+DISK_WARN=80; DISK_CRIT=90            # % uso SSD raiz e HD NVR
+INODE_WARN=80; INODE_CRIT=90
+RAM_AVAIL_WARN_MB=1024
+RAM_AVAIL_CRIT_MB=512
+SWAP_WARN=25                          # % de swap em uso
+LOAD_WARN_FACTOR=150                  # load5 > 1.5 x threads
+LOAD_CRIT_FACTOR=200                  # load5 > 2.0 x threads
+TEMP_WARN=85; TEMP_CRIT=95            # temperatura maxima (C)
+CONTAINERS_CRIT="traefik painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage uptime-kuma"
+# ---------------------------------------------------------------------------
+
+WORST=0
+ALERTS=()
+cond() { # CODE KEY MESSAGE
+  local code="$1" key="$2"; shift 2
+  case "$code" in WARN) [ "$WORST" -lt 1 ] && WORST=1 ;; CRIT) WORST=2 ;; esac
+  printf '  [%-4s] %s\n' "$code" "$*" >> "$TMP"
+  printf '%s\t%s\t%s\n' "$code" "$key" "$*" >> "$COND_TMP"
+  [ "$code" != "OK" ] && ALERTS+=("$code: $*")
+  return 0
+}
+
+echo "MONITORAMENTO — HOME SERVER homelab" > "$TMP"
+echo "Gerado em: $(date '+%Y-%m-%d %H:%M:%S %Z')" >> "$TMP"
+echo "======================================================================" >> "$TMP"
+
+# ------------------------------------------------------------------ HOST ---
+{
+  echo; echo "## HOST"
+  echo "  hostname : $(hostname)"
+  echo "  sistema  : $(. /etc/os-release; echo "$PRETTY_NAME")"
+  echo "  kernel   : $(uname -r)"
+  echo "  uptime   : $(uptime -p 2>/dev/null || uptime)"
+  echo "  nucleos  : $(nproc) threads"
+} >> "$TMP"
+
+# ------------------------------------------------------------------- CPU ---
+{
+  echo; echo "## CPU"
+  echo "  load avg : $(cut -d' ' -f1-3 /proc/loadavg)"
+  read -r -a A < /proc/stat; sleep 1; read -r -a B < /proc/stat
+  awk -v a0="${A[1]}" -v a1="${A[2]}" -v a2="${A[3]}" -v a3="${A[4]}" \
+      -v b0="${B[1]}" -v b1="${B[2]}" -v b2="${B[3]}" -v b3="${B[4]}" 'BEGIN{
+        dt=(b0+b1+b2+b3)-(a0+a1+a2+a3); di=(b0+b1+b2+b3)-(a0+a1+a2+a3)-((b3)-(a3));
+        printf "  uso      : %.1f%%\n", (di/dt)*100}'
+} >> "$TMP"
+LOAD5=$(cut -d' ' -f2 /proc/loadavg)
+NPROC=$(nproc)
+LOAD_WARN=$(( NPROC * LOAD_WARN_FACTOR / 100 ))
+LOAD_CRIT=$(( NPROC * LOAD_CRIT_FACTOR / 100 ))
+if awk -v l="$LOAD5" -v c="$LOAD_CRIT" 'BEGIN{exit !(l>c)}'; then
+  cond CRIT cpu_load "CPU: load5=$LOAD5 > $LOAD_CRIT (sustentada)"
+elif awk -v l="$LOAD5" -v w="$LOAD_WARN" 'BEGIN{exit !(l>w)}'; then
+  cond WARN cpu_load "CPU: load5=$LOAD5 > $LOAD_WARN"
+else
+  cond OK cpu_load "CPU: load5=$LOAD5 dentro do esperado (<= $LOAD_WARN)"
+fi
+
+# ----------------------------------------------------------- RAM e SWAP ---
+AVAIL_MB=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+{
+  echo; echo "## RAM"
+  free -h | sed 's/^/  /'
+  echo "  disponivel: ${AVAIL_MB} MiB"
+} >> "$TMP"
+if [ "$AVAIL_MB" -lt "$RAM_AVAIL_CRIT_MB" ]; then
+  cond CRIT ram_available "RAM disponivel ${AVAIL_MB}MiB < ${RAM_AVAIL_CRIT_MB}MiB"
+elif [ "$AVAIL_MB" -lt "$RAM_AVAIL_WARN_MB" ]; then
+  cond WARN ram_available "RAM disponivel ${AVAIL_MB}MiB < ${RAM_AVAIL_WARN_MB}MiB"
+else
+  cond OK ram_available "RAM disponivel ${AVAIL_MB}MiB"
+fi
+
+SWAP_PCT=$(free | awk '/Swap:/{if($2>0) printf "%d", ($3/$2)*100; else print 0}')
+echo; echo "## SWAP" >> "$TMP"
+free -h | awk '/Swap:/{printf "  total %s  usado %s  livre %s\n",$2,$3,$4}' >> "$TMP"
+echo "  uso: ${SWAP_PCT}%" >> "$TMP"
+if [ "$SWAP_PCT" -ge "$SWAP_WARN" ]; then
+  cond WARN swap_usage "SWAP em uso ${SWAP_PCT}% (>= ${SWAP_WARN}%)"
+else
+  cond OK swap_usage "SWAP em uso ${SWAP_PCT}%"
+fi
+
+# ------------------------------------------------------------------ SSD ---
+USE=$(df -P / | awk 'NR==2{gsub("%","",$5); print $5}')
+IU=$(df -Pi / | awk 'NR==2{gsub("%","",$5); print $5}')
+{
+  echo; echo "## SSD (/)"
+  df -hT / | sed 's/^/  /'
+  df -i / | sed 's/^/  /'
+} >> "$TMP"
+if [ "$USE" -ge "$DISK_CRIT" ]; then cond CRIT disk_root_usage "SSD / em ${USE}% (>= ${DISK_CRIT}%)"
+elif [ "$USE" -ge "$DISK_WARN" ]; then cond WARN disk_root_usage "SSD / em ${USE}% (>= ${DISK_WARN}%)"
+else cond OK disk_root_usage "SSD / em ${USE}%"; fi
+if [ "$IU" -ge "$INODE_CRIT" ]; then cond CRIT disk_root_inodes "SSD / inodes em ${IU}%"
+elif [ "$IU" -ge "$INODE_WARN" ]; then cond WARN disk_root_inodes "SSD / inodes em ${IU}%"
+else cond OK disk_root_inodes "SSD / inodes em ${IU}%"; fi
+
+# --------------------------------------------------- ARMAZENAMENTO (info) ---
+{
+  echo; echo "## ARMAZENAMENTO (/var/lib/docker, /opt/docker, /opt/reports, /opt/scripts)"
+  docker system df 2>/dev/null | sed 's/^/  /'
+  du -sh /opt/docker /opt/reports /opt/scripts 2>/dev/null | sed 's/^/  /'
+} >> "$TMP"
+
+# --------------------------------------------------------------- HD NVR ---
+{
+  echo; echo "## HD NVR ($NVR_PATH)"
+} >> "$TMP"
+if nvr_mounted; then
+  NUSE=$(df -P "$NVR_PATH" | awk 'NR==2{gsub("%","",$5); print $5}')
+  src=$(nvr_source); fst=$(nvr_fstype)
+  findmnt -no SOURCE,FSTYPE,SIZE,USED,AVAIL,USE% "$NVR_PATH" | sed 's/^/  montado: /' >> "$TMP"
+  cond OK nvr_mount "HD NVR montado ($src, $fst)"
+  if ! nvr_by_uuid; then
+    cond WARN nvr_uuid "UUID esperado ($NVR_UUID) nao encontrado em /dev/disk/by-uuid"
+  else
+    cond OK nvr_uuid "UUID do HD NVR presente"
+  fi
+  if [ "$fst" != "$NVR_FSTYPE_EXPECTED" ]; then
+    cond WARN nvr_fstype "HD NVR com filesystem '$fst' (esperado $NVR_FSTYPE_EXPECTED)"
+  else
+    cond OK nvr_fstype "HD NVR com filesystem $fst"
+  fi
+  # Teste de escrita seguro (cria e remove arquivo minusculo)
+  wtest="$NVR_PATH/.health-write-test.$$"
+  if ( : > "$wtest" ) 2>/dev/null; then rm -f "$wtest" 2>/dev/null; cond OK nvr_write "HD NVR com capacidade de escrita"
+  else cond CRIT nvr_write "HD NVR montado mas SEM capacidade de escrita"; fi
+  if [ "$NUSE" -ge "$DISK_CRIT" ]; then cond CRIT nvr_usage "HD NVR em ${NUSE}% (>= ${DISK_CRIT}%)"
+  elif [ "$NUSE" -ge "$DISK_WARN" ]; then cond WARN nvr_usage "HD NVR em ${NUSE}% (>= ${DISK_WARN}%)"
+  else cond OK nvr_usage "HD NVR em ${NUSE}%"; fi
+else
+  echo "  NAO MONTADO (diretorio pode existir no SSD — LightNVR gravaria no SSD!)" >> "$TMP"
+  cond CRIT nvr_mount "HD NVR NAO esta montado em $NVR_PATH (risco de gravar no SSD)"
+fi
+
+# ------------------------------------------------- CÂMERAS DO NVR (§23) ---
+{
+  echo; echo "## CAMERAS NVR (frescor de gravacao)"
+} >> "$TMP"
+CAM_WARN=900    # 15 min sem novo segmento = aviso
+CAM_CRIT=1800   # 30 min = critico (camera provavelmente parada)
+CAM_GRACE=180   # carencia apos (re)inicio do container antes de checar cameras
+CAM_LN_START=$(docker inspect lightnvr --format '{{.State.StartedAt}}' 2>/dev/null)
+if nvr_mounted && [ "$(docker inspect lightnvr --format '{{.State.Status}}' 2>/dev/null)" = "running" ]; then
+  start_epoch=$(date -d "$CAM_LN_START" +%s 2>/dev/null || echo 0)
+  uptime_s=$(( $(date +%s) - start_epoch ))
+  if [ "${start_epoch:-0}" -eq 0 ] || [ "$uptime_s" -lt "$CAM_GRACE" ]; then
+    echo "  container iniciado ha ${uptime_s}s (< ${CAM_GRACE}s) — checagem de camera adiada" >> "$TMP"
+  else
+    mapfile -t CAMS < <(docker exec lightnvr sqlite3 /var/lib/lightnvr/data/database/lightnvr.db \
+      "SELECT name FROM streams WHERE enabled=1 AND record=1;" 2>/dev/null)
+    for cname in "${CAMS[@]}"; do
+      [ -n "$cname" ] || continue
+      cdir="$NVR_PATH/mp4/${cname//./_}"
+      if [ ! -d "$cdir" ]; then
+        printf '  %-26s diretorio ausente (%s)\n' "$cname" "$cdir" >> "$TMP"
+        cond WARN "nvr_cam_$cname" "camera $cname: diretorio de gravacao ausente"
+        continue
+      fi
+      newest=$(find "$cdir" -type f -name '*.mp4' -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
+      if [ -z "$newest" ]; then
+        printf '  %-26s sem arquivos\n' "$cname" >> "$TMP"
+        cond CRIT "nvr_cam_$cname" "camera $cname sem gravacoes no HD"
+        continue
+      fi
+      now=$(date +%s); age=$(( now - ${newest%.*} ))
+      printf '  %-26s ultimo segmento ha %ss\n' "$cname" "$age" >> "$TMP"
+      if [ "$age" -ge "$CAM_CRIT" ]; then
+        cond CRIT "nvr_cam_$cname" "camera $cname sem novo segmento ha ${age}s (>${CAM_CRIT}s)"
+      elif [ "$age" -ge "$CAM_WARN" ]; then
+        cond WARN "nvr_cam_$cname" "camera $cname sem novo segmento ha ${age}s (>${CAM_WARN}s)"
+      else
+        cond OK "nvr_cam_$cname" "camera $cname gravando (ultimo segmento ha ${age}s)"
+      fi
+    done
+  fi
+else
+  echo "  ignorado (HD NVR nao montado ou container lightnvr fora do ar)" >> "$TMP"
+fi
+
+# --------------------------------------------------------- TEMPERATURAS ---
+{
+  echo; echo "## TEMPERATURAS"
+} >> "$TMP"
+TCORE_MAX=0
+for h in /sys/class/hwmon/hwmon*; do
+  [ -e "$h/name" ] || continue
+  nm=$(cat "$h/name" 2>/dev/null)
+  for t in "$h"/temp*_input; do
+    [ -e "$t" ] || continue
+    idx=$(basename "$t" _input | sed 's/temp//')
+    lab=$(cat "$h/temp${idx}_label" 2>/dev/null)
+    v=$(cat "$t" 2>/dev/null); [ -n "$v" ] || continue
+    c=$(( v / 1000 ))
+    printf '  %-9s %-10s %s C\n' "$nm" "${lab:-temp$idx}" "$c" >> "$TMP"
+    [ "$c" -gt "$TCORE_MAX" ] && TCORE_MAX=$c
+  done
+done
+if [ "$TCORE_MAX" -eq 0 ]; then cond OK temperature "Temperatura: nenhum sensor disponivel"
+elif [ "$TCORE_MAX" -ge "$TEMP_CRIT" ]; then cond CRIT temperature "Temperatura maxima ${TCORE_MAX}C (>= ${TEMP_CRIT}C)"
+elif [ "$TCORE_MAX" -ge "$TEMP_WARN" ]; then cond WARN temperature "Temperatura maxima ${TCORE_MAX}C (>= ${TEMP_WARN}C)"
+else cond OK temperature "Temperatura maxima ${TCORE_MAX}C"; fi
+
+# --------------------------------------------------------------- DOCKER ---
+{
+  echo; echo "## DOCKER"
+} >> "$TMP"
+if systemctl is-active --quiet docker; then
+  echo "  daemon: ativo ($(docker --version 2>/dev/null))" >> "$TMP"
+  cond OK docker_daemon "Docker daemon ativo"
+else
+  echo "  daemon: INATIVO" >> "$TMP"
+  cond CRIT docker_daemon "Docker daemon INATIVO"
+fi
+
+# ----------------------------------------------------------- CONTAINERS ---
+{
+  echo; echo "## CONTAINERS"
+  docker ps -a --format '  {{.Names}}  {{.Status}}' 2>/dev/null | sort
+  echo "  -- consumo --"
+  docker stats --no-stream --format '  {{.Name}}  CPU={{.CPUPerc}}  MEM={{.MemUsage}}' 2>/dev/null | sort
+} >> "$TMP"
+RESTART_TMP="$(mktemp)"
+for c in $CONTAINERS_CRIT; do
+  st=$(docker inspect "$c" --format '{{.State.Status}}' 2>/dev/null)
+  if [ -z "$st" ]; then cond CRIT "container_$c" "container $c: AUSENTE"; continue; fi
+  restarting=$(docker inspect "$c" --format '{{.State.Restarting}}' 2>/dev/null)
+  rc=$(docker inspect "$c" --format '{{.RestartCount}}' 2>/dev/null)
+  health=$(docker inspect "$c" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' 2>/dev/null)
+  echo "$c:$rc" >> "$RESTART_TMP"
+  if [ "$st" != "running" ] || [ "$restarting" = "true" ]; then
+    cond CRIT "container_$c" "container $c: status=$st restarting=$restarting (parado/reiniciando)"
+  elif [ "$health" = "unhealthy" ]; then
+    cond CRIT "container_$c" "container $c: unhealthy"
+  else
+    prev=$(grep "^$c:" "$RESTART_FILE" 2>/dev/null | cut -d: -f2)
+    if [ -n "$prev" ] && [ "$rc" -gt "$prev" ]; then
+      cond WARN "container_$c" "container $c reiniciou desde a ultima verificacao (restarts $prev->$rc)"
+    else
+      cond OK "container_$c" "container $c running health=$health restarts=$rc"
+    fi
+  fi
+done
+mv "$RESTART_TMP" "$RESTART_FILE"
+RUNNING=$(docker ps -q 2>/dev/null | wc -l)
+EXPECTED=$(echo "$CONTAINERS_CRIT" | wc -w)
+if [ "$RUNNING" -gt $(( EXPECTED + 3 )) ]; then
+  cond WARN container_count "quantidade anormal de containers em execucao ($RUNNING, esperado ~$EXPECTED)"
+fi
+
+# ----------------------------------------------------------------- REDE ---
+{
+  echo; echo "## REDE"
+  ip -br addr show enp6s0 | sed 's/^/  /'
+  ip route | grep default | sed 's/^/  /'
+} >> "$TMP"
+# debounce: o DHCP pode remover/repor a rota por instantes (falso positivo B8/Etapa 21)
+DEFAULT_OK=0
+for _ in 1 2 3; do
+  if ip route | grep -q '^default'; then DEFAULT_OK=1; break; fi
+  sleep 1
+done
+if [ "$DEFAULT_OK" -eq 1 ]; then cond OK network_default_route "Rota default presente"; else cond CRIT network_default_route "Sem rota default (apos 3 tentativas)"; fi
+if ping -c 2 -W 2 192.168.18.1 >/dev/null 2>&1; then cond OK network_gateway "Gateway 192.168.18.1 responde"
+else cond WARN network_gateway "Gateway 192.168.18.1 nao respondeu"; fi
+if curl -sI --max-time 8 https://www.google.com >/dev/null 2>&1; then cond OK network_external "Conectividade externa (HTTPS) OK"
+else cond WARN network_external "Sem conectividade externa (HTTPS)"; fi
+
+# ------------------------------------------------------------------ DNS ---
+{
+  echo; echo "## DNS"
+} >> "$TMP"
+DNS_CRIT=0
+# O IP do host e fixo (192.168.18.254), mas testamos o Pi-hole tambem pelo
+# loopback (docker-proxy escuta em 0.0.0.0:53) para nao depender do IP.
+HOST_IP=$(ip -4 -o addr show enp6s0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
+DNS_SERVERS="127.0.0.1"
+if [ -n "$HOST_IP" ] && [ "$HOST_IP" != "127.0.0.1" ]; then DNS_SERVERS="$DNS_SERVERS $HOST_IP"; fi
+for srv in $DNS_SERVERS; do
+  if out=$(dig +short +time=3 +tries=1 "@$srv" google.com A 2>/dev/null) && [ -n "$out" ]; then
+    echo "  @$srv google.com -> OK" >> "$TMP"
+  else
+    echo "  @$srv google.com -> FALHOU" >> "$TMP"; DNS_CRIT=1
+  fi
+done
+if [ "$DNS_CRIT" -eq 1 ]; then cond CRIT dns_pihole "DNS do Pi-hole indisponivel"; else cond OK dns_pihole "DNS do Pi-hole respondendo"; fi
+# Nomes locais: valida que o Pi-hole RESPONDE (nao fixa o IP do host, que e
+# fixo em 192.168.18.254, mas mantemos a checagem IP-independente).
+for h in homelab ha nvr pihole traefik esphome home uptime; do
+  out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$h.home.arpa" A 2>/dev/null | head -1)
+  if [ -n "$out" ]; then echo "  $h.home.arpa -> $out" >> "$TMP"
+  else echo "  $h.home.arpa -> FALHOU" >> "$TMP"; cond WARN "dns_local_$h" "DNS local $h.home.arpa nao resolve"; fi
+done
+# aliases .homelab.local roteados pelo Traefik
+for h in traefik pihole; do
+  out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$h.homelab.local" A 2>/dev/null | head -1)
+  if [ -n "$out" ]; then echo "  $h.homelab.local -> $out" >> "$TMP"
+  else echo "  $h.homelab.local -> FALHOU" >> "$TMP"; cond WARN "dns_local_alias_$h" "DNS local $h.homelab.local nao resolve"; fi
+done
+
+# -------------------------------------------------------------- SERVICOS ---
+{
+  echo; echo "## SERVICOS (HTTP via Traefik)"
+} >> "$TMP"
+http_check() { # nome host path esperado
+  local nome="$1" host="$2" path="${3:-/}" chk="$4"
+  local code
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 \
+         --resolve "$host:443:127.0.0.1" "https://$host$path" 2>/dev/null)
+  printf '  %-9s %-22s -> %s\n' "$nome" "$host" "${code:-000}" >> "$TMP"
+  case "$chk" in
+    *"$code"*) cond OK "service_$nome" "$nome responde ($code)";;
+    *)         cond CRIT "service_$nome" "$nome indisponivel (HTTP $code)";;
+  esac
+}
+TCODE=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 \
+        --resolve traefik.home.arpa:443:127.0.0.1 https://traefik.home.arpa/ 2>/dev/null)
+printf '  %-9s %-22s -> %s\n' traefik traefik.home.arpa "${TCODE:-000}" >> "$TMP"
+if [ "${TCODE:-000}" != "000" ]; then cond OK service_traefik "Traefik responde (HTTP $TCODE)"; else cond CRIT service_traefik "Traefik indisponivel (HTTP 000)"; fi
+http_check ha      ha.home.arpa      / 200302
+http_check nvr     nvr.home.arpa     / 200
+http_check esphome esphome.home.arpa / 200401
+http_check uptime  uptime.home.arpa  / 200302
+http_check home    home.home.arpa    / 200401
+http_check pihole  pihole.home.arpa  / 403302
+if [ "$(docker inspect mosquitto --format '{{.State.Health.Status}}' 2>/dev/null)" = "healthy" ]; then
+  echo "  mosquitto healthcheck -> healthy" >> "$TMP"; cond OK service_mqtt "MQTT (mosquitto) healthy"
+else
+  echo "  mosquitto healthcheck -> NAO healthy" >> "$TMP"; cond CRIT service_mqtt "MQTT (mosquitto) nao esta healthy"
+fi
+FAILED=$(systemctl --failed --no-legend 2>/dev/null | wc -l)
+if [ "$FAILED" -gt 0 ]; then cond WARN systemd_failed "systemd: $FAILED unidade(s) falha(s)"
+else cond OK systemd_failed "systemd: nenhuma unidade falha"; fi
+
+# ----------------------------------------------------------------- SMART ---
+{
+  echo; echo "## SMART"
+} >> "$TMP"
+if command -v smartctl >/dev/null 2>&1; then
+  # Caminhos estaveis via by-id (a letra /dev/sdX muda entre boots).
+  # Formato: papel|caminho by-id|args do smartctl|rotulo
+  smart_devs=(
+    "ssd|/dev/disk/by-id/ata-KEEPDATA_SSD_120GB_5E6DC17D11072049554||SSD sistema"
+    "hdd|/dev/disk/by-id/ata-WDC_WD10SPZX-35Z10T0_WXR2AC0N5X6V|-d sat|HD NVR (USB)"
+  )
+  for entry in "${smart_devs[@]}"; do
+    IFS='|' read -r name d args label <<<"$entry"
+    if [ ! -b "$d" ]; then
+      cond WARN "smart_${name}_health" "SMART $label: dispositivo ausente ($d)"
+      continue
+    fi
+    health=$(smartctl -H $args "$d" 2>/dev/null | awk -F: '/overall-health/{print $2}' | xargs)
+    temp=$(smartctl -A $args "$d" 2>/dev/null | awk '/Temperature_Celsius/{print $10}' | head -1)
+    real=$(smartctl -A $args "$d" 2>/dev/null | awk '/Reallocated_Sector_Ct/{print $10}' 2>/dev/null)
+    pend=$(smartctl -A $args "$d" 2>/dev/null | awk '/Current_Pending_Sector/{print $10}' 2>/dev/null)
+    printf '  %-11s health=%s temp=%sC realloc=%s pending=%s\n' "$name" "${health:-?}" "${temp:-?}" "${real:-0}" "${pend:-0}" >> "$TMP"
+    case "$health" in
+      PASSED*|*PASSED) if [ -z "$health" ]; then cond WARN "smart_${name}_health" "SMART $label: sem leitura"; else cond OK "smart_${name}_health" "SMART $label: $health"; fi;;
+      *) cond CRIT "smart_${name}_health" "SMART $label: health='${health:-sem leitura}'";;
+    esac
+    if [ "${real:-0}" -gt 0 ] 2>/dev/null; then cond WARN "smart_${name}_realloc" "SMART $label: setores realocados=$real"; fi
+    if [ "${pend:-0}" -gt 0 ] 2>/dev/null; then cond WARN "smart_${name}_pending" "SMART $label: setores pendentes=$pend"; fi
+  done
+else
+  echo "  smartctl indisponivel" >> "$TMP"
+fi
+
+# --------------------------------------------------------------- RESULTADO -
+STATUS="OK"; [ "$WORST" -eq 1 ] && STATUS="WARN"; [ "$WORST" -eq 2 ] && STATUS="CRIT"
+{
+  echo; echo "======================================================================"
+  echo "RESULTADO GERAL: $STATUS  ($(date '+%Y-%m-%d %H:%M:%S'))"
+  if [ "${#ALERTS[@]}" -gt 0 ]; then
+    echo "Alertas:"; for a in "${ALERTS[@]}"; do echo "  - $a"; done
+  else
+    echo "Alertas: nenhum"
+  fi
+} >> "$TMP"
+
+# publica relatorio e condicoes atomicamente
+mv "$TMP" "$REPORT.new" && mv "$REPORT.new" "$REPORT"
+chmod 644 "$REPORT"
+mv "$COND_TMP" "$COND_FILE.new" && mv "$COND_FILE.new" "$COND_FILE"
+chmod 644 "$COND_FILE"
+
+echo "health-check: $STATUS — relatorio em $REPORT"
+exit 0

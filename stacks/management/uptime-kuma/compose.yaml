@@ -1,0 +1,69 @@
+# =========================================================================
+# Uptime Kuma 2.5.5 - monitoramento visual de disponibilidade (Etapa 28)
+#
+# Decisões de arquitetura:
+#   - Imagem oficial fixada em 2.5.5 (nunca :latest), conforme §7.
+#   - Rede `proxy`; acesso somente pelo Traefik (sem portas publicadas, §8/§11).
+#   - Sem privileged, sem host network, sem host PID.
+#   - `cap_drop: ALL`: os monitores usados são HTTP/TCP/DNS, executados dentro do
+#     processo Node — não exigem capabilities. Monitores de PING NÃO são criados
+#     (exigiriam CAP_NET_RAW); o host (CPU/RAM/disco/temperatura) é coberto pelo
+#     monitoramento local da Etapa 18.
+#   - SEM docker.sock (§9): o Kuma monitora via HTTP/TCP/DNS, sem controlar o
+#     Docker daemon.
+#   - Persistência (SQLite) no SSD em /app/data.
+#   - Os monitores falam com os serviços DIRETAMENTE pelos nomes de container na
+#     rede `proxy` (ex.: http://homepage:3000), e com o DNS pelo container
+#     `pihole` (server `pihole`). Não se usa o IP do host (192.168.18.254) porque
+#     o firewall do host bloqueia, por política, o tráfego da ponte Docker
+#     (172.18.0.0/16) às portas publicadas; além disso o Traefik usa `sniStrict`
+#     (não aceita SNI divergente). Assim NÃO há dependência circular com o
+#     Pi-hole (§14) e não foi preciso alterar o firewall. O caminho externo
+#     (TLS/roteamento via Traefik) é validado pelo health-check local (Etapa 18).
+# =========================================================================
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.5
+    container_name: uptime-kuma
+    hostname: uptime-kuma
+    restart: unless-stopped
+
+    networks:
+      - proxy
+
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/data/management/uptime-kuma:/app/data
+
+    environment:
+      TZ: America/Fortaleza
+      UPTIME_KUMA_PORT: "3001"
+      # Define o backend do banco de forma declarativa (evita o assistente
+      # /setup-database do primeiro boot). SQLite em /app/data/kuma.db.
+      UPTIME_KUMA_DB_TYPE: "sqlite"
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.uptime-kuma.rule: "Host(`uptime.home.arpa`)"
+      traefik.http.routers.uptime-kuma.entrypoints: "websecure"
+      traefik.http.routers.uptime-kuma.tls: "true"
+      traefik.http.routers.uptime-kuma.service: "uptime-kuma"
+      traefik.http.services.uptime-kuma.loadbalancer.server.port: "3001"
+      traefik.http.routers.uptime-kuma.middlewares: "secure-headers@file,default-headers@file"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true

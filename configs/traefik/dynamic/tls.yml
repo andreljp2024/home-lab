@@ -1,0 +1,70 @@
+# Configuração dinâmica do Traefik (file provider)
+#
+# Certificado local autoassinado para nomes internos (.home.arpa / .homelab.local).
+# Let's Encrypt público NÃO emite para domínios internos — LE só será usado se
+# algum dia houver um domínio público real. Ver §11 da Etapa 13.
+tls:
+  certificates:
+    - certFile: /etc/traefik/certs/home.arpa.crt
+      keyFile: /etc/traefik/certs/home.arpa.key
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /etc/traefik/certs/home.arpa.crt
+        keyFile: /etc/traefik/certs/home.arpa.key
+  options:
+    default:
+      minVersion: VersionTLS12
+      cipherSuites:
+        - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+        - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+      sniStrict: true
+
+http:
+  middlewares:
+    # Painel do ESPHome: API administrativa sem autenticação própria.
+    # Protegida aqui na borda (LAN + TLS), conforme §19 da Etapa 15.
+    # Credencial: /opt/docker/secrets/traefik/esphome_pass.txt (600).
+    esphome-auth:
+      basicAuth:
+        usersFile: /etc/traefik/dynamic/esphome-auth.htpasswd
+
+    # Painel do Homepage: sem autenticação própria, protegido na borda
+    # (basicAuth + LAN + TLS), conforme §11/§12 da Etapa 27.
+    # Credencial: /opt/docker/secrets/traefik/homepage_pass.txt (600).
+    homepage-auth:
+      basicAuth:
+        usersFile: /etc/traefik/dynamic/homepage-auth.htpasswd
+
+    # Dashboard do Traefik: api@internal sem autenticação própria. Protegido
+    # na borda (basicAuth + LAN + TLS) — pendência M1 da Etapa 26.
+    # Credencial: /opt/docker/secrets/traefik/traefik_pass.txt (600).
+    traefik-auth:
+      basicAuth:
+        usersFile: /etc/traefik/dynamic/traefik-auth.htpasswd
+
+    default-headers:
+      headers:
+        frameDeny: true
+        sslRedirect: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 15552000
+        customFrameOptionsValue: "SAMEORIGIN"
+
+    secure-headers:
+      headers:
+        frameDeny: true
+        sslRedirect: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        forceSTSHeader: true
+        stsPreload: true
+        stsSeconds: 15552000
+        accessControlAllowMethods: ["GET", "OPTIONS", "PUT"]
+        accessControlMaxAge: 100
+        addVaryHeader: true
+        customFrameOptionsValue: "SAMEORIGIN"

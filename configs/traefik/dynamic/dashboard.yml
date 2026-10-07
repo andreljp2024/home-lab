@@ -1,0 +1,48 @@
+# Painel do Traefik em pt-BR + rota da API interna.
+#
+# A UI oficial (/dashboard/) é servida a partir de um go:embed dentro do
+# binário: não tem tradução, não aceita tema nem customização, e é somente
+# leitura. Este painel próprio consome a MESMA API (/api/) e a substitui no
+# mesmo endereço, mantendo o acesso protegido por basicAuth + TLS.
+#
+# Os arquivos vêm do container `painel-traefik` (nginx:alpine), porque o
+# Traefik v3 não tem servidor de arquivos estáticos — o "file provider" é
+# apenas de configuração dinâmica.
+#
+# Autoria dos arquivos: /opt/docker/static/traefik-dashboard
+# Stack do servidor:    /opt/docker/stacks/traefik/painel/
+#
+# O caminho antigo /dashboard/ é redirecionado para / pelo próprio nginx,
+# e não por um middleware daqui: assim o roteamento é o mesmo dos demais
+# caminhos e sobra uma peça a menos.
+#
+# ATENÇÃO: o file provider aborta TODOS os arquivos se um só falhar no
+# parse — um erro aqui derruba também os middlewares de tls.yml e, com eles,
+# os roteadores dos demais serviços. Depois de editar, confira o log.
+
+http:
+  services:
+    painel-traefik:
+      loadBalancer:
+        servers:
+          - url: http://painel-traefik:8080
+
+  routers:
+    # API interna. Prioridade alta para não ser capturada pela rota estática.
+    painel-traefik-api:
+      rule: Host(`traefik.homelab.local`) && PathPrefix(`/api`)
+      entryPoints: [websecure]
+      service: api@internal
+      priority: 200
+      tls: {}
+      middlewares: [secure-headers@file, default-headers@file, traefik-auth@file]
+
+    # Painel em pt-BR (inclui o /api que sobrar e o /dashboard/ antigo,
+    # que o nginx redireciona).
+    painel-traefik:
+      rule: Host(`traefik.homelab.local`) && PathPrefix(`/`)
+      entryPoints: [websecure]
+      service: painel-traefik
+      priority: 100
+      tls: {}
+      middlewares: [secure-headers@file, default-headers@file, traefik-auth@file]

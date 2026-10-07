@@ -1,0 +1,324 @@
+/* ==========================================================================
+   Homepage — tema Home Lab
+   --------------------------------------------------------------------------
+   O Homepage 2.4.0 monta a paleta como variaveis CSS (--color-50..900)
+   na classe `theme-<cor>` do <html>, e os componentes consomem
+   `rgb(var(--color-NNN)/1)`. Redefinir essas variaveis aqui re-tematiza a
+   interface inteira sem `!important` e sem fight com o Tailwind.
+   - escuro  : "matrix" -> fundo preto + verde terminal com brilho
+   - claro   : neutro frio, alto contraste
+   A escolha fica em <html class="dark|light"> (controlada pelo custom.js).
+   ========================================================================== */
+
+/* ---------- ESCURO: matrix (fundo preto, verde aceso) ------------------- */
+/* Escala invertida de proposito: 50..500 sao verdes (texto/destaque),
+   700..900 sao pretos (fundos). O fundo e preto PURO (--color-900 = 0 0 0);
+   os cartoes ficam em --color-800 (13 13 13), um degrau acima do preto para nao
+   sumirem - visualmente a tela toda continua preta. */
+html.dark,
+html.scheme-dark {
+  --color-50: 168 255 180; /* verde bem claro (titulos) */
+  --color-100: 105 255 130;
+  --color-200: 34 255 72; /* texto principal */
+  --color-300: 0 255 65;
+  --color-400: 0 235 60;
+  --color-500: 0 205 52; /* verde matrix */
+  --color-600: 0 170 43;
+  --color-700: 0 118 30;
+  --color-800: 13 13 13; /* cartoes: quase preto, so um degrau acima do fundo */
+  --color-900: 0 0 0; /* fundo da pagina: preto puro */
+
+  --hp-glow: 0 0 4px rgb(0 255 65 / 0.75), 0 0 12px rgb(0 255 65 / 0.35);
+  --hp-glow-strong: 0 0 6px rgb(0 255 65 / 0.95), 0 0 18px rgb(0 255 65 / 0.5);
+  --hp-border: rgb(0 255 65 / 0.28);
+  --hp-font: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Cascadia Mono",
+    Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+
+/* ---------- CLARO: neutro frio ------------------------------------------- */
+html.light,
+html.scheme-light {
+  --color-50: 248 250 252;
+  --color-100: 241 245 249;
+  --color-200: 226 232 240;
+  --color-300: 203 213 225;
+  --color-400: 148 163 184;
+  --color-500: 71 85 105;
+  --color-600: 71 85 105;
+  --color-700: 51 65 85;
+  --color-800: 30 41 59;
+  --color-900: 15 23 42;
+
+  --hp-glow: none;
+  --hp-glow-strong: none;
+  --hp-border: rgb(15 23 42 / 0.12);
+  --hp-font: inherit;
+}
+
+/* ---------- Tipografia -------------------------------------------------- */
+/* No escuro a fonte vira monoespaçada e o texto assume o verde do terminal.
+   A cor base do body vem branca do Homepage, então corrigimos aqui. */
+html.dark body {
+  font-family: var(--hp-font);
+  letter-spacing: 0.01em;
+  color: rgb(34 255 72);
+}
+
+html.light body {
+  color: rgb(var(--color-800));
+}
+
+/* O brilho vai só onde há texto, para não sujar ícones e imagens.
+   `.service-*` são hooks semânticos públicos do Homepage (sem regra própria),
+   por isso são mais estáveis que as utilitárias `text-theme-*`. */
+html.dark .text-theme-100,
+html.dark .text-theme-200,
+html.dark .text-theme-300,
+html.dark .service-title-text,
+html.dark .service-group-text {
+  text-shadow: var(--hp-glow);
+}
+
+/* Descrição fica um degrau abaixo para manter a hierarquia. */
+html.dark .service-description-text {
+  text-shadow: none;
+  opacity: 0.85;
+}
+
+html.dark h1,
+html.dark h2,
+html.dark h3 {
+  text-shadow: var(--hp-glow-strong);
+  font-weight: 600;
+}
+
+/* ---------- Escalas neutras do Tailwind -> verde ------------------------- */
+/* Alem da paleta do tema (--color-*), o Homepage usa as familias fixas do
+   Tailwind (slate/gray/zinc/neutral/stone). Sem isto sobrava texto cinza
+   (medido em tela: rgb(155 161 157)). Todas passam a seguir a rampa verde.
+   Os tons 100-500 sao os usados como cor de texto no dark. */
+html.dark,
+html.scheme-dark {
+  --color-slate-50: 168 255 180; --color-gray-50: 168 255 180; --color-zinc-50: 168 255 180; --color-neutral-50: 168 255 180; --color-stone-50: 168 255 180;
+  --color-slate-100: 105 255 130; --color-gray-100: 105 255 130; --color-zinc-100: 105 255 130; --color-neutral-100: 105 255 130; --color-stone-100: 105 255 130;
+  --color-slate-200: 34 255 72; --color-gray-200: 34 255 72; --color-zinc-200: 34 255 72; --color-neutral-200: 34 255 72; --color-stone-200: 34 255 72;
+  --color-slate-300: 0 255 65; --color-gray-300: 0 255 65; --color-zinc-300: 0 255 65; --color-neutral-300: 0 255 65; --color-stone-300: 0 255 65;
+  --color-slate-400: 0 235 60; --color-gray-400: 0 235 60; --color-zinc-400: 0 235 60; --color-neutral-400: 0 235 60; --color-stone-400: 0 235 60;
+  --color-slate-500: 0 205 52; --color-gray-500: 0 205 52; --color-zinc-500: 0 205 52; --color-neutral-500: 0 205 52; --color-stone-500: 0 205 52;
+  --color-slate-600: 0 170 43; --color-gray-600: 0 170 43; --color-zinc-600: 0 170 43; --color-neutral-600: 0 170 43; --color-stone-600: 0 170 43;
+  --color-slate-700: 0 118 30; --color-gray-700: 0 118 30; --color-zinc-700: 0 118 30; --color-neutral-700: 0 118 30; --color-stone-700: 0 118 30;
+  --color-slate-800: 13 13 13; --color-gray-800: 13 13 13; --color-zinc-800: 13 13 13; --color-neutral-800: 13 13 13; --color-stone-800: 13 13 13;
+  --color-slate-900: 0 0 0; --color-gray-900: 0 0 0; --color-zinc-900: 0 0 0; --color-neutral-900: 0 0 0; --color-stone-900: 0 0 0;
+  --color-slate-950: 0 0 0; --color-gray-950: 0 0 0; --color-zinc-950: 0 0 0; --color-neutral-950: 0 0 0; --color-stone-950: 0 0 0;
+}
+
+/* ---------- Texto neutro compilado -> verde ------------------------------ */
+/* O Tailwind do Homepage compila as familias fixas (gray/slate/zinc/
+   neutral/stone) em HEX LITERAL, entao sobrescrever --color-* nao alcança
+   esse texto (medido em tela: rgb(159 159 159) e rgb(155 161 156)).
+   Aqui a gente pega pela classe, que sempre esta presente no elemento. */
+html.dark [class*="text-gray-"],
+html.dark [class*="text-slate-"],
+html.dark [class*="text-zinc-"],
+html.dark [class*="text-neutral-"],
+html.dark [class*="text-stone-"] {
+  color: rgb(34 255 72) !important;
+}
+
+/* ---------- Fundos e cartoes --------------------------------------------- */
+/* Fundo preto puro; cartoes um degrau acima (rgb(13 13 13)) para manter a
+   separacao entre blocos - a diferenca e pequena demais para "parecer" cinza. */
+html.dark body {
+  background-color: rgb(0 0 0);
+}
+
+html.dark .bg-theme-800 {
+  background-color: rgb(13 13 13);
+}
+
+html.dark .bg-theme-900 {
+  background-color: rgb(0 0 0);
+}
+
+/* Cartoes: fundo quase preto + borda verde discreta. */
+html.dark [class*="bg-theme-800"] {
+  border-color: var(--hp-border);
+}
+
+html.light [class*="bg-theme-800"],
+html.light [class*="bg-theme-900"] {
+  border-color: var(--hp-border);
+}
+
+/* ---------- Corrimas de terminal (sutil, sem animacao) ------------------ */
+/* Camada fixa, nao intercepta cliques e some em prefers-reduced-motion. */
+html.dark body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(0 255 65 / 0.045) 0 1px,
+    transparent 1px 3px
+  );
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.dark body::after {
+    display: none;
+  }
+}
+
+/* ---------- Foco visivel ------------------------------------------------ */
+html.dark a:focus-visible,
+html.dark button:focus-visible,
+html.dark input:focus-visible {
+  outline: 2px solid rgb(0 255 65 / 0.8);
+  outline-offset: 2px;
+}
+
+/* ---------- Links e estados --------------------------------------------- */
+html.dark a:hover {
+  text-shadow: var(--hp-glow-strong);
+}
+
+/* Estados semanticos continuam semanticos: nao pintar "erro" de verde. */
+html.dark .bg-emerald-500\/20,
+html.dark .bg-amber-500\/20,
+html.dark .bg-rose-500\/25 {
+  backdrop-filter: none;
+}
+
+/* ==========================================================================
+   Controles proprios (custom.js)
+   ========================================================================== */
+#hp-theme-toggle,
+#hp-rot-toggle,
+#hp-top {
+  position: fixed;
+  z-index: 1000;
+  font-family: var(--hp-font, inherit);
+  border-radius: 8px;
+  transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+#hp-theme-toggle {
+  bottom: 20px;
+  right: 20px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: 1px solid var(--hp-border, rgb(0 255 65 / 0.35));
+}
+
+#hp-rot-toggle {
+  bottom: 66px;
+  right: 20px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+#hp-rot-toggle:hover {
+  opacity: 1;
+}
+
+#hp-top {
+  bottom: 90px;
+  right: 20px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  border: 1px solid var(--hp-border, rgb(0 255 65 / 0.35));
+}
+
+#hp-top.show {
+  opacity: 0.75;
+  pointer-events: auto;
+}
+
+#hp-top:hover {
+  opacity: 1;
+}
+
+/* O botao precisa casar com o tema atual. */
+html.dark #hp-theme-toggle,
+html.dark #hp-rot-toggle,
+html.dark #hp-top {
+  background-color: rgb(13 13 13);
+  color: rgb(0 255 65);
+  text-shadow: var(--hp-glow);
+}
+
+html.light #hp-theme-toggle,
+html.light #hp-rot-toggle,
+html.light #hp-top {
+  background-color: rgb(255 255 255);
+  color: rgb(51 65 85);
+  border-color: rgb(15 23 42 / 0.2);
+}
+
+#hp-theme-toggle:hover,
+#hp-rot-toggle:hover,
+#hp-top:hover {
+  filter: brightness(1.15);
+}
+
+/* ==========================================================================
+   Rotacao / espelhamento (mantido da configuracao anterior)
+   ========================================================================== */
+body.rotate-180 {
+  transform: rotate(180deg);
+  transition: transform 0.3s ease-in-out;
+}
+
+body.flip-h {
+  transform: scaleX(-1);
+  transition: transform 0.3s ease-in-out;
+}
+
+body.rotate-180.flip-h {
+  transform: rotate(180deg) scaleX(-1);
+  transition: transform 0.3s ease-in-out;
+}
+
+#hp-rot-menu {
+  border-radius: 8px;
+  font-family: var(--hp-font, inherit);
+}
+
+html.dark #hp-rot-menu {
+  background-color: rgb(13 13 13);
+  border: 1px solid var(--hp-border);
+  color: rgb(34 255 72);
+}
+
+html.light #hp-rot-menu {
+  background-color: rgb(255 255 255);
+  border: 1px solid rgb(15 23 42 / 0.15);
+  color: rgb(51 65 85);
+}
+
+/* O menu perdeu as classes do Tailwind: o estilo vem todo daqui. */
+#hp-rot-menu .hp-rot-titulo {
+  margin-bottom: 6px;
+  opacity: 0.7;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+#hp-rot-menu .hp-rot-opt:hover {
+  background-color: rgb(0 255 65 / 0.18);
+}
+
+html.light #hp-rot-menu .hp-rot-opt:hover {
+  background-color: rgb(15 23 42 / 0.08);
+}

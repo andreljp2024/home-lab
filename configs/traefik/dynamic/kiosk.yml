@@ -1,0 +1,61 @@
+# Rota exclusiva do quiosque (Host: kiosk.home.arpa).
+#
+# POR QUE ISTO EXISTE
+# O quiosque da TV é um Chromium em --kiosk rodando no próprio host. A rota
+# normal (home.home.arpa, definida por label no container `homepage`) exige
+# basicAuth. O Chromium em modo kiosk não consegue responder ao desafio 401:
+# o prompt de login não tem para onde aparecer e a tela trava num diálogo
+# inútil. A credencial guardada em Login Data não resolve, porque está
+# cifrada (prefixo v10) e esta máquina não tem keyring (sem gnome-keyring,
+# kwallet ou secret-tool) para descriptografá-la — logo o Chromium nunca
+# consegue enviar o cabeçalho Authorization.
+#
+# A saída é servir o MESMO app por um hostname que só faz sentido na borda
+# local, protegido por allowlist de origem em vez de por senha:
+#   - kiosk.home.arpa  -> somente 127.0.0.1, sem basicAuth (é o próprio host)
+#   - home.home.arpa  -> inalterado, com basicAuth, como antes (acesso da LAN)
+#
+# O nome é resolvido só em /etc/hosts (loopback) e NÃO no Pi-hole, então nem
+# a LAN consegue digitá-lo. Mesmo que alguém force o Host header, a
+# ipAllowList recusa a conexão vinda de fora do host.
+#
+# ATENÇÃO (herdada de dashboard.yml): o file provider aborta TODOS os arquivos
+# se um só falhar no parse. Depois de editar, confira o log do traefik.
+
+http:
+  middlewares:
+    # Só o próprio host fala com o quiosque.
+    #
+    # Duas origens porque o caminho passa pelo DNAT do Docker:
+    #   127.0.0.1/32  -> o caso em que o SNAT é dispensado
+    #   172.18.0.1/32 -> o gateway da bridge `proxy`; é o que o Traefik vê de
+    #                    fato quando o host entra numa porta publicada, porque
+    #                    o container não consegue responder a 127.0.0.1
+    #
+    # NÃO abrir 172.18.0.0/16: isso admitiria qualquer container da rede proxy
+    # sem senha. O gateway representa o host; os containers têm IP próprio.
+    #
+    # DEPENDÊNCIA: o gateway vem da subnet padrão do Docker (a rede `proxy` não
+    # fixa subnet em compose). Se o gateway mudar, isto quebra com 403 e o
+    # quiosque fica cinza. Para re-derivar:
+    #   docker network inspect proxy --format 'range .IPAM.Config Gateway'
+    # (o comando de verdade usa chaves duplas, mas elas NÃO podem aparecer aqui:
+    #  o file provider interpreta este arquivo como template Go e aborta TODOS os
+    #  arquivos do diretório se uma delas falhar — o proxy inteiro cai com 404.)
+    # Correção definitiva possível: fixar subnet/gateway da rede proxy em
+    # compose (fora do escopo desta mudança).
+    kiosk-local-only:
+      ipAllowList:
+        sourceRange:
+          - 127.0.0.1/32
+          - 172.18.0.1/32
+
+  routers:
+    homepage-kiosk:
+      rule: Host(`kiosk.home.arpa`)
+      entryPoints: [websecure]
+      service: homepage@docker
+      priority: 100
+      tls: {}
+      # Sem homepage-auth@file de propósito: a allowlist acima é a proteção.
+      middlewares: [kiosk-local-only@file, secure-headers@file, default-headers@file]
