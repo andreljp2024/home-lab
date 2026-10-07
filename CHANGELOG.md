@@ -4,6 +4,29 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.1] — 2026-10-07 — Ativação do backup off-site + restauração remota validada (NÃO CONCLUÍDA)
+
+- **Objetivo**: ativar o destino off-site real e provar o restore **sem o
+  backup local** (spec `/tmp/contiinua.txt`). **Status: NÃO CONCLUÍDA** — não
+  existe destino off-site real no ambiente (verificado: sem NFS/SMB/rclone/
+  credenciais S3/SFTP/WebDAV); spec proíbe inventar endpoint/credenciais e
+  simular backup remoto.
+- **Entregue (melhoria arquitetural independente do destino, §12-13 do spec)**:
+  - `systemd/backup-restic.service` + `backup-restic.timer`: representação
+    **declarativa/versionada** das units do backup (**sem secrets**), cópias
+    byte-a-byte das instaladas em `/etc/systemd/system/`.
+  - `systemd/README.md`: instalação no host (rebuild/DR), verificação
+    (`diff -q`, `sha256sum`) e rastreabilidade do conteúdo.
+  - Disaster recovery (`REBUILD.md` §2) deixa de depender "da unit existente
+    manualmente" — reconstrução a partir do repo.
+- **Documentação**: `docs/stages/031-backup-offsite.md` §12 (estado 31.1 +
+  pré-requisitos de aceitação off-site); `ROADMAP.md` (nova linha 31.1 +
+  retomada da prioridade); `AGENTS.md` (units versionadas + pendência A1).
+- **Validação**: `diff -q` units host↔repo = idênticas; health-check
+  `backup_restic` OK; `check-secrets.sh` sem achados.
+- **Próximo passo**: quando existir **destino + credenciais reais**, ativar o
+  off-site e executar restore remoto validado (§22 do spec).
+
 ## [Etapa 31] — 2026-10-07 — Backup off-site cifrado + restauração validada (CONCLUÍDA COM PENDÊNCIA)
 
 - **Objetivo**: proteger os dados críticos do Home Lab com backup local cifrado,

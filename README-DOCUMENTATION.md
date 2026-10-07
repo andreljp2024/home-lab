@@ -19,6 +19,7 @@ atualizado ao criar/remover documentos.
 | Etapa em curso | `ROADMAP.md` (histórico 02–31 + próximos objetivos) |
   | Etapa 30 (display/HDMI) | `docs/stages/030-display-hdmi.md` |
   | Etapa 31 (backup cifrado) | `docs/stages/031-backup-offsite.md` |
+  | Etapa 31.1 (units versionadas + off-site pendente) | `docs/stages/031-backup-offsite.md` §12; `systemd/README.md` |
   | Estrutura docs/ | `docs/README.md` |
 
 ## Operação
@@ -65,7 +66,7 @@ atualizado ao criar/remover documentos.
   | `backups/system/recovery/RECONSTRUCTION.md` | Reconstrução detalhada |
   | `backups/system/recovery/README.md` | Recuperação de sistema |
   | `config/automation/homeassistant/AUTOMATIONS.md` | Preparação de automações do HA |
-  | `docs/stages/031-backup-offsite.md` | Estratégia Restic (Etapa 31) + RPO/RTO + pendência off-site |
+  | `docs/stages/031-backup-offsite.md` | Estratégia Restic (Etapa 31) + RPO/RTO + pendência off-site + estado 31.1 |
 
 ## Relatórios das etapas
 

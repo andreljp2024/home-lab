@@ -1,9 +1,15 @@
 # Etapa 31 — Backup off-site cifrado + restauração validada
 
 Documentação da **Etapa 31** do Home Lab. Spec: `/tmp/etapa31.txt`.
+A **Etapa 31.1** (spec: `/tmp/contiinua.txt` — ativação do off-site) é
+rastreada na seção §12.
 
-- **Status:** CONCLUÍDA COM PENDÊNCIAS (backup local cifrado implementado e
-  validado; destino **off-site ainda não existe** — pendência documentada).
+- **Status (Etapa 31):** CONCLUÍDA COM PENDÊNCIAS (backup local cifrado
+  implementado e validado; destino **off-site ainda não existe** — pendência
+  documentada).
+- **Status (Etapa 31.1):** **NÃO CONCLUÍDA** — sem destino off-site real
+  (declarado, não inventado); entregue a melhoria arquitetural das **units
+  systemd versionadas** (`systemd/`, ver §12).
 - **Data de execução:** 2026-10-07.
 - **Tags:** `backup`, `restic`, `criptografia`, `RPO`, `RTO`, `retention`.
 
@@ -179,3 +185,41 @@ dentro do backup restic**.
 > e **restauro real validado** entregues. O item **off-site** permanece pendente
 > por **ausência de destino real** (declarado, não inventado), com a infra
 > preparada; ver §10.
+
+## 12. Etapa 31.1 — ativação do off-site (spec `contiinua.txt`)
+
+### 12.1 Estado oficial
+
+> **NÃO CONCLUÍDA** (§2 do spec). Não existe destino off-site real no ambiente
+> (verificado em 2026-10-07): sem montagens NFS/SMB/CIFS, sem `rclone`, sem
+> credenciais S3/SFTP/WebDAV. A conectividade de saída está OK (HTTPS 200) —
+> o que falta é **destino + credenciais reais**, que o spec proíbe inventar
+> (§124-152). Registro 31.1 no ROADMAP.
+
+### 12.2 Melhoria arquitetural entregue (independente do destino)
+
+Para não depender de "a unit existe no servidor porque alguém criou
+manualmente" (§12-13 do spec), as units do backup passaram a ter
+**representação declarativa/versionada**:
+
+```text
+systemd/
+├── README.md                  # instalação, verificação, rastreabilidade
+├── backup-restic.service      # cópia fiel da unit instalada (sem secrets)
+└── backup-restic.timer        # cópia fiel da unit instalada (sem secrets)
+```
+
+- Contêm **apenas** configuração não sensível (sem senha/token/chave).
+- Instalação/verificação (`diff -q`, `sha256sum`) documentadas no `README.md`.
+- O disaster recovery (`REBUILD.md` §2) deixa de depender "da unit que existe"
+  — passou a reconstruí-las a partir do repo (passo 31.1 + tarefa antiga).
+
+### 12.3 Pré-requisitos da ativação off-site (quando houver destino)
+
+Documentado em §10 e em `backups/PLANO-EVOLUCAO.md`. Resumo do que será
+exigido na aceitação (§22 do spec): destino off-site real → `restic backup`
+remoto → `restic check` remoto → **restore remoto validado** (obrigatório) →
+**teste sem o backup local** (simular `/var/backups/restic` perdido) →
+documentação DR "notebook perdido" → monitoramento do estado remoto →
+auditoria strings → commit → push. Prova de sucesso é a **recuperação**, não o
+upload.

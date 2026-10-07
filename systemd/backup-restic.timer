@@ -1,0 +1,14 @@
+[Unit]
+Description=Disparo diario do backup local cifrado (restic) — Etapa 31
+After=homelab-health.timer
+
+[Timer]
+# 04:53 termina o ultimo cron de backup do sistema; 05:37 evita sobrepor
+# qualquer batch noturno e mantem a janela silenciosa do kiosk.
+OnCalendar=*-*-* 05:37:00
+Persistent=true
+RandomizedDelaySec=180
+Unit=backup-restic.service
+
+[Install]
+WantedBy=timers.target

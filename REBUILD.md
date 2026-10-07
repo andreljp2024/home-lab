@@ -28,7 +28,9 @@ Complementa `/opt/docker/backups/system/recovery/RECONSTRUCTION.md`
 ## 2. Restaurar sistema
 
 1. Restaurar `/etc/fstab`, `/etc/crypttab`, rede, systemd units, timers
-   (tudo isso está no backup restic **e** no tar do sistema).
+   (tudo isso está no backup restic **e** no tar do sistema). As units do
+   `backup-restic` possuem cópia declarativa versionada em `systemd/`
+   (sem secrets) — instalar com `install -m 644 systemd/backup-restic.{service,timer} /etc/systemd/system/` (Etapa 31.1).
 2. Restaurar `/opt/scripts/`, `/opt/docker/` a partir do backup restic:
    ```bash
    export RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password

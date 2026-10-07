@@ -76,6 +76,11 @@ systemctl status backup-restic.timer     # diario 05:37
 RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password restic -r /var/backups/restic snapshots
 RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password restic -r /var/backups/restic restore latest --target /tmp/restore-test
 
+# Units systemd versionadas (Etapa 31.1) -> systemd/ (sem secrets)
+diff -q /etc/systemd/system/backup-restic.service systemd/backup-restic.service   # sincronia host <-> repo
+diff -q /etc/systemd/system/backup-restic.timer  systemd/backup-restic.timer
+cat systemd/README.md                          # instalar/verificar units no host
+
 # Inventário
 docker ps --format '{{.Names}}\t{{.Status}}'
 docker compose ls
@@ -108,10 +113,13 @@ nft list ruleset            # leitura; aplicar exige cuidado
 
 ## Pendências (bloqueadas / manuais)
 
-- **A1** backup off-site cifrado (3-2-1 incompleto) — **parcial (2026-10-07)**:
+- **A1** backup off-site cifrado (3-2-1 incompleto) — **NÃO CONCLUÍDO (31.1)**:
   backup **local** cifrado com restic implementado e validado
-  (`/var/backups/restic`, timer 05:37); falta **destino off-site** (nenhum
-  existe no ambiente — ativação documentada em `docs/stages/031-backup-offsite.md`).
+  (`/var/backups/restic`, timer 05:37); **falta destino off-site real** (nenhum
+  existe no ambiente; não inventar credenciais). Etapa 31.1 entregou só a
+  melhoria independente: units `backup-restic` versionadas em `systemd/`.
+  Ativação documentada em `docs/stages/031-backup-offsite.md` §10/§12 e
+  `backups/PLANO-EVOLUCAO.md`.
 - **A2** SSH por chave pública (hoje só senha).
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
 - Carga de CPU do console: kiosk 4×4 em software rendering mantém `load5 > 8`

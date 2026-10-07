@@ -47,6 +47,7 @@ relatórios em `/opt/reports/` (`etapa-NN-*.txt`).
 | 30 | Display, rotação e HDMI | `CHANGELOG.md`; `reports/etapa-30-display-hdmi.txt`; `docs/stages/030-display-hdmi.md` |
   | 30.1 | **Versionamento Git + GitHub** | Este repositório |
   | 31 | **Backup off-site cifrado + restauração validada** | `CHANGELOG.md`; `docs/stages/031-backup-offsite.md` (CONCLUÍDA COM PENDÊNCIA: destino off-site não existe — infra local pronta) |
+  | 31.1 | **Ativação do backup off-site + restauração remota validada** | `docs/stages/031-backup-offsite.md` §12 (**NÃO CONCLUÍDA**: sem destino off-site real — entregues units systemd declarativas em `systemd/`) |
 
 Etapas **anteriores à 01** e eventuais lacunas em 01:
 
@@ -62,12 +63,13 @@ do NVR, tema do Homepage, kiosk no monitor externo (perfil `extend`), etc.
 
 Prioridade sugerida (a confirmar antes de abrir cada etapa):
 
-1. **Etapa 31 — Backup off-site cifrado (pendência A1)** — fechar o 3-2-1.
+1. **Etapa 31.1 — Backup off-site (pendência A1)** — fechar o 3-2-1.
      Motivo: hoje só existe backup local; queda física do host = perda total.
-     _Estado (2026-10-07): Etapa 31 concluída com pendência — backup local
-     cifrado com restic implementado/validado (restore testado); falta o
-     DESTINO off-site (nenhum para inventar). Procedimento de ativação em
-     `docs/stages/031-backup-offsite.md` §10.
+     _Estado (2026-10-07): **31.1 NÃO CONCLUÍDA** — não existe destino off-site
+     real (declarado, não inventado). Entregue apenas a melhoria independente:
+     units `backup-restic` versionadas em `systemd/` (declarativas, sem secrets).
+     Retomar quando houver **destino + credenciais** (VPS/S3/WebDAV/SFTP).
+     Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.
   2. **Etapa 32 — SSH por chave pública (pendência A2)** —
    desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
    em acesso administrativo.

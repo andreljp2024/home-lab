@@ -1,0 +1,27 @@
+[Unit]
+Description=Backup local cifrado (restic) do Home Lab — Etapa 31
+Documentation=file:///opt/docker/docs/stages/031-backup-offsite.md
+After=backup-home-server.timer
+RequiresMountsFor=/var/backups
+
+[Service]
+Type=oneshot
+ExecStart=/opt/docker/scripts/backup-restic.sh
+Nice=10
+IOSchedulingClass=Idle
+CPUSchedulingPolicy=idle
+CPUQuota=50%
+MemoryMax=512M
+ProtectSystem=strict
+ReadOnlyPaths=/opt/docker /opt/scripts /opt/reports /etc/cron.d /etc/systemd/system/docker.service.d
+# /opt/docker precisa ser leitura para o restic; logs do proprio script sao os unicos escritos.
+# O restic grava em /var/backups/restic e em /opt/docker/data/monitoring/state.
+ReadWritePaths=/var/backups/restic /var/lib/restic-cache /opt/docker/data/monitoring/state /run /var/log
+PrivateTmp=yes
+NoNewPrivileges=no
+StandardOutput=journal
+StandardError=journal
+SuccessExitStatus=0
+
+[Install]
+WantedBy=multi-user.target
