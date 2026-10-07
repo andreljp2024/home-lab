@@ -15,6 +15,12 @@ segura e consistente.
   git add -n --dry-run .
   git check-ignore <arquivo-suspeito>
   ```
+- Uma guarda **pre-commit** roda `scripts/check-secrets.sh` de forma
+  automática (hook em `githooks/`, ativado por `core.hooksPath=githooks`).
+  Falsos positivos de documentação (ex.: descrição do formato de uma URL com
+  `<placeholder>`) são tratados por exceção no próprio script — não bypassar.
+  Ajuste a exceção em `scripts/check-secrets.sh` se necessário; nunca commite
+  algo que o script acuse de segredo.
 - Não adicione arquivos de `data/`, `logs/`, `backups/`, `certs/` (chaves).
   Doc `.md` de `backups/` é exceção consciente.
 

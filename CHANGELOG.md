@@ -4,6 +4,17 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-06 — Guarda de segredos pré-commit (Etapa 30.1)
+
+- `scripts/check-secrets.sh`: varredura de padrões de segredo (RTSP com
+  credencial, `user:pass@`, `%40`, hashes bcrypt/APR1, chaves privadas) sobre
+  `git ls-files`. Exit 0/limpo ~ exit 1/achou. Falsos positivos documentais
+  (formato de URL com placeholders) tratados por exceção no script.
+- `githooks/pre-commit`: ativado via `core.hooksPath=githooks`; roda o script
+  nos arquivos stagead e bloqueia o commit se achar segredo.
+- `CONTRIBUTING.md`: documenta a guarda e a política de não-bypass.
+- Validação: commit `69726a9` passou pelo hook com "check-secrets: OK".
+
 ## [Etapa 30.1] — 2026-10-06 — Versionamento Git + documentação estruturada + preparação GitHub
 
 - **Objetivo**: transformar `/opt/docker` em repositório Git versionado com
