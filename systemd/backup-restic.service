@@ -8,7 +8,7 @@ RequiresMountsFor=/var/backups
 Type=oneshot
 ExecStart=/opt/docker/scripts/backup-restic.sh
 Nice=10
-IOSchedulingClass=Idle
+IOSchedulingClass=idle
 CPUSchedulingPolicy=idle
 CPUQuota=50%
 MemoryMax=512M
@@ -16,9 +16,9 @@ ProtectSystem=strict
 ReadOnlyPaths=/opt/docker /opt/scripts /opt/reports /etc/cron.d /etc/systemd/system/docker.service.d
 # /opt/docker precisa ser leitura para o restic; logs do proprio script sao os unicos escritos.
 # O restic grava em /var/backups/restic e em /opt/docker/data/monitoring/state.
-ReadWritePaths=/var/backups/restic /var/lib/restic-cache /opt/docker/data/monitoring/state /run /var/log
+ReadWritePaths=/var/backups/restic /var/lib/restic-cache /opt/docker/data/monitoring/state /run /var/log/backup-restic.log
 PrivateTmp=yes
-NoNewPrivileges=no
+NoNewPrivileges=yes
 StandardOutput=journal
 StandardError=journal
 SuccessExitStatus=0

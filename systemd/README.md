@@ -37,8 +37,14 @@ sha256sum /etc/systemd/system/backup-restic.service systemd/backup-restic.servic
 
 ## Rastreabilidade do conteúdo
 
-- `backup-restic.service`: `Type=oneshot`, `Nice=10`, `IOSchedulingClass=Idle`,
-  `CPUQuota=50%`, `MemoryMax=512M`, `ProtectSystem=strict`, `flock` via script.
+- `backup-restic.service`: `Type=oneshot`, `Nice=10`, `IOSchedulingClass=idle`,
+  `CPUQuota=50%`, `MemoryMax=512M`, `ProtectSystem=strict`, **`NoNewPrivileges=yes`**,
+  `ReadWritePaths` restrito (escrita apenas em `/var/backups/restic`,
+  `/var/lib/restic-cache`, `…/monitoring/state`, `/run` e
+  `/var/log/backup-restic.log`), `flock` via script.
   Executa `backup-restic.sh` (exclusões, retenção 7/4/3, `restic check`).
+  Hardening validado em 2026-10-07 (Etapa 31.1): `NoNewPrivileges` + caminho de
+  log específico + `IOSchedulingClass=idle` (minúsculo) — o valor `Idle` era
+  ignorado pelo systemd.
 - `backup-restic.timer`: diário às **05:37** (`Persistent=true`,
   `RandomizedDelaySec=180`), RPO 24 h.

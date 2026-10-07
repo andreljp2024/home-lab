@@ -223,3 +223,38 @@ remoto → `restic check` remoto → **restore remoto validado** (obrigatório) 
 documentação DR "notebook perdido" → monitoramento do estado remoto →
 auditoria strings → commit → push. Prova de sucesso é a **recuperação**, não o
 upload.
+
+### 12.4 Revisão do spec `contiinua2` (2026-10-07) — itens independentes
+
+Reinspeção do ambiente confirmou o estado anterior: **sem destino off-site**
+(nada tinha mudado). O spec `contiinua2.txt` acrescentou tarefas que **não
+dependem do destino** e foram executadas:
+
+- **§4 Decisão de arquitetura (repo único vs separado).** Decidido
+  **Opção B — repositórios separados** (local `/var/backups/restic` + remoto
+  independente por destino), não "sync de cópia local". Motivos: isolamento
+  entre meios (corrupção/erro operacional não propagam), recuperação
+  independente, e `restic copy`/backup direto ao destino remoto com o mesmo
+  padrão de exclusões. O repo remoto terá **a mesma retenção 7/4/3** (§14 do
+  spec). Revisitar na ativação se o destino escolhido impuser outra forma
+  (ex.: imutabilidade do lado do fornecedor).
+- **§11 Hardening das units (executado e testado).**
+  - `NoNewPrivileges=no` → **`yes`** (restic roda como root, sem setuid/caps —
+    validado com execução real exit 0).
+  - `ReadWritePaths` **restringido**: `/var/log` → **`/var/log/backup-restic.log`**
+    (único arquivo de log do script; nada mais é escrito em `/var/log`).
+  - Bug silencioso corrigido: `IOSchedulingClass=Idle` (maiúsculo) **era
+    ignorado** pelo systemd → **`idle`** (minúsculo); `systemd-analyze verify`
+    agora limpo.
+  - Validação: `daemon-reload` + `backup-restic.service` executado —
+    `Result=success`, exec 0, novo snapshot `4652d855` (475 arquivos, 16 s),
+    health `backup_restic` OK.
+- **§12 Retenção e `restic check`.** Medido com cache: **~2 s** com 2 snapshots.
+  Custo desprezível → decido **manter `restic check` em toda execução** (nenhuma
+  evidência de necessidade de separar em verificação periódica). Reavaliar se o
+  custo crescer significativamente com o tempo (repo maior).
+- **§13 NVR.** Reconfirmado via `restic ls`: **nenhum** `.mp4`/`.ts`,
+  `var-log`/`lightnvr-recordings` no snapshot — gravações do LightNVR **não**
+  são replicadas (decisão mantida; só dados estruturais).
+- **tradução de espaço:** repo local estrutural = **120 MiB** (base de
+  estimativa para o destino off-site).

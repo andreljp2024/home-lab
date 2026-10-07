@@ -4,6 +4,33 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.1] — 2026-10-07 — Revisão do spec continua2 (hardening units, arquitetura, NVR/check) — OFF-SITE continua NÃO CONCLUÍDO
+
+- **Objetivo**: fechar o backup off-site real + restore remoto + DR
+  (`/tmp/contiinua2.txt`). **Status: continua NÃO CONCLUÍDO** — reinspeção
+  2026-10-07 confirmou **nenhum destino off-site real** (sem NFS/SMB/rclone/
+  credenciais S3/B2/WebDAV; única chave SSH é do MikroTik). Spec proíbe
+  inventar/simular.
+- **Executado (itens independentes do destino, §4/§11/§12/§13 do spec)**:
+  - **Hardening das units** `backup-restic`: `NoNewPrivileges=yes`;
+    `ReadWritePaths` restrito (`/var/log` → `/var/log/backup-restic.log`);
+    corrigido `IOSchedulingClass=Idle`→`idle` (valor maiúsculo **era ignorado**
+    pelo systemd; `systemd-analyze verify` agora limpo). Aplicado em
+    `/etc/systemd/system/` e `systemd/` (sincronizados).
+  - **Validação real**: `backup-restic.service` rodando sob o novo hardening →
+    `Result=success`, exit 0, snapshot `4652d855` (475 arquivos, 16 s);
+    health `backup_restic` OK.
+  - **§4 Arquitetura**: decidido **Opção B — repositórios separados** (local +
+    remoto independente), retenção remota 7/4/3; documentar na ativação.
+  - **§12 `restic check`**: medido **~2 s** (com cache) → **manter check diário**
+    (sem evidência de custo). **§13 NVR**: confirmado ausente do snapshot
+    (`restic ls` — sem `.mp4`/`var-log`); espaço estrutural ≈ 120 MiB.
+- **Documentação**: `docs/stages/031-backup-offsite.md` §12.4; `systemd/README.md`
+  (rastreabilidade com hardening).
+- **Próximo passo**: fornecer **destino real + credenciais** (VPS/SFTP, S3, B2,
+  WebDAV) para executar backup remoto → restore remoto → teste sem
+  `/var/backups/restic` (§18 do spec).
+
 ## [Etapa 31.1] — 2026-10-07 — Ativação do backup off-site + restauração remota validada (NÃO CONCLUÍDA)
 
 - **Objetivo**: ativar o destino off-site real e provar o restore **sem o
