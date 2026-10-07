@@ -10,6 +10,8 @@ Complementa `/opt/docker/backups/system/recovery/RECONSTRUCTION.md`
 
 - Hardware equivalente (a arquitetura não exige hardware específico).
 - Backups válidos em `/opt/docker/backups/` (ou cópia externa, se houver).
+- Repositório restic local `/var/backups/restic` **e a senha** (cópia em papel/
+  gestor de senhas — sem a senha o restic é irrecuperável).
 - Acesso ao RouterOS e ao console físico.
 - Passphrase LUKS (fora da documentação) e credenciais dos serviços.
 
@@ -25,10 +27,17 @@ Complementa `/opt/docker/backups/system/recovery/RECONSTRUCTION.md`
 
 ## 2. Restaurar sistema
 
-1. Restaurar `/etc/fstab`, `/etc/crypttab`, rede, systemd units, timers.
-2. Restaurar `/opt/scripts/`, `/opt/docker/` a partir do backup.
+1. Restaurar `/etc/fstab`, `/etc/crypttab`, rede, systemd units, timers
+   (tudo isso está no backup restic **e** no tar do sistema).
+2. Restaurar `/opt/scripts/`, `/opt/docker/` a partir do backup restic:
+   ```bash
+   export RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password
+   restic -r /var/backups/restic restore latest --target / \
+     --include /opt/docker --include /opt/scripts --include /etc/cron.d
+   ```
+   (ou a partir do `tar.gz` de `backups/system/`, se preferir a camada legada).
 3. Restaurar unidades de firewall (`homelab-firewall`) e timers
-   `homelab-health`/`lightnvr-storage-guard`.
+   `homelab-health`/`lightnvr-storage-guard`/`backup-restic`.
 4. Recarregar `systemd`: `systemctl daemon-reload`.
 
 ## 3. Restaurar serviços
@@ -48,7 +57,8 @@ Complementa `/opt/docker/backups/system/recovery/RECONSTRUCTION.md`
 - [ ] HDD montado por UUID; LightNVR gravando.
 - [ ] `dig @192.168.18.254 ...` e HTTPS dos serviços OK.
 - [ ] Firewall ativo (`nft list ruleset`).
-- [ ] Timers/cron ativos; backups rodando.
+- [ ] Timers/cron ativos; backups rodando (`backup-restic.timer`, crons 04:23–04:53).
+   - [ ] `restic -r /var/backups/restic snapshots` lista o histórico.
 - [ ] `test-alerts.sh` sem FAIL.
 - [ ] Repetir a bateria da Etapa 24 (14 testes de resiliência).
 

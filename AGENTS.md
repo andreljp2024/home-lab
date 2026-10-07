@@ -70,6 +70,12 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 # Backup completo (retenção 2) -> /opt/docker/backups/system/
 /opt/scripts/backup-home-server.sh
 
+# Backup local cifrado (restic, Etapa 31) -> /var/backups/restic
+/opt/docker/scripts/backup-restic.sh     # execucao manual (service: backup-restic)
+systemctl status backup-restic.timer     # diario 05:37
+RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password restic -r /var/backups/restic snapshots
+RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password restic -r /var/backups/restic restore latest --target /tmp/restore-test
+
 # Inventário
 docker ps --format '{{.Names}}\t{{.Status}}'
 docker compose ls
@@ -91,7 +97,9 @@ nft list ruleset            # leitura; aplicar exige cuidado
   `data/pihole/dnsmasq/99-local.conf`).
 - Documentação: toda mudança de infra → `CHANGELOG.md` + doc afetado; manter
   `README-DOCUMENTATION.md` (índice) coerente. Nunca incluir segredos.
-- Timers: `homelab-health.timer` (5 min) e `lightnvr-storage-guard.timer`.
+- Timers: `homelab-health.timer` (5 min), `lightnvr-storage-guard.timer` e
+  `backup-restic.timer` (diário 05:37, backup regional cifrado; ver
+  `docs/stages/031-backup-offsite.md`).
 - O Docker só sobe **após** o mount do HDD do NVR (drop-in
   `/etc/systemd/system/docker.service.d/10-lightnvr-mount.conf`, apenas `After=`);
   **não** trocar por `RequiresMountsFor` (faria o Docker inteiro falhar sem o HDD).
@@ -100,7 +108,10 @@ nft list ruleset            # leitura; aplicar exige cuidado
 
 ## Pendências (bloqueadas / manuais)
 
-- **A1** backup off-site cifrado (3-2-1 incompleto).
+- **A1** backup off-site cifrado (3-2-1 incompleto) — **parcial (2026-10-07)**:
+  backup **local** cifrado com restic implementado e validado
+  (`/var/backups/restic`, timer 05:37); falta **destino off-site** (nenhum
+  existe no ambiente — ativação documentada em `docs/stages/031-backup-offsite.md`).
 - **A2** SSH por chave pública (hoje só senha).
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
 - Carga de CPU do console: kiosk 4×4 em software rendering mantém `load5 > 8`

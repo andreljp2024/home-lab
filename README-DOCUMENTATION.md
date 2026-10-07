@@ -16,9 +16,10 @@ atualizado ao criar/remover documentos.
 
 | Item | Documento |
 |------|-----------|
-| Etapa em curso | `ROADMAP.md` (histórico 02–30 + próximos objetivos) |
-| Etapa 30 (display/HDMI) | `docs/stages/030-display-hdmi.md` |
-| Estrutura docs/ | `docs/README.md` |
+| Etapa em curso | `ROADMAP.md` (histórico 02–31 + próximos objetivos) |
+  | Etapa 30 (display/HDMI) | `docs/stages/030-display-hdmi.md` |
+  | Etapa 31 (backup cifrado) | `docs/stages/031-backup-offsite.md` |
+  | Estrutura docs/ | `docs/README.md` |
 
 ## Operação
 
@@ -60,10 +61,11 @@ atualizado ao criar/remover documentos.
 | `docs/services/uptime-kuma.md` | Uptime Kuma (monitoramento) |
 | `docs/network/current-network.md` | Topologia de rede real + tabela CFTV |
 | `backups/README.md` | Estrutura de backups |
-| `backups/PLANO-EVOLUCAO.md` | Plano de evolução |
-| `backups/system/recovery/RECONSTRUCTION.md` | Reconstrução detalhada |
-| `backups/system/recovery/README.md` | Recuperação de sistema |
-| `config/automation/homeassistant/AUTOMATIONS.md` | Preparação de automações do HA |
+  | `backups/PLANO-EVOLUCAO.md` | Plano de evolução |
+  | `backups/system/recovery/RECONSTRUCTION.md` | Reconstrução detalhada |
+  | `backups/system/recovery/README.md` | Recuperação de sistema |
+  | `config/automation/homeassistant/AUTOMATIONS.md` | Preparação de automações do HA |
+  | `docs/stages/031-backup-offsite.md` | Estratégia Restic (Etapa 31) + RPO/RTO + pendência off-site |
 
 ## Relatórios das etapas
 

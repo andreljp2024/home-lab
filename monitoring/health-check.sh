@@ -396,6 +396,41 @@ else
   echo "  smartctl indisponivel" >> "$TMP"
 fi
 
+# ---------------------------------------------------------------- BACKUPS ---
+# Etapa 31: backup local cifrado (restic) — valida idade do ultimo sucesso.
+# O script backup-restic.sh grava um timestamp epoch em STATE/backup-restic-last.
+# Limite de idade (segundos): WARN 28h, CRIT 52h (timer roda diario ~05:37).
+{
+  echo; echo "## BACKUP (restic)"
+  echo -n "  ultimo snapshot marcado: "
+  if [ -f "$STATE_DIR/state/backup-restic-last" ]; then
+    B_TS=$(cat "$STATE_DIR/state/backup-restic-last")
+    B_AGE=$(( $(date +%s) - B_TS ))
+    printf '%s ago (%s)\n' "$(date -u -d "@$B_TS" '+%Y-%m-%d %H:%M:%SZ' 2>/dev/null || echo "$B_TS")" \
+      "$(printf '%dh%02dm' $((B_AGE/3600)) $(((B_AGE%3600)/60)))" >> "$TMP"
+  else
+    echo "ausente (nenhum backup restic registrado)" >> "$TMP"
+  fi
+} >> "$TMP"
+B_TS=""
+if [ -f "$STATE_DIR/state/backup-restic-last" ]; then
+  B_TS=$(cat "$STATE_DIR/state/backup-restic-last" 2>/dev/null || echo "")
+fi
+if [ -z "$B_TS" ] || ! echo "$B_TS" | grep -qE '^[0-9]+$'; then
+  cond CRIT backup_restic "Backup restic: sem registro de ultimo sucesso"
+elif [ -x /opt/docker/scripts/backup-restic.sh ] && [ ! -d /var/backups/restic ]; then
+  cond CRIT backup_restic "Backup restic: repositorio /var/backups/restic ausente"
+else
+  B_AGE=$(( $(date +%s) - B_TS ))
+  if [ "$B_AGE" -gt 187200 ]; then   # 52h
+    cond CRIT backup_restic "Backup restic: ultimo em $B_TS (ha $((B_AGE/3600))h, > 52h)"
+  elif [ "$B_AGE" -gt 100800 ]; then # 28h
+    cond WARN backup_restic "Backup restic: ultimo em $B_TS (ha $((B_AGE/3600))h, > 28h)"
+  else
+    cond OK backup_restic "Backup restic: ultimo ha $((B_AGE/3600))h$(( (B_AGE%3600)/60 ))m (<= 28h)"
+  fi
+fi
+
 # --------------------------------------------------------------- RESULTADO -
 STATUS="OK"; [ "$WORST" -eq 1 ] && STATUS="WARN"; [ "$WORST" -eq 2 ] && STATUS="CRIT"
 {

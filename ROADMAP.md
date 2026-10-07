@@ -45,7 +45,8 @@ relatórios em `/opt/reports/` (`etapa-NN-*.txt`).
 | 28 | Uptime Kuma | `CHANGELOG.md`; `reports/etapa-28-uptime-kuma.txt` |
 | 29 | Console local (Fluxbox + Chromium) | `CHANGELOG.md`; `reports/etapa-29-console-local.txt` |
 | 30 | Display, rotação e HDMI | `CHANGELOG.md`; `reports/etapa-30-display-hdmi.txt`; `docs/stages/030-display-hdmi.md` |
-| 30.1 | **Versionamento Git + GitHub (esta etapa)** | Este repositório |
+  | 30.1 | **Versionamento Git + GitHub** | Este repositório |
+  | 31 | **Backup off-site cifrado + restauração validada** | `CHANGELOG.md`; `docs/stages/031-backup-offsite.md` (CONCLUÍDA COM PENDÊNCIA: destino off-site não existe — infra local pronta) |
 
 Etapas **anteriores à 01** e eventuais lacunas em 01:
 
@@ -62,8 +63,12 @@ do NVR, tema do Homepage, kiosk no monitor externo (perfil `extend`), etc.
 Prioridade sugerida (a confirmar antes de abrir cada etapa):
 
 1. **Etapa 31 — Backup off-site cifrado (pendência A1)** — fechar o 3-2-1.
-   Motivo: hoje só existe backup local; queda física do host = perda total.
-2. **Etapa 32 — SSH por chave pública (pendência A2)** —
+     Motivo: hoje só existe backup local; queda física do host = perda total.
+     _Estado (2026-10-07): Etapa 31 concluída com pendência — backup local
+     cifrado com restic implementado/validado (restore testado); falta o
+     DESTINO off-site (nenhum para inventar). Procedimento de ativação em
+     `docs/stages/031-backup-offsite.md` §10.
+  2. **Etapa 32 — SSH por chave pública (pendência A2)** —
    desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
    em acesso administrativo.
 3. **Etapa 33 — Rotação/gestão de credenciais RTSP (pendência M4)** —

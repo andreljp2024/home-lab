@@ -17,6 +17,34 @@ docker ps --format '{{.Names}}\t{{.Status}}'
 
 ---
 
+## 0. Backup local cifrado (restic) — Etapa 31
+
+Backup local dos dados críticos em `/var/backups/restic` (AES-256, dedup),
+disparado diariamente às 05:37 (`backup-restic.timer`). Documentação completa:
+`docs/stages/031-backup-offsite.md`.
+
+```bash
+# Listar snapshots
+RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
+  restic -r /var/backups/restic snapshots
+
+# Restaurar tudo para /opt (NUNCA rodar sobre produção sem necessidade; usar /tmp)
+RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
+  restic -r /var/backups/restic restore latest --target /tmp/restic-restore
+
+# Verificar integridade
+RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
+  restic -r /var/backups/restic check --with-cache
+
+# Monitore a condição backup_restic no health-check (OK <= 28h / CRIT > 52h).
+```
+
+> Secret: a **senha** do repositório está em `/var/backups/restic/.repo-password`
+> (root-only, fora do Git) **e** deve ter cópia em papel/gestor de senhas —
+> sem ela o repositório é irrecuperável.
+
+---
+
 ## 1. Reiniciar o Docker (daemon)
 
 Não derruba os containers em execução (o `containerd` os mantém); apenas

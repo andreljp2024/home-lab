@@ -1,0 +1,181 @@
+# Etapa 31 — Backup off-site cifrado + restauração validada
+
+Documentação da **Etapa 31** do Home Lab. Spec: `/tmp/etapa31.txt`.
+
+- **Status:** CONCLUÍDA COM PENDÊNCIAS (backup local cifrado implementado e
+  validado; destino **off-site ainda não existe** — pendência documentada).
+- **Data de execução:** 2026-10-07.
+- **Tags:** `backup`, `restic`, `criptografia`, `RPO`, `RTO`, `retention`.
+
+---
+
+## 1. Estado anterior (diagnóstico)
+
+Antes da Etapa 31:
+
+- Existia **1 backup local** (mesmo SSD), via `/opt/scripts/backup-home-server.sh`:
+  `tar.gz + SHA-256`, retenção de 2, inclui `secrets/`, para
+  `/opt/docker/backups/system/` (cron 04:53).
+- Existiam snapshots por serviço: HA (04:23), Mosquitto (04:23), ESPHome (04:33),
+  Uptime Kuma (04:43) em `/opt/docker/backups/`.
+- **Não existia** destino off-site (nenhuma montagem NFS/SMB, rclone, bucket).
+- O backup local era **legível** (tar.gz sem cifragem) — risco para os secrets
+  que contém.
+- O HDD do NVR (`/opt/lightnvr-recordings`, 557 GiB livres) é **dedicado às
+  gravações**; usá-lo como destino de backup traria competição de I/O e risco
+  de perda simultânea — decisão de **não usar** (mantida).
+
+## 2. Fontes de verdade e dados protegidos
+
+### Classificação
+
+| Categoria | Conteúdo | Decisão |
+|---|---|---|
+| **A — Reproduzível pelo Git** | `stacks/`, docs, `config/` (app), scripts, `.env.example`, não-sensíveis | **Não** duplicados no restic sem ganho (o repo Git é a cópia) |
+| **B — Críticos (protegidos agora)** | `secrets/`, `.envs/`, `certs/`, `backups/` (tars consistentes), `data/lightnvr/etc-lightnvr` (ini + go2rtc.yaml), `data/management/uptime-kuma`, `data/pihole/config`, `data/traefik`, config legada de sistema (`/etc/cron.d`, units systemd), `/opt/scripts`, `/opt/reports` | **Backup restic cifrado** |
+| **C — Grandes/descartáveis** | `/opt/lightnvr-recordings/` (312 GiB!), `data/lightnvr/var-log`, `www/`, `error.log` do kuma (146 MiB), `gravity*/pihole-FTL*` (regeneráveis), `*.bak-*`, `*.log`, `__pycache__` | **Excluídos** (justificativa abaixo) |
+
+### Exclusões e justificativa
+
+| Exclusão | Justificativa |
+|---|---|
+| `/opt/lightnvr-recordings/` | 312 GiB; não cabe em off-site; retenção local (3→2 dias) é política deliberada; requer decisão própria (não é backup de estado crítico) |
+| `var-log/`, `*.log`, `*.log.?` | Logs regeneráveis, sem valor de reconstrução |
+| `kuma error.log` (146 MiB) | Log de aplicação descartável |
+| `gravity.db`, `pihole-FTL.db*`, `listsCache`, `*backups` | DBs regeneráveis pelo Pi-hole (`gravity`); estadística do FTL dispensa backup |
+| `*.bak-*`, `*.backups` | Cópias internas do próprio LightNVR (o banco ativo é que importa) |
+| `lightnvr www/`, `models/` | Artefatos da imagem/instalação, regeneráveis |
+| `__pycache__/`, `*.pyc`, `.git/` | Caches / histórico interno de repositórios aninhados |
+
+## 3. RPO e RTO (documentados)
+
+| Métrica | Valor | Fundamento |
+|---|---|---|
+| **RPO** | **24 h** | Timer diário às 05:37; em desastre perde-se no máximo o último dia de alterações dos dados críticos. |
+| **RTO (serviço/estado)** | **~10 min** | Restore medido de 610 arquivos (241 MiB) em **8 s**; + subir container e validar. |
+| **RTO (máquina completa)** | **1 dia útil** (estimativa conservadora) | Instalar Debian 13 + Docker + restaurar Git/secrets/restic + subir 9 containers + validar — ver `REBUILD.md`. Hardware antigo, sem colaboração de banda prometida. |
+
+## 4. Tecnologia escolhida — restic (justificativa)
+
+| Critério | **restic 0.18** | borg 1.4 | rsync+tar (antes) |
+|---|---|---|---|
+| Criptografia nativa AES-256 | ✔ | ✔ | ✗ (ficava em claro) |
+| Deduplicação (blocos) | ✔ | ✔ | ✗ |
+| Compressão | zstd (padrão) | zstd | gzip por arquivo |
+| Integridade | `restic check` (packs, snapshots, blobs) | `borg check` | sha256 do tar |
+| Retenção granular | `forget --keep-daily/weekly/monthly --prune` | eu `prune` | manual (keep 2) |
+| Restore testado | ✔ (feito, `--include` por serviço) | ✔ | ✔ (Etapa 17) |
+| Suporte a remoto | SFTP/S3/B2/rclone **nativo** (ativação futura) | via `borg serve` | via rclone manual |
+
+**Decisão:** restic — deduplicação + compressão + criptografia + integridade +
+retenção + suporte nativo a futuros destinos off-site, com custo baixíssimo
+(~120 MiB repo, CPU pouco usada). Instalado via apt (Debian 13), sem novos
+serviços, sem exposição à WAN.
+
+## 5. Arquitetura implementada
+
+```
+[cron local 04:23–04:53]  → snapshots por serviço (existente, legado "tar")
+[backup-restic.timer 05:37] → backup-restic.service
+        │  nice=10, ionice=idle, CPUQuota=50%, MemoryMax=512M
+        ▼
+   backup-restic.sh
+        │
+        ├─ restic backup /opt/docker /opt/scripts /opt/reports /etc/cron.d + units systemd  (exclusões §2)
+        ├─ restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
+        ├─ restic check (integridade a cada execução)
+        └─ grava timestamp em data/monitoring/state/backup-restic-last
+                     ▼
+        health-check.sh lê o timestamp → condição backup_restic (OK/WARN/CRIT)
+```
+
+- **Repositório:** `/var/backups/restic` (root:root `700`; senha
+  `/var/backups/restic/.repo-password`, mode `600`).
+- **Criptografia:** AES-256 do restic; a senha nunca sai deste servidor em
+  claro e **não** está no Git.
+- **Recuperação da chave:** a senha do repositório é guardada fora do Git
+  (cópia de papel/gestor de senhas do operador — ver §8). Se ambas forem
+  perdidas, os dados são irrecuperáveis: **guardar a senha em cofre físico**.
+- **Automação:** systemd timer diário às **05:37** (`Persistent=true`, atraso
+  0–180 s), após o último cron de backup (04:53). Service `oneshot` com
+  `flock`, nice/ionice/cpu quota — não sobrecarrega o notebook.
+- **Concorrência:** `flock /run/lock/backup-restic.lock` impede dupla execução.
+
+## 6. Testes realizados (evidência)
+
+### Backup
+- 1ª execução: 467 arquivos, **252,8 MiB → 115,0 MiB** compactado, 28 s.
+- 2ª execução (dedup): **1 arquivo novo, 8 s, 9 MiB** compactados.
+- `restic check` em cada execução: **no errors were found** (2 snapshots).
+- Repo: 2 snapshots (`6ef82418`, `92c78b6a`), 120 MiB em disco.
+- Service via systemd: **exit 0, 2.27 s CPU, pico 43.6 MiB RAM**.
+
+### Restore (obrigatório)
+1. **Restore completo** para `/tmp/restic-restore-test`: 610 arquivos
+   (241 MiB) em **8 s**. Permissões/ownership preservados
+   (`traefik_pass.txt` → `600 root:root`; `mosquitto/passwd` → `640 0:1883`).
+2. **Serviço específico** (mosquitto) via `--include`: 3 arquivos em **1 s**,
+   perms `640 0:1883`.
+3. **Integridade SQLite** do kuma.db restaurado:
+   `PRAGMA integrity_check` = OK (tabelas `user`, `monitor`, …).
+4. **Hashes comparados** produção × restaurado (7 arquivos críticos:
+   secrets, mosquitto passwd, lightnvr.ini, go2rtc.yaml, esphome secrets,
+   tar do sistema): **todos idênticos** (sha256).
+5. Exclusões respeitadas: `var-log`, `kuma error.log`, `lightnvr-recordings`
+   **ausentes** no snapshot — confirmado via `restic ls`.
+
+### Cenário de desastre (conceitual)
+Verificado que a documentação cobre o passo a passo completo em
+`REBUILD.md` + `backups/system/recovery/RECONSTRUCTION.md`:
+instalar Debian → Docker → restaurar Git (GitHub) → restaurar `secrets/`
+e `/opt/docker` (do backup restic ou do tar) → restaurar `data/` →
+subir containers → validar 9/9 healthy. Dependência que só existia na
+máquina (units systemd, cron, `/opt/scripts`, `/opt/reports`) agora **fica
+dentro do backup restic**.
+
+## 7. Monitoramento
+
+- `health-check.sh` ganhou a condição **`backup_restic`**:
+  - OK se último snapshot ≤ 28 h;
+  - WARN se > 28 h;
+  - CRIT se > 52 h; CRIT se não houver registro nem repo.
+- Validado: `[OK] Backup restic: ultimo ha 0h1m` no `health-current.txt`.
+- Alimenta o `alert-engine.sh` automaticamente (condições ativas já consumidas).
+
+## 8. Secrets e recuperação (estratégia)
+
+- Guardados somente em `/opt/docker/secrets/` (600/700) e `.envs/` — fora do Git.
+- A **senha do repo restic** (`/var/backups/restic/.repo-password`, 600) é o
+  único segredo novo. Recuperação: **cópia em papel/gestor de senhas** guardada
+  pelo operador (não é inventado mecanismo externo). Sem ela, o repositório é
+  irrecuperável — aviso do próprio restic.
+- O backup em si é o `secrets/` **cifrado**; ao restaurar, usam-se os arquivos
+  originais (600) — nada em claro é reproduzido em relatórios.
+
+## 9. Performance
+
+- Backup incremental: **~8 s**, dedup evita reenviar os 240 MiB.
+- Service: `Nice=10`, `IOSchedulingClass=Idle`, `CPUQuota=50%`,
+  `MemoryMax=512M`; rodou com 2.27 s CPU / 43.6 MiB pico.
+- `load5` registrado em ~10 durante o teste é **o baseline do kiosk Chromium**
+  (conhecido, CRIT crônico) e **não** é atribuível aos 8 s do backup.
+- Nenhum container impactado; 9/9 healthy ao final.
+
+## 10. Pendências
+
+- **PENDENTE — destino off-site real** (A1): não existe montagem NFS/SMB, rclone
+  ou bucket no ambiente. A infraestrutura local **está pronta** (repo cifrado +
+  restic com suporte a SFTP/S3/B2). Para ativar: definir o destino → montar por
+  UUID numa pasta (`/mnt/backup-usb` ou remoto) → apontar
+  `RESTIC_REPOSITORY`/`.repo-password` → rodar `restic backup` normal.
+  Documentar na ativação. Procedimento pronto em `backups/PLANO-EVOLUCAO.md`.
+- **Carga de CPU do console** (kiosk 4×4): não desta etapa; ver ROADMAP Etapa 35.
+- Recomendação: substituir progressivamente a camada "tar legado" por restic
+  (uma vez ativado o destino off-site), mantendo ambos até lá.
+
+## 11. Veredito
+
+> **CONCLUÍDO COM PENDÊNCIAS** — backup local **cifrado**, retenção, integridade
+> e **restauro real validado** entregues. O item **off-site** permanece pendente
+> por **ausência de destino real** (declarado, não inventado), com a infra
+> preparada; ver §10.

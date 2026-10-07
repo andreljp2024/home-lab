@@ -4,6 +4,48 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31] — 2026-10-07 — Backup off-site cifrado + restauração validada (CONCLUÍDA COM PENDÊNCIA)
+
+- **Objetivo**: proteger os dados críticos do Home Lab com backup local cifrado,
+  verificável, com retenção e teste real de restauração — sem colocar secrets no
+  GitHub e sem sobrecarregar o notebook. Destino off-site: **pendente** (não
+  existe no ambiente; infraestrutura preparada, ver §10 do doc).
+- **Ferramenta**: `restic 0.18.0` (apt) — deduplicação + AES-256 + zstd +
+  `check` + retenção granular + suporte nativo a futuro remoto (SFTP/S3/B2/rclone).
+  Justificativa comparada com borg e com tar legado em
+  `docs/stages/031-backup-offsite.md`.
+- **Implementação**:
+  - Repositório cifrado `/var/backups/restic/` (700); senha
+    `/var/backups/restic/.repo-password` (600, fora do Git).
+  - `scripts/backup-restic.sh`: fontes `/opt/docker`, `/opt/scripts`,
+    `/opt/reports`, `/etc/cron.d`, units systemd (homelab + docker drop-in);
+    exclusões (gravações NVR 312 GiB, logs, `error.log` kuma 146 MiB,
+    `gravity/FTL dbs`, `*.bak-*`, `www`, caches); retenção
+    **7 diários + 4 semanais + 3 mensais**; `restic check` a cada execução;
+    `flock` contra concorrência; log em `/var/log/backup-restic.log`.
+  - `backup-restic.service` + `backup-restic.timer` (systemd) diário às 05:37
+    (`Persistent`, atraso 0–180 s); service com `Nice=10`, IO Idle,
+    `CPUQuota=50%`, `MemoryMax=512M`. RPO 24 h; RTO estado ~10 min /
+    máquina completa ~1 dia útil (documentado).
+- **Testes**:
+  - Backup 1ª vez: 252,8 MiB → 115,0 MiB, 28 s. Incremental (dedup): 8 s,
+    9 MiB, exit 0 (service systemd 2.27 s CPU / 43.6 MiB pico).
+  - `restic check`: sem erros (2 snapshots; 120 MiB).
+  - **Restore real** p/ `/tmp/restic-restore-test`: 610 arquivos / 241 MiB em
+    **8 s**; permissões preservadas; `PRAGMA integrity_check` do kuma.db = OK;
+    sha256 idêntico produção×restaurado em 7 arquivos críticos (secrets, passwd
+    mosquitto, lightnvr.ini, go2rtc.yaml, esphome secrets, tar do sistema).
+    Restore por serviço (mosquitto via `--include`) em 1 s.
+  - Exclusões confirmadas ausentes no snapshot via `restic ls`.
+- **Monitoramento**: `health-check.sh` ganhou condição `backup_restic`
+  (OK ≤ 28 h / WARN > 28 h / CRIT > 52 h ou repo sem registro) — validado OK
+  no `health-current.txt`; alimenta o `alert-engine.sh`.
+- **Documentação**: `docs/stages/031-backup-offsite.md` (nova); `ROADMAP.md` e
+  `README-DOCUMENTATION.md` atualizados; estratégia de recuperação de secret
+  documentada (senha do repo = papel/gestor de senhas do operador).
+- **Status**: CONCLUÍDA COM PENDÊNCIA — off-site requer destino real
+  (declarado, não inventado).
+
 ## [Adicionado] — 2026-10-06 — Guarda de segredos pré-commit (Etapa 30.1)
 
 - `scripts/check-secrets.sh`: varredura de padrões de segredo (RTSP com
