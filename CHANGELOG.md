@@ -4,6 +4,39 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.3] — 2026-10-07 — Correção do runbook, auditoria das fontes de backup e preparação do off-site — CONCLUÍDA (off-site contínua bloqueado)
+
+- **Objetivo**: auditoria corretiva da recuperação sem declarar concluído o
+  que não foi testado (spec `/tmp/contiinua4.txt`); off-site segue bloqueado.
+- **Matriz de fontes de recuperação** (Git × restic × legado × recriação)
+  criada no `REBUILD.md` — 14 linhas componentes com caminhos reais, presença
+  em cada meio e lacuna.
+- **`REBUILD.md`**: restore restic corrigido (agora inclui units systemd
+  custom que ficavam fora do `--include`); config pura do host (`fstab`, ssh,
+  rede, grub, sysctl, daemon.json) corretamente atribuída ao **tar legado**
+  (não está no restic — sobrepromessa "tudo isso está no backup restic e no
+  tar" corrigida); units do `backup-restic` → origem **Git**; nova tabela §2.1
+  com instalação/permissões/ativação/teste/dependências das 11 units/timers;
+  seção "Nível de comprovação" preservada (off-site 🔴, reconstrução 🔴).
+- **`RECOVERY.md`**: seção "Fontes por tipo de item" (restic × legado × Git ×
+  recriação); notas em §13 sobre lacunas.
+- **`backups/PLANO-EVOLUCAO.md`**: recomendação curta §6 (destino, custo,
+  capacidade, autenticação, **proteção contra exclusão acidental**, restic
+  0.18.0 nativo SFTP/B2/S3/WebDAV, recuperação, autorizações do operador).
+- **`docs/stages/031-backup-offsite.md` §12.6**: estado da etapa + lacunas.
+- **Lacunas identificadas (recriação manual — NENHUM backup cobre):** console
+  local/kiosk (`homelab-kiosk.service`, `/usr/local/sbin/homelab-kiosk-x11`,
+  `getty@tty1…/autologin.conf`); `/usr/local/sbin/net-apply-254.sh`,
+  `net-rollback-254.sh`, `homelab-keyless-root.sh`; **`lightnvr.db` sem
+  snapshot consistente** (só WAL no restic) — proposta de `.backup` por
+  serviço registrada, não implementada (toca rotina ativa).
+- **Validado (F6)**: `check-secrets.sh` OK (92 arquivos); `bash -n` dos
+  scripts; `systemd-analyze verify` units; `docker compose config -q` de todas
+  as stacks; `git status` limpo; único CRIT = `cpu_load` (pré-existente).
+- **Critérios do teste independente (F5)**: 13 itens do spec §7 registrados em
+  `REBUILD.md` — **PENDENTES** até existir destino remoto real.
+- Commit/push: ver `git log`.
+
 ## [Etapa 31.2] — 2026-10-07 — Fechamento do off-site + recuperação independente + auditoria final — BLOQUEADA (sem destino)
 
 - **Objetivo**: concluir o off-site real, provar recuperação sem

@@ -49,6 +49,7 @@ relatórios em `/opt/reports/` (`etapa-NN-*.txt`).
   | 31 | **Backup off-site cifrado + restauração validada** | `CHANGELOG.md`; `docs/stages/031-backup-offsite.md` (CONCLUÍDA COM PENDÊNCIA: destino off-site não existe — infra local pronta) |
   | 31.1 | **Ativação do backup off-site + restauração remota validada** | `docs/stages/031-backup-offsite.md` §12 (**NÃO CONCLUÍDA**: sem destino off-site real — entregues units systemd declarativas em `systemd/` + hardening §11/§12/§13) |
   | 31.2 | **Fechamento do off-site + recuperação independente + auditoria final** | `docs/stages/031-backup-offsite.md` §12.5 (**BLOQUEADA/PARCIAL**: sans destino off-site real — entregue recomendação de destino, nível de comprovação em REBUILD, distinção local/remoto) |
+  | 31.3 | **Correção do runbook + auditoria das fontes de backup + preparação do off-site** | `docs/stages/031-backup-offsite.md` §12.6 (**CONCLUÍDA** — matriz Git×restic×legado, restore corrigido, lacunas kiosk/`/usr/local/sbin`/lightnvr.db documentadas; off-site **continua bloqueado**) |
 
 Etapas **anteriores à 01** e eventuais lacunas em 01:
 

@@ -92,6 +92,23 @@ inventada ou criada sem o destino real autorizado.**
 segredos. O destino remoto recebe somente **dados cifrados pelo restic**
 (AES-256) + transporte seguro (SSH/SFTP ou HTTPS), autenticação mínima.
 
+### Recomendação curta (Etapa 31.3 §6) — para decisão do operador
+
+| Critério | Resposta |
+|---|---|
+| **Destino recomendado** | SFTP em VPS pequena autorizada (mais controlável) OU B2/S3-compat (mais barato). **Recomendação separada da configuração**; nada foi ativado |
+| **Compatibilidade restic** | Versão instalada **0.18.0** suporta nativamente: **SFTP**, **B2**, **S3** (qualquer compatível), Swift, Azure, GCS, WebDAV e REST server — todas as opções da tabela são suportadas pela versão atual |
+| **Custo estimado / premissas** | Repo actual ~127 MiB (~240 MiB bruto): VPS US$ 3–6/mês; B2/R2 ≈ US$ 0,01/mês + egress. Premissa: tráfego diário pequeno (dedup; ~MiB/dia) |
+| **Capacidade necessária** | ≥ 2 GB livres no destino hoje; prever espaço para 7/4/3 futuros (repo cresce com `lightnvr.db`/HA ~dezenas de MiB/dia) |
+| **Autenticação** | Chave SSH dedicada (SFTP) ou access/secret key mínimo (B2/S3) — guardada fora do Git |
+| **Proteção contra exclusão acidental** | SFTP: snapshot/backup do vindouro VPS + permissões `append-only` do restic no servidor; B2: **Object Lock / versionamento**; S3: **versionamento** (retenção) — decidir na ativação, sem simular |
+| **Recuperação em máquina nova** | Critérios/fases do teste definidos em `REBUILD.md` §"Critérios do teste de recuperação independente" (13 itens, **PENDENTES**) |
+| **Informações que o operador precisa fornecer/autorizar** | Qual destino manter; quem autoriza custo mensal; credenciais reais do destino; decisão sobre senha do repo remoto (mesma distinta); habilitar/negar imutabilidade |
+
+> Estado: **recomendação APENAS** — nenhum endereço, bucket, conta ou chave
+> foi criado. O off-site permanece **BLOQUEADO** até o operador fornecer o
+> destino real (Etapa 31.1/31.2/31.3 não concluídas).
+
 ---
 
 ## Pendência 3 — Gravações do LightNVR

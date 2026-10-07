@@ -287,3 +287,52 @@ Pendente (bloqueado — exige destino real): backup remoto, snapshot remoto,
 `restic check` remoto, restore remoto para `/tmp/restore-offsite-test/`,
 teste de recuperação **sem** `/var/backups/restic`, procedimento de
 recuperação comprovado em máquina nova, condição de monitoramento remoto.
+
+### 12.6 Etapa 31.3 (spec `contiinua4`) — 2026-10-07 — auditoria corretiva + lacunas
+
+**Status: CONCLUÍDA (correção documental + inventário; off-site segue
+BLOQUEADO).** Nada de novo foi contratado/instalado. Produzida a **matriz de
+fontes de recuperação** (Git × restic × legado × recriação manual) e corrigidas
+sobrepromessas em `REBUILD.md` e `RECOVERY.md`.
+
+**Achados e correções aplicadas:**
+
+- **REBUILD.md §2**: o restore restic agora **inclui as units systemd custom**
+  (`homelab-*`, `lightnvr-storage-guard.*`, `postboot-validate`,
+  `docker.service.d`) que antes ficavam fora do `--include`; config pura do
+  host (`fstab`, ssh, rede, grub, sysctl, daemon.json) corretamente **fechada
+  ao tar legado** (não está no restic — sobrepromessa corrigida).
+- **`backup-restic` units**: origem **Git** (`systemd/`), não restic — corrigida
+  a afirmação "tudo isso está no backup restic e no tar".
+- **Nova tabela §2.1**: origem + instalação + permissões + `daemon-reload` +
+  ativação + teste + dependências para as 11 units/timers custom.
+- **Nova matriz de fontes** no `REBUILD.md` (14 linhas: componentes, caminhos,
+  presença em Git/restic/legado, lacuna).
+- **RECOVERY.md**: seção "Fontes por tipo de item" (restic × legado × Git ×
+  recriação) + notas em §13.
+
+**Lacunas identificadas (NÃO resolvidas — decisão de recriação manual):**
+
+1. **Console local (kiosk)** não coberto em **nenhum** backup: unit
+   `homelab-kiosk.service`, `/usr/local/sbin/homelab-kiosk-x11`,
+   `getty@tty1.service.d/autologin.conf`.
+2. **`/usr/local/sbin`** sem backup: `net-apply-254.sh`, `net-rollback-254.sh`,
+   `homelab-keyless-root.sh`.
+3. **`lightnvr.db` sem snapshot consistente** (só cópia WAL no restic); HA e
+   Uptime Kuma têm tar por serviço `.backup` consistente — LightNVR não tem.
+4. `homelab-health.service/.timer` **só no restic** (não no legado, não no
+   Git) — cobertura suficiente, mas ponto único de meio.
+
+**Decisões (F3):** NÃO alterados exclusões, retenção, cron, timer, caminho do
+repo ou limites (sem necessidade comprovada). Proposta registrada (não
+implementada): adicionar backup consistente do `lightnvr.db` via
+`sqlite3 .backup`/`sqlite3_analyzer` semelhante ao dos demais serviços —
+requer aprovação (toca rotina ativa) e será avaliada em etapa própria.
+
+**Critérios do teste independente (F5):** 13 itens do spec §7 registrados em
+`REBUILD.md` (pendentes até existir destino real).
+
+- Auditoria: `check-secrets.sh` OK (92 arquivos); `git status` limpo;
+  `bash -n` dos scripts, `systemd-analyze verify` e `docker compose config`
+  das stacks OK; health-check: único CRIT = `cpu_load` pré-existente do kiosk.
+- Commit/push: ver `CHANGELOG.md` Etapa 31.3.

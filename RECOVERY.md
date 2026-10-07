@@ -29,7 +29,9 @@ disparado diariamente às 05:37 (`backup-restic.timer`). Documentação completa
 > comprovada**) em `REBUILD.md` → "Recuperação em máquina nova a partir do
 > destino off-site". Se o SSD for perdido junto, o restic local morre junto;
 > o GitHub + (`futuro`) destino remoto são o caminho de reconstrução. Não tratar
-> um backup local OK como se o remoto existisse.
+> um backup local OK como se o remoto existisse. A **fonte de cada item**
+> (restic × legado × Git × lacuna) está na **matriz de recuperação** abaixo
+> e no `REBUILD.md`.
 
 ```bash
 # Listar snapshots
@@ -50,6 +52,27 @@ RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
 > Secret: a **senha** do repositório está em `/var/backups/restic/.repo-password`
 > (root-only, fora do Git) **e** deve ter cópia em papel/gestor de senhas —
 > sem ela o repositório é irrecuperável.
+
+### Fontes por tipo de item (Etapa 31.3)
+
+- **Dados de aplicação + runtime** (`/opt/docker/data`, `config/`, `configs/`,
+  `secrets/`, `.envs`, `/opt/scripts`, `/opt/reports`, `/etc/cron.d` e as
+  units/timers custom): **Restic** — banco em WAL é cópia em voo; para dados
+  **consistentes** do HA/Uptime Kuma usar os **tars por serviço**
+  (`backups/homeassistant/ha-config-*.tar.gz`,
+  `backups/uptime-kuma/uptime-kuma-*.tar.gz`).
+- **Configuração pura do host** (`fstab`, `crypttab`, `ssh/sshd_config(.d)`,
+  `network/interfaces`, `dhcpcd.conf`, `docker/daemon.json`, `sysctl.d/*`,
+  `grub`, `logrotate`, `lvm`): **SÓ no tar legado**
+  (`backups/system/home-server-*.tar.gz` → `system/etc/`). Não estão no restic.
+- **Units do `backup-restic`**: **Git** (`/opt/docker/systemd/`, Etapa 31.1).
+- **NÃO existem em backup algum** (recriação manual — Lacunas 31.3):
+  `homelab-kiosk.service`, `/usr/local/sbin/homelab-kiosk-x11`,
+  `/etc/systemd/system/getty@tty1.service.d/autologin.conf`,
+  `/usr/local/sbin/net-apply-254.sh`, `net-rollback-254.sh`,
+  `homelab-keyless-root.sh`.
+- **LightNVR**: não há tar por serviço consistente — restaurar
+  `data/lightnvr/` do restic e **validar o banco** após o rebuild (Lacuna 31.3).
 
 ---
 
@@ -262,5 +285,9 @@ servidor VPN e validar o túnel — ainda **sem** recuperação automatizada.
 - Falha do HD do NVR: sem redundância; perda das gravações.
 - Backup off-site ausente (pendência **A1**): um evento no local perde os dados.
 - SSH somente por senha (pendência **A2**): sem chave, sem 2º fator.
+- **Console local (kiosk)** e **scripts `/usr/local/sbin`**: não cobertos por
+  nenhum backup (recriação manual — Lacunas 31.3).
+- **`lightnvr.db`**: sem snapshot consistente por serviço (só cópia WAL no
+  restic); validar banco após rebuild.
 - `cam-02` (.14) em lockout: requer probe RTSP manual.
 - Canal externo de alertas: não configurado (local-only).
