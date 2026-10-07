@@ -4,6 +4,42 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [A1] — 2026-10-07 — Backup off-site real / estratégia 3-2-1 — 🔴 BLOQUEADA (implementação)
+
+- **Objetivo**: transformar o backup local cifrado em **3-2-1** com cópia
+  independente do host (spec `/tmp/contiinua11.txt`).
+- **Inspeção (Fase 1, revalidada)**: **não existe destino/credencial off-site
+  real** — sem montagens NFS/SMB/CIFS/SSHFS; `rclone` ausente; sem conta
+  S3/B2/R2/Wasabi/VPS; sem chave SSH de backup (a única chave do host é a do
+  RouterOS `.254`); `secrets/` sem credencial de backup; `fstab` 100% local.
+  Repo local medido: **257 MiB** em disco (4 snapshots), **~17,5 MiB/dia**
+  compactados → ~6–9 GB/ano; 82 GB livres no volume local (não é o gargalo).
+  Sem destino, **nada foi ativado** (proibido inventar credenciais/implementação
+  falsa).
+- **Entregues (independentes do destino, sem credenciais)**:
+  - `backups/PLANO-EVOLUCAO.md`: estimativas atualizadas + **desenho técnico
+    consolidado** — **Opção B** (segundo repositório restic independente),
+    mesmas fontes/exclusões do local (snapshot **consistente** do `lightnvr.db`,
+    nunca o banco ativo em voo), retenção remota **igual à local 7/4/3**,
+    credenciais de escopo mínimo fora do Git e senha de repo **independente**,
+    proteção contra exclusão (credencial sem delete + Object Lock/
+    versionamento/`append-only`, a testar na ativação), orquestração prevista
+    `backup-restic-offsite.{service,timer}` (hardening como o local, **não
+    ativada**), comportamento em falha (off-site nunca mascara o local),
+    monitoramento `backup_restic_offsite` (**só na ativação**), RPO/RTO
+    off-site **NÃO COMPROVADO**, **checklist de ativação em 8 passos**.
+  - `docs/stages/031-backup-offsite.md`: nova **§12.8 A1** (status 🔴 +
+    resumo do desenho).
+  - `ROADMAP.md`: item A1 atualizado com o estado da Etapa A1.
+- **Nenhum código operacional tocado**: `backup-restic.sh`,
+  `lightnvr-db-snapshot.sh`, `health-check.sh`, `systemd/`, timers, restic e
+  retenção **NÃO ALTERADOS**. Sem novas exits/units ativas; sem credenciais no
+  Git.
+- **Testes**: `git diff --check` OK; `check-secrets.sh` OK; `git status`
+  somente documentação.
+- **A1 NÃO é declarada concluída.** 3-2-1 só com cópia independente **e**
+  restore remoto comprovado. Relatório: `/opt/reports/etapa-A1-contiinua11.md`.
+
 ## [Etapa 31.7.1] — 2026-10-07 — Fechamento documental da Etapa 31.7 (microcorreção) — CONCLUÍDA
 
 - **Objetivo**: corrigir exclusivamente inconsistências documentais encontradas

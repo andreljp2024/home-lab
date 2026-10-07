@@ -400,6 +400,40 @@ rollback atual é a chamada direta a `net-rollback-254.sh`). Registrado em
 **Pendência que permanece (fora do escopo):** **off-site** (A1) — BLOQUEADO;
 a próxima etapa será definida a partir desta auditoria (não iniciar aqui).
 
+### 12.8 Etapa A1 — backup off-site real / estratégia 3-2-1 (spec `contiinua11`) — 2026-10-07
+
+**Status: 🔴 BLOQUEADA (implementação)** — sem destino/credencial real. A
+inspeção (Fase 1) revalidou: **não existe** montagem NFS/SMB/CIFS/SSHFS,
+`rclone`, conta S3/B2/R2/Wasabi, VPS nem chave SSH de backup (a única chave do
+host é a do RouterOS `.254`); `secrets/` não possui credencial de backup; fstab
+é 100% local. Sem destino, o spec (§3/§25/§28) **proíbe inventar** credencial/
+implementação — nada foi ativado.
+
+Entregue nesta revisão A1 (independente do destino, sem credenciais):
+
+- **Estimativas atualizadas** (repo local **257 MiB**, ~17,5 MiB/dia
+  compactados → ~6–9 GB/ano) e tabela de destinos revisada em
+  `backups/PLANO-EVOLUCAO.md`.
+- **Desenho técnico consolidado** no `PLANO-EVOLUCAO.md` (Pendência 2):
+  **Opção B — segundo repositório restic independente** (reafirma o §12.4:
+  isolamento + restore independente); mesmas fontes/exclusões do local
+  (snapshot **consistente** do `lightnvr.db`, nunca banco ativo em voo);
+  retenção remota **igual à local 7/4/3**; credenciais de escopo mínimo fora
+  do Git e senha de repo **independente**; proteção contra exclusão
+  (credencial sem delete + Object Lock/versionamento/`append-only`, a testar
+  na ativação); orquestração prevista `backup-restic-offsite.{service,timer}`
+  espelhando o hardening local (**não ativada**); comportamento em falha
+  (off-site nunca mascara o local); monitoramento `backup_restic_offsite`
+  (**só na ativação**, sem condição falsa); **RPO/RTO off-site NÃO COMPROVADO**;
+  **checklist de ativação em 8 passos** (init → backup → check → restore remoto
+  `/tmp` → independência → units → health → commit).
+- **RPO/RTO**: ver §3 — RPO local 24 h / RTO serviço ~10 min (comprovados);
+  RTO máquina completa **1 dia útil (estimativa, não comprovado)**; **restore
+  remoto NÃO COMPROVADO** até existir destino.
+
+**A1 não é declarada concluída.** 3-2-1 só será declarada com cópia independente
+do host **e** restore remoto comprovado (§17/§18 do spec).
+
 ---
 
 ### Transição 31.4 → 31.5 (2026-10-07)

@@ -50,14 +50,18 @@ sha256sum -c /mnt/backup-usb/home-server-<stamp>.tar.gz.age.sha256
 ## Pendência 2 — Cópia off-site (fora do equipamento)
 
 **Situação:** não existe. A regra 3-2-1 continua não atendida.
-**Linha de base 2026-10-07:** backup **local** cifrado com restic operacional
-(`/var/backups/restic`, retenção 7/4/3, `restic check`, restore local validado).
-Falta o **destino off-site real** (Etapa 31.1/31.2).
+**Linha de base 2026-10-07 (medido na A1):** backup **local** cifrado com
+restic operacional (`/var/backups/restic`, retenção 7/4/3, `restic check`,
+restore local validado). Repositório local: **257 MiB em disco** (4 snapshots;
+último snapshot processa ~493 MiB; **+~17,5 MiB compactados/dia** de dados
+novos). Falta o **destino off-site real** (Etapas 31.1/31.2 e **A1** — spec
+`/tmp/contiinua11.txt`).
 
 ### Recomendação objetiva (Etapa 31.2, §4)
 
-Dado o volume estrutural do repositório restic (`~127 MiB`, ~240 MiB de dados
-brutos, cresce ~poucos MiB/dia) e o hardware limitado, a recomendação é o
+Dado o volume estrutural do repositório restic (**257 MiB em disco, 2026-10-07**;
+~493 MiB de dados processados no último snapshot; cresce **~17,5 MiB/dia**
+compactados — dedup) e o hardware limitado, a recomendação é o
 **destino externo mais simples compatível com restic**, nesta ordem de
 preferência:
 
@@ -98,16 +102,105 @@ segredos. O destino remoto recebe somente **dados cifrados pelo restic**
 |---|---|
 | **Destino recomendado** | SFTP em VPS pequena autorizada (mais controlável) OU B2/S3-compat (mais barato). **Recomendação separada da configuração**; nada foi ativado |
 | **Compatibilidade restic** | Versão instalada **0.18.0** suporta nativamente: **SFTP**, **B2**, **S3** (qualquer compatível), Swift, Azure, GCS, WebDAV e REST server — todas as opções da tabela são suportadas pela versão atual |
-| **Custo estimado / premissas** | Repo actual ~127 MiB (~240 MiB bruto): VPS US$ 3–6/mês; B2/R2 ≈ US$ 0,01/mês + egress. Premissa: tráfego diário pequeno (dedup; ~MiB/dia) |
-| **Capacidade necessária** | ≥ 2 GB livres no destino hoje; prever espaço para 7/4/3 futuros (repo cresce com `lightnvr.db`/HA ~dezenas de MiB/dia) |
+| **Custo estimado / premissas** | Repo local medido 2026-10-07: **257 MiB** em disco; ~17,5 MiB/dia compactados → ~0,5–0,75 GB/mês → ~6–9 GB/ano. VPS US$ 3–6/mês; B2 ≈ US$ 0,01/mês; R2/Wasabi ≈ US$ 0,06–0,15/mês + (R2 sem egress) |
+| **Capacidade necessária** | **≥ 2 GB hoje** (repo + snapshot `lightnvr.db` ~100 MiB); recomendar **≥ 10 GB** para as janelas 7/4/3 de ~1 ano |
 | **Autenticação** | Chave SSH dedicada (SFTP) ou access/secret key mínimo (B2/S3) — guardada fora do Git |
-| **Proteção contra exclusão acidental** | SFTP: snapshot/backup do vindouro VPS + permissões `append-only` do restic no servidor; B2: **Object Lock / versionamento**; S3: **versionamento** (retenção) — decidir na ativação, sem simular |
+| **Proteção contra exclusão acidental** | SFTP: usuário dedicado sem `rm` + modo `append-only` do restic no servidor; B2: **Object Lock / versionamento**; S3: **versionamento** — decidir e **testar na ativação** (sem simular) |
 | **Recuperação em máquina nova** | Critérios/fases do teste definidos em `REBUILD.md` §"Critérios do teste de recuperação independente" (13 itens, **PENDENTES**) |
 | **Informações que o operador precisa fornecer/autorizar** | Qual destino manter; quem autoriza custo mensal; credenciais reais do destino; decisão sobre senha do repo remoto (mesma distinta); habilitar/negar imutabilidade |
 
-> Estado: **recomendação APENAS** — nenhum endereço, bucket, conta ou chave
-> foi criado. O off-site permanece **BLOQUEADO** até o operador fornecer o
-> destino real (Etapa 31.1/31.2/31.3 não concluídas).
+> Estado: **recomendação + desenho técnico** (A1, 2026-10-07) — nenhum endereço,
+> bucket, conta ou chave foi criado. O off-site permanece **BLOQUEADO** até o
+> operador fornecer o **destino real + credenciais de escopo mínimo** (Etapas
+> 31.1/31.2/31.3 e A1 não concluídas). Não declarar 3-2-1 enquanto não existir
+> cópia independente do host **e** restore remoto comprovado.
+
+### Desenho técnico da A1 (spec `/tmp/contiinua11.txt`, 2026-10-07)
+
+Preparo seguro (não exige credenciais) — **nada foi ativado**. A implementação
+só avança quando o operador autorizar/destino real existir.
+
+**1. Arquitetura restic — Opção B (segundo repositório independente no destino
+remoto).** Reafirma a decisão da 31.2 (§12.4). Motivos: isolamento entre meios
+(corrupção/erro operacional não propagam), recuperação independente e
+simplicidade operacional. Opção A ("um repo, dois destinos") não existe como
+operação atômica no restic — equivaleria a dois backups; Opção C (`restic copy`
+local→remoto) preserva o histórico exato, mas adiciona passos e é igualmente
+segura — reservada como alternativa se o destino exigir.
+
+**2. Mesmas fontes e exclusões do local.** O off-site replica o MESMO padrão do
+`backup-restic.sh` local: paths críticos (`/etc/cron.d`,
+`/etc/systemd/system/…`, `/opt/docker`, `/opt/reports`, `/opt/scripts`,
+`/var/backups/lightnvr/lightnvr-*.db` [snapshot **consistente**]) com os mesmos
+`--exclude` (incl. `/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/`
+ativa). **Nunca** o `lightnvr.db` ativo em voo; gravações do NVR continuam
+excluídas. O snapshot válido é garantido pela orquestração 31.5/31.6/31.7
+(self-heal + validações) — o off-site **não** introduce fonte nova.
+
+**3. Credenciais (fora do Git).** Chave SSH dedicada (SFTP) ou access/secret
+key de escopo mínimo (B2/S3). Guardadas fora do Git (a definir: `secrets/` com
+permissão mínima ou equivalente), nunca em logs/args/README/CHANGELOG.
+**Senha do repo remoto**: optar por **independente da local**; recuperação
+documentada (papel/gestor) — sem isso, o repo remoto é inútil.
+
+**4. Retenção remota — igual à local (7 diários + 4 semanais + 3 mensais).**
+Custo desprezível neste volume (~6–9 GB/ano) e mantém janelas de restore
+equivalentes. `forget --prune` diário. Reavaliar apenas se o destino cobrar
+por operação/exclusão.
+
+**5. Proteção contra exclusão.** Preferir **credencial sem permissão de
+delete** entre host e destino (origem apenas grava/append + leitura para
+restore; chave destrutiva fora do host). Complementos por fornecedor na
+ativação e **testados** (não simulados): SFTP → usuário dedicado + modo
+`append-only` do restic; B2 → Object Lock/versionamento; S3 → versionamento.
+Não habilitar lock incompatível com `forget --prune` sem comprovar o fluxo.
+
+**6. Orquestração prevista (systemd, NÃO ativado).**
+```text
+05:29 snapshot LightNVR (consistente) → validação (31.5/31.6/31.7)
+05:37 restic LOCAL (backup-restic.service) → validação (restic check)
+05:47 restic OFF-SITE (backup-restic-offsite.service) → stamp de sucesso
+```
+O off-site **não substitui** o local. Units espelham o hardening do
+`backup-restic.service` (`NoNewPrivileges=yes`, `ProtectSystem=strict`,
+`ReadOnlyPaths` nas fontes, `ReadWritePaths` somente `log`/cache do repo
+remoto, `Nice=10`+`IOSchedulingClass=idle`+`CPUQuota`+`MemoryMax`,
+`Persistent=true` no timer). Esqueleto só será criado **na ativação**, com os
+paths reais (não copiar cegamente).
+
+**7. Comportamento em falha.**
+- Destino/Internet indisponível → local continua; off-site registra falha (nunca
+  mascara o local);
+- local falha → off-site **não** esconde (métricas separadas);
+- snapshot inválido → nenhum banco ativo é enviado (fail-safe do local já
+  protege o off-site);
+- credencial inválida → `exit != 0`, sem degradação silenciosa;
+- reboot / máquina desligada na janela → `Persistent=true` recupera a execução.
+
+**8. Monitoramento.** Na ativação, adicionar ao `health-check.sh` a condição
+`backup_restic_offsite` com stamp próprio (`backup-restic-offsite-last`),
+estados OK/WARN/CRIT por frescor (análogo ao local). **Não** criar condição
+falsa agora (não existe implementação); **não** rodar `restic check` pesado a
+cada 5 min (usar o check da própria execução).
+
+**9. RPO/RTO off-site: NÃO COMPROVADO.** RPO lógico será 24–26 h (mesmo do
+local) quando ativo; RTO de máquina completa ~1 dia útil (estimativa
+conservadora) — somente declarados após ensaio real de restore remoto (§17/§18
+do spec). Não inventar valores.
+
+**10. Checklist de ativação (executar na ordem, quando houver destino):**
+1. Destino + credenciais de escopo mínimo + autorização de custo;
+2. Repo restic remoto: `restic init` (senha independente, fora do Git);
+3. `restic backup` remoto (mesmas fontes/exclusões) → `restic check` remoto;
+4. **Restore remoto** para `/tmp/restore-offsite-test/` → conferir arquivos +
+   `quiet/igualdade`; LightNVR: `quick_check`/`integrity_check` (65 tabelas/
+   191 índices) — **sem** substituir banco de produção;
+5. **Teste de independência**: sem `/var/backups/restic` local, restore apenas
+   via destino remoto;
+6. Units `backup-restic-offsite.{service,timer}` + `Persistent=true` + hardening
+   → execução real → stamp;
+7. `health-check.sh` com `backup_restic_offsite` → auditoria → commit → push →
+   atualizar esta seção e o ROADMAP (A1 → 🟢).
 
 ---
 

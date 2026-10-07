@@ -74,12 +74,16 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
    execução **parcial**: só as units `backup-restic` versionadas em `systemd/`
    + hardening; o destino off-site **não** foi entregue). Motivo: hoje só existe
    backup local (cifrado com restic); queda física do host = perda total.
-   _Estado (2026-10-07): **A1 não concluído** — não existe destino off-site real
-   (declarado, não inventado). Entregues melhorias independentes: units
-   `backup-restic` versionadas em `systemd/` e hardening
-   (NoNewPrivileges, ReadWritePaths restrito, IOSchedulingClass=idle).
-   Executar quando houver **destino + credenciais** (VPS/S3/WebDAV/SFTP).
-   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.
+   _Estado (2026-10-07, Etapa A1 — spec `/tmp/contiinua11.txt`): **A1
+   BLOQUEADA (implementação)** — inspeção reiterada sem destino/credencial
+   (sem NFS/SMB/SSHFS, sem rclone, sem S3/B2/R2/Wasabi/VPS, sem chave de
+   backup; `secrets/` sem credencial). Entregues **recomendação atualizada +
+   desenho técnico (Opção B restic, retenção 7/4/3 igual, proteção contra
+   exclusão, units off-site previstas, monitoramento e checklist de ativação)**
+   em `backups/PLANO-EVOLUCAO.md` e `docs/stages/031-backup-offsite.md` §12.8.
+   Nada ativado (sem inventar credenciais). A1 só fecha com **destino real +
+   restore remoto comprovado**; 3-2-1 **não** é declarada antes disso._
+   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.8.
   2. **Etapa 32 — SSH por chave pública (pendência A2)** —
    desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
    em acesso administrativo.
