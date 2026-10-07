@@ -15,11 +15,15 @@
 #   - marca timestamp do ultimo sucesso p/ o health-check (monitoramento);
 #   - senha do repositorio em /var/backups/restic/.repo-password (600),
 #     nunca em logs e nunca no Git.
-#   - Etapa 31.5: o lightnvr.db NAO e mais copiado "em voo". A fonte do
-#     banco e o snapshot consistente gerado por lightnvr-db-snapshot.sh
-#     (/var/backups/lightnvr/). O backup abaixo valida a existencia de um
-#     snapshot RECENTE (stamp) e aborta (exit != 0) se ele nao existir —
-#     nao roda "como se tudo normal" com banco ausente/corrompido.
+#   - Etapa 31.5/31.6/31.7: o lightnvr.db ativo NAO e copiado "em voo". A
+#     fonte do banco e o snapshot consistente gerado por
+#     lightnvr-db-snapshot.sh (/var/backups/lightnvr/), que precisa passar
+#     pelas validacoes atuais (stamp recente <=26h, associacao stamp->arquivo,
+#     tamanho >= 1 MiB e magic header SQLite). Se o snapshot estiver ausente,
+#     invalido ou velho, este script tenta PRODUZIR um novo snapshot (self-heal,
+#     Etapa 31.6, ate 3 tentativas) e revalida; somente se o self-heal falhar ou
+#     nao gerar um snapshot valido o backup e abortado (exit != 0). NUNCA existe
+#     fallback para copiar o banco ativo em voo.
 #
 # Retencao/espaco: com dedup e blob pack, snapshots diarios crescem pouco;
 # o principal consumidor sao os snapshots do lightnvr.db (~95 MiB/dia).

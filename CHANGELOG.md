@@ -29,7 +29,14 @@ Mudanças mais recentes primeiro.
 - **Melhoria futura não bloqueadora** (Espec. §11): avaliar a relação entre o
   timestamp do nome do snapshot e o tempo de publicação caso a geração
   ultrapasse a janela de 600 s — **não corrigida nesta microetapa**.
-- Relatório: `/opt/reports/etapa-3171-contiinua9.md`.
+- **Microcorreção (spec `/tmp/contiinua10.txt`)**: comentário legado no
+  cabeçalho do `backup-restic.sh` que descrevia "aborta (exit != 0) se o
+  snapshot recente não existir" foi **alinhado ao comportamento vigente**
+  (self-heal desde a 31.6: gera e revalida; só aborta se não conseguir; banco
+  ativo nunca é fallback). Alteração **exclusivamente documental** — nenhuma
+  instrução executável modificada (`bash -n` OK).
+- Relatório: `/opt/reports/etapa-3171-contiinua9.md` (31.7.1) e
+  `/opt/reports/microcorrecao-contiinua10.md`.
 
 ## [Etapa 31.7] — 2026-10-07 — Endurecimento da validação do snapshot LightNVR + correção documental — CONCLUÍDA (off-site continua bloqueado)
 
