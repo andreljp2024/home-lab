@@ -276,6 +276,13 @@ Portainer, Cockpit (Etapa 16 §30).
     `ls -ld ~/.config/chromium-kiosk/Default/Local\ Storage/leveldb`; corrigir
     com `chown -R andreljp:andreljp .../leveldb`.
 
+> **Recuperação (Etapa 31.4):** todos os arquivos do console (unit, autologin,
+> `~/.xinitrc`, `~/.bash_profile`, `.fluxbox/*`, `/usr/local/bin/homelab-kiosk`,
+> `/usr/local/bin/homelab-display` + links, `/usr/local/sbin/homelab-kiosk-x11`)
+> estão **versionados no Git** em `host/` (ver `host/README.md` — instalação e
+> verificação). O perfil `~/.config/chromium-kiosk/` (credenciais + `localStorage`)
+> é **recriação manual** após rebuild.
+
 ## Não implementados (referência)
 
 - VPN: nenhuma instalada; acesso remoto apenas LAN.

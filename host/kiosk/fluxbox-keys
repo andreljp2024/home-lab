@@ -1,0 +1,35 @@
+# Etapa 29 - Atalhos do console local do Home Lab
+# (Ctrl+Alt+F1..F6 continua trocando para os terminais de texto - recuperacao)
+
+# Abre a Homepage em modo quiosque (traz o quiosque para frente).
+Control Alt h :Exec chromium --kiosk https://home.home.arpa/
+
+# Terminal de emergencia sobre o quiosque.
+Control Alt t :Exec xterm -fa Monospace -fs 12
+
+# Menu principal em qualquer contexto.
+Control Alt space :RootMenu
+
+# Encerra o quiosque (mantem a sessao grafica; use no menu para reiniciar).
+# `-x -f` casa a linha de comando INTEIRA com "/bin/sh /usr/local/bin/homelab-kiosk".
+# Nao usar `pkill -f homelab-kiosk` (sem colchetes): o proprio shell que executa o
+# comando cita o caminho e se auto-mata, matando o atalho antes dele terminar.
+# O padrao entre colchetes tambem nao resolve, porque o resto da linha de comando
+# (`nohup /usr/local/bin/homelab-kiosk ...`) ainda casa sem colchetes.
+# `pkill -x chromium` e obrigatorio: matar so o launcher deixa o Chromium orfao
+# (ppid=1) segurando o lock do profile, e o quiosque novo entra em laco com
+# "Opening in existing browser session". O -x casa o NOME do processo, entao nao
+# ha risco de o proprio shell se matar.
+Control Alt k :Exec pkill -x -f "/bin/sh /usr/local/bin/homelab-kiosk" ; pkill -x chromium
+
+# Etapa 30 - orientacao do painel interno (0/90/180/270 graus).
+# Ctrl+Alt+2 = 180 = notebook fisicamente de cabeca para baixo.
+Control Alt 0 :ExecCommand /usr/local/bin/homelab-display-normal
+Control Alt 1 :ExecCommand /usr/local/bin/homelab-display-90
+Control Alt 2 :ExecCommand /usr/local/bin/homelab-display-180
+Control Alt 3 :ExecCommand /usr/local/bin/homelab-display-270
+
+# Alternar janelas e reiniciar/encerrar o gerenciador de janelas.
+Control Alt Tab :NextWindow
+Control Alt r :Restart
+Control Alt q :Exit

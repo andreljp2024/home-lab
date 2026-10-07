@@ -4,6 +4,44 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.4] — 2026-10-07 — Fechamento das lacunas de recuperação, kiosk, scripts de host e consistência do runbook — CONCLUÍDA (off-site continua bloqueado)
+
+- **Objetivo**: auditar e fechar as lacunas encontradas na 31.3 sem criar o
+  off-site (spec `/tmp/contiinua5.txt`); eliminar falsas garantias.
+- **`host/` versionado no Git** — estado do host que na 31.3 não tinha fonte
+  nenhuma: kiosk (`homelab-kiosk.service`, `getty@tty1…/autologin.conf`,
+  `homelab-kiosk-x11`, `~/.xinitrc`, `~/.bash_profile`, `.fluxbox/*`,
+  `homelab-kiosk`, `homelab-display`+9 symlinks) e `/usr/local/sbin`
+  (`net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh`).
+  16 arquivos **byte-a-byte iguais** ao host (`cmp`), sem secrets, com
+  instalação/verificação em `host/README.md`. **Instalação em host novo NÃO
+  TESTADA** (🟡). Perfil `~/.config/chromium-kiosk/` e CA do host =
+  recriação manual (nunca versionar).
+- **`REBUILD.md`**: seção "Em uma máquina nova" com as **7 perguntas** (§11);
+  **matriz final de recuperação** (23 linhas, §13) e **classificação
+  🟢/🟡/🟠/🔴** (§14). Kiosk e scripts migraram de "recriação manual" para
+  "Git `host/` (🟡)".
+- **`RECOVERY.md`**: "Fontes por tipo" + §13 atualizados (kiosk/scripts → Git;
+  perfil/CA manual; `lightnvr.db` **NÃO TESTADO**; off-site BLOQUEADO).
+- **`stacks/lightnvr/README.md`**: seção **"Banco de dados"** — diagnóstico do
+  `lightnvr.db` (SQLite/WAL ~94 MiB, sem snapshot consistente, restore nunca
+  ensaiado) + proposta A/B documentada, **sem implementação** (per spec §7/§16).
+- **`docs/stages/031` §12.7**: estado da 31.4 + diagnóstico/proposta LightNVR.
+- **`README-DOCUMENTATION.md`**: etapas 31.1–31.4 + `host/` no índice +
+  pendências descobertas (LightNVR, instalação do host NÃO testada).
+- **`ROADMAP.md`**: linha 31.4.
+- **Achado F8**: `net-apply-254.sh` referencia um `net-rollback.timer` ausente
+  no host (rollback real = chamada direta). Registrado em `host/README.md` —
+  rede não foi alterada (proibido pelo spec).
+- **Inventário systemd (revisado)**: 9 units custom + 2 drop-ins
+  (`docker.service.d`, `getty@tty1.service.d`); nenhuma nova unit foi criada.
+  `net-rollback.{service,timer}` **não existem** (não inventar).
+- **Testes (F15)**: `check-secrets.sh` OK; `bash -n` dos scripts; `cmp`
+  byte-a-byte dos 16 arquivos `host/`; `systemd-analyze verify` das units
+  instaladas; `docker compose config -q` das stacks; health-check único CRIT
+  = `cpu_load` (pré-existente, Etapa 35).
+- Commit/push: ver `git log`.
+
 ## [Etapa 31.3] — 2026-10-07 — Correção do runbook, auditoria das fontes de backup e preparação do off-site — CONCLUÍDA (off-site contínua bloqueado)
 
 - **Objetivo**: auditoria corretiva da recuperação sem declarar concluído o

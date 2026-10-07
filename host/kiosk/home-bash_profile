@@ -1,0 +1,15 @@
+# Etapa 29 - Console local do Home Lab
+# Mantem o comportamento padrao do ~/.profile.
+if [ -f "$HOME/.profile" ]; then
+    . "$HOME/.profile"
+fi
+
+# Ao entrar pela tty1 (console fisico) sem sessao grafica, sobe o quiosque.
+# Logins por SSH (pts/*) e demais terminais NAO sao afetados.
+# Desde 2026-10-06 o getty@tty1 faz autologin (drop-in autologin.conf); este
+# startx e o caminho normal do boot. A guarda so recorre a ele se nao houver
+# X ativo em :0 (ex.: unit homelab-kiosk.service iniciada manualmente).
+if [ -z "${DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ] &&
+   ! pgrep -f '^/usr/lib/xorg/Xorg .* :0( |$)' >/dev/null 2>&1; then
+    exec startx
+fi

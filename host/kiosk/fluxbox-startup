@@ -1,0 +1,34 @@
+#!/bin/sh
+# Etapa 29 - Console local do Home Lab
+# Executado pelo startfluxbox. Sobe o Fluxbox e, quando o WM estiver
+# pronto, lanca o Chromium em modo quiosque para a Homepage.
+
+# Fundo de tela sobrio (evita flash branco antes do quiosque).
+xsetroot -solid "#0f141a" 2>/dev/null
+
+# Economia de tela SEM suspender o sistema:
+#   - nao apaga a tela por inatividade do servidor de video,
+#   - desliga o display (DPMS) apos 15 min para poupar o painel.
+xset s off
+xset -dpms
+xset dpms 0 0 900
+
+# Etapa 30 - reaplica o perfil de video salvo (rotacao e/ou monitor externo).
+# Seguro quando nao ha monitor externo: cai para o painel do notebook.
+/usr/local/bin/homelab-display restore >/dev/null 2>&1 || true
+
+# Aguarda o Fluxbox publicar _NET_SUPPORTING_WM_CHECK e entao inicia o
+# quiosque. Roda em segundo plano; o fluxbox assume o primeiro plano.
+(
+    i=0
+    while [ "$i" -lt 120 ]; do
+        if xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window'; then
+            break
+        fi
+        i=$((i + 1))
+        sleep 0.25
+    done
+    exec /usr/local/bin/homelab-kiosk
+) >/dev/null 2>&1 &
+
+exec fluxbox

@@ -197,12 +197,23 @@ modo `600`, com retenção de 5):
 | Home Assistant | `/opt/docker/scripts/backup-homeassistant.sh` | `/opt/docker/backups/homeassistant/` |
 | Mosquitto      | `/opt/docker/scripts/backup-mosquitto.sh`      | `/opt/docker/backups/mosquitto/` |
 | ESPHome        | `/opt/docker/scripts/backup-esphome.sh`        | `/opt/docker/backups/esphome/` |
+| Uptime Kuma    | `/opt/docker/scripts/backup-uptime-kuma.sh`    | `/opt/docker/backups/uptime-kuma/` |
+| Homepage       | (backup interno do app)                        | `/opt/docker/backups/homepage/` |
 
-Crons existentes: 04:23 (HA/Mosquitto) e 04:33 (ESPHome).
+Crons existentes: 04:23 (HA/Mosquitto), 04:33 (ESPHome), 04:43 (Uptime Kuma)
+e 04:53 (sistema).
 O backup consolidado (`backup-home-server.sh`) **inclui** esses dados no
 arquivo principal, então é possível reduzir a frequência dos backups por
 serviço — avaliar quando a automação principal for criada. Não remover
 os scripts: servem de restauração rápida por serviço.
+
+> **Lacuna registrada (Etapa 31.4):** o **LightNVR segue sem backup de banco
+> consistente** — o restic captura o `lightnvr.db` (SQLite/WAL) como arquivo em
+> voo. Proposta A/B (snapshot online via `sqlite3 .backup` em imagem Docker, ou
+> cópia fria com `docker stop` curto) documentada em `stacks/lightnvr/README.md`
+> e `docs/stages/031` §12.7 — **não implementada** (requer aprovação). Ao
+> padronizar os backups por serviço, incluir o LightNVR neste padrão
+> (`backups/lightnvr/`).
 
 ---
 

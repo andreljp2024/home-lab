@@ -336,3 +336,66 @@ requer aprovação (toca rotina ativa) e será avaliada em etapa própria.
   `bash -n` dos scripts, `systemd-analyze verify` e `docker compose config`
   das stacks OK; health-check: único CRIT = `cpu_load` pré-existente do kiosk.
 - Commit/push: ver `CHANGELOG.md` Etapa 31.3.
+
+### 12.7 Etapa 31.4 (spec `contiinua5`) — 2026-10-07 — fechamento das lacunas de recuperação
+
+**Status: CONCLUÍDA** (fechamento das lacunas kiosk + `/usr/local/sbin` via
+versionamento declarativo; diagnóstico do `lightnvr.db`; **off-site segue
+BLOQUEADO/NÃO IMPLEMENTADO**). Nenhum destino/credencial criado; nenhuma
+alteração operacional ao LightNVR, rede, SSH ou firewall.
+
+**O que fechou (Etapa 31.4):**
+
+- **`host/` versionado no Git** — representação byte-a-byte (`cmp`) do estado
+  do host que na 31.3 era **NENHUMA**: kiosk (unit `homelab-kiosk.service`,
+  autologin `getty@tty1…`, `homelab-kiosk-x11`, `~/.xinitrc`, `~/.bash_profile`,
+  `.fluxbox/*`, `homelab-kiosk`, `homelab-display` + links) e `/usr/local/sbin`
+  (`net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh`).
+  Sem secrets; perfil `~/.config/chromium-kiosk/` e CA do host ficam como
+  **recriação manual** (nunca versionar). Instalação documentada em
+  `host/README.md` (**NÃO TESTADA** de ponta a ponta → 🟡).
+- **`REBUILD.md`**: respostas às 7 perguntas "Em uma máquina nova" + **matriz
+  final de recuperação** (23 linhas com Git×restic×legado×tar×recriação×testado)
+  + **classificação de recuperação** 🟢/🟡/🟠/🔴.
+- **`RECOVERY.md`**: "Fontes por tipo" e §13 atualizados (kiosk/scripts agora
+  Git; perfil/CA manual; LightNVR NÃO TESTADO; off-site BLOQUEADO).
+- **`stacks/lightnvr/README.md`**: seção "Banco de dados" (diagnóstico).
+- **`README-DOCUMENTATION.md`**, **CHANGELOG.md**, **ROADMAP.md**: atualizados.
+
+**Diagnóstico LightNVR (sem implementar rotina — per spec §7/§16):**
+
+- `lightnvr.db`: SQLite, 94 654 464 B (~94 MiB), **WAL ativo** (`-wal` ~4,7 MiB
+  e `-shm` ao lado; mtime mudando continuamente — metadados de gravação).
+- Ausência de `sqlite3` no host; o LightNVR **não** expõe API de backup
+  consistente conhecida (o dir `lightnvr.db.backups/*.sqlite3` parou de receber
+  arquivos em 2026-10-03 04:55 — não depender dele).
+- **Estado**: o restic captura uma **cópia de arquivo em voo** (WAL), não um
+  **backup consistente**; restore **jamais ensaiado**. Diferença explícita
+  "arquivo copiado" × "backup consistente" registrada.
+- **Proposta (não implementada — requer aprovação):** rotina de snapshot
+  consistente do `lightnvr.db`:
+  - **A — sem parada:** solução online via imagem Docker com `sqlite3`
+    (ou instalação do pacote no host) executando `.backup`/`VACUUM INTO`
+    contra o db em WAL (leitura apenas).
+  - **B — com parada (janela segura confirmada):** `docker stop lightnvr` →
+    cópia fria (`cp`; WAL já checkpointeado no close) → `docker start`.
+    Impacto: gravação de vídeo pausa ~segundos; risco: nenhum ao db.
+  - Critério de sucesso: marcador `PRAGMA integrity_check` = ok **e**
+    `.backup` limpo (sem `-wal` residual); teste de restore em `/tmp` com o
+    container parado. Rollback: rotina nova só *copia*; nunca altera o db ativo.
+  - **NÃO EXECUTADO nesta etapa** (permitido apenas diagnóstico/spec §16).
+- Registrado em `REBUILD.md` (matriz 🔴), `RECOVERY.md` (§13 NÃO TESTADO) e
+  `stacks/lightnvr/README.md`.
+
+**Achado de consistência (F8):** `net-apply-254.sh` referencia um
+`net-rollback.timer` que **não existe** no host (`systemctl` → not-found; o
+rollback atual é a chamada direta a `net-rollback-254.sh`). Registrado em
+`host/README.md` — sem alteração de rede nesta etapa (proibida pelo spec).
+
+**Validações (F15):** `check-secrets.sh` OK; `bash -n`; `cmp` byte-a-byte dos
+16 arquivos `host/` × host; `systemd-analyze verify`; `docker compose config -q`.
+Único CRIT de saúde: `cpu_load` pré-existente (Etapa 35). Commit/push:
+`CHANGELOG.md` Etapa 31.4.
+
+**Pendência que permanece (fora do escopo):** **off-site** (A1) — BLOQUEADO;
+a próxima etapa será definida a partir desta auditoria (não iniciar aqui).

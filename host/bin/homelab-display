@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+#
+# homelab-display - perfis de video do console local do Home Lab (Etapa 30).
+#
+# Uso:
+#   homelab-display <perfil>          (engine)
+#   homelab-display-<perfil>          (atalhos por symlink)
+#   homelab-display status | restore
+#
+# Perfis:
+#   normal    0 graus (paisagem) no painel interno
+#   90        painel interno a 90 graus  (xrandr --rotate left)
+#   180       painel interno a 180 graus (invertido; notebook de cabeca p/ baixo)
+#   270       painel interno a 270 graus (xrandr --rotate right)
+#   notebook  somente o painel interno, normal (desliga monitor externo)
+#   hdmi      somente o monitor externo (painel interno desligado)
+#   extend    painel interno + monitor externo a direita
+#   mirror    mesma imagem nos dois (usa modo comum)
+#   status    outputs/modemos detectados e perfil salvo
+#   restore   reaplica o perfil salvo (usado no autostart)
+#
+# Os nomes de output NAO sao fixos: sao descobertos via xrandr. Nao altera
+# Docker, servicos, rede, firewall ou armazenamento. Totalmente reversivel.
+set -uo pipefail
+
+PROFILE_FILE="${HOME:-/home/andreljp}/.config/homelab-display.profile"
+
+err()  { printf 'display: ERRO: %s\n' "$*" >&2; }
+info() { printf 'display: %s\n' "$*"; }
+die()  { err "$*"; exit 1; }
+
+need_x() {
+  [ -n "${DISPLAY:-}" ] || die "DISPLAY nao definido (execute dentro da sessao grafica)."
+  command -v xrandr >/dev/null 2>&1 || die "xrandr nao encontrado (pacote x11-xserver-utils)."
+  xrandr --query >/dev/null 2>&1 || die "sem resposta do servidor X em DISPLAY=$DISPLAY."
+}
+
+connected_outputs() { xrandr --query | awk '/^[^ ]/ && $2=="connected" {print $1}'; }
+
+internal_output() {
+  local o
+  for o in $(connected_outputs); do
+    case "$o" in
+      LVDS*|eDP*|DSI*) printf '%s\n' "$o"; return 0;;
+    esac
+  done
+  awk '/ connected primary / {print $1; exit}' < <(xrandr --query)
+}
+
+external_output() {
+  local o
+  for o in $(connected_outputs); do
+    case "$o" in
+      HDMI*|DP*|VGA*|DVI*) printf '%s\n' "$o"; return 0;;
+    esac
+  done
+  return 1
+}
+
+modes_of() {
+  xrandr --query | awk -v want="$1" '
+    /^[^ ]/ { inout = ($1==want); next }
+    inout && $1 ~ /^[0-9]+x[0-9]+$/ { print $1 }
+  ' | awk '!seen[$0]++'
+}
+
+common_mode() {
+  local a="$1" b="$2" m
+  while read -r m; do
+    [ -n "$m" ] || continue
+    if modes_of "$b" | grep -qx -- "$m"; then printf '%s\n' "$m"; return 0; fi
+  done < <(modes_of "$a")
+  return 1
+}
+
+save_profile() {
+  mkdir -p -- "$(dirname -- "$PROFILE_FILE")" 2>/dev/null || true
+  printf '%s\n' "$1" > "$PROFILE_FILE" 2>/dev/null || true
+}
+saved_profile() { cat "$PROFILE_FILE" 2>/dev/null || printf 'normal\n'; }
+
+rotate_internal() {
+  local rot="$1" prof="$2" int
+  int="$(internal_output)"; [ -n "$int" ] || die "output interno nao encontrado."
+  xrandr --output "$int" --rotate "$rot" \
+    || die "falha ao aplicar rotacao '$rot' em $int."
+  save_profile "$prof"
+  info "$int -> '$rot' (perfil $prof)."
+}
+
+profile_normal() { rotate_internal normal   normal; }
+profile_90()     { rotate_internal left     90; }
+profile_180()    { rotate_internal inverted 180; }
+profile_270()    { rotate_internal right    270; }
+
+profile_notebook() {
+  local int ext
+  int="$(internal_output)"; [ -n "$int" ] || die "output interno nao encontrado."
+  xrandr --output "$int" --auto --primary --rotate normal \
+    || die "falha ao ativar painel interno $int."
+  ext="$(external_output 2>/dev/null || true)"
+  [ -n "$ext" ] && xrandr --output "$ext" --off
+  save_profile notebook
+  info "notebook: $int normal${ext:+; $ext desligado}."
+}
+
+profile_hdmi() {
+  local int ext
+  ext="$(external_output)" || die "nenhum monitor externo conectado (HDMI/DP/VGA)."
+  int="$(internal_output || true)"
+  xrandr --output "$ext" --auto --primary || die "falha ao ativar $ext."
+  [ -n "$int" ] && xrandr --output "$int" --off
+  save_profile hdmi
+  info "hdmi: somente $ext."
+}
+
+profile_extend() {
+  local int ext
+  ext="$(external_output)" || die "nenhum monitor externo conectado (HDMI/DP/VGA)."
+  int="$(internal_output)" || die "output interno nao encontrado."
+  xrandr --output "$int" --auto --primary --rotate normal \
+    || die "falha ao ativar $int."
+  xrandr --output "$ext" --auto --right-of "$int" \
+    || die "falha ao estender para $ext."
+  save_profile extend
+  info "extend: $int + $ext (direita)."
+}
+
+profile_mirror() {
+  local int ext mode
+  ext="$(external_output)" || die "nenhum monitor externo conectado (HDMI/DP/VGA)."
+  int="$(internal_output)" || die "output interno nao encontrado."
+  mode="$(common_mode "$int" "$ext")" \
+    || die "sem modo comum entre $int e $ext (mirror nao suportado pelo hardware)."
+  xrandr --output "$int" --mode "$mode" --primary --rotate normal \
+         --output "$ext" --same-as "$int" --mode "$mode" \
+    || die "falha ao espelhar $int e $ext em $mode."
+  save_profile mirror
+  info "mirror: $int + $ext em $mode."
+}
+
+_needs_ext() {
+  if external_output >/dev/null 2>&1; then "$1"; else
+    info "externo ausente; usando notebook."
+    profile_notebook
+  fi
+}
+
+profile_restore() {
+  local p; p="$(saved_profile)"
+  info "restaurando perfil salvo: $p"
+  case "$p" in
+    normal)      profile_normal;;
+    90)          profile_90;;
+    180)         profile_180;;
+    270)         profile_270;;
+    notebook)    profile_notebook;;
+    hdmi)        _needs_ext profile_hdmi;;
+    extend)      _needs_ext profile_extend;;
+    mirror)      _needs_ext profile_mirror;;
+    *)           profile_normal;;
+  esac
+}
+
+show_status() {
+  local int ext
+  echo "DISPLAY=${DISPLAY:-?}  sessao=${XDG_SESSION_TYPE:-?}"
+  echo "outputs:"
+  xrandr --query | awk '/^[^ ]/ {printf "  %-10s %s\n", $1, $2}'
+  int="$(internal_output || true)"; ext="$(external_output 2>/dev/null || true)"
+  echo "interno : ${int:-<nenhum>}"
+  echo "externo : ${ext:-<nenhum conectado>}"
+  echo "salvo   : $(saved_profile)"
+}
+
+base="$(basename -- "$0")"
+case "$base" in
+  homelab-display-normal)   cmd=normal;;
+  homelab-display-90)       cmd=90;;
+  homelab-display-180)      cmd=180;;
+  homelab-display-270)      cmd=270;;
+  homelab-display-notebook) cmd=notebook;;
+  homelab-display-hdmi)     cmd=hdmi;;
+  homelab-display-extend)   cmd=extend;;
+  homelab-display-mirror)   cmd=mirror;;
+  homelab-display)          cmd="${1:-status}";;
+  *)                        cmd="${1:-status}";;
+esac
+
+need_x
+case "$cmd" in
+  normal|0)      profile_normal;;
+  90|left)       profile_90;;
+  180|inverted)  profile_180;;
+  270|right)     profile_270;;
+  notebook)      profile_notebook;;
+  hdmi)          profile_hdmi;;
+  extend|extended) profile_extend;;
+  mirror)        profile_mirror;;
+  restore|auto)  profile_restore;;
+  status|query)  show_status;;
+  *) die "perfil desconhecido: '$cmd' (normal|90|180|270|notebook|hdmi|extend|mirror|status|restore).";;
+esac

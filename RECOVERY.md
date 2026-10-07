@@ -66,13 +66,21 @@ RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
   `grub`, `logrotate`, `lvm`): **SÓ no tar legado**
   (`backups/system/home-server-*.tar.gz` → `system/etc/`). Não estão no restic.
 - **Units do `backup-restic`**: **Git** (`/opt/docker/systemd/`, Etapa 31.1).
-- **NÃO existem em backup algum** (recriação manual — Lacunas 31.3):
-  `homelab-kiosk.service`, `/usr/local/sbin/homelab-kiosk-x11`,
-  `/etc/systemd/system/getty@tty1.service.d/autologin.conf`,
-  `/usr/local/sbin/net-apply-254.sh`, `net-rollback-254.sh`,
-  `homelab-keyless-root.sh`.
-- **LightNVR**: não há tar por serviço consistente — restaurar
-  `data/lightnvr/` do restic e **validar o banco** após o rebuild (Lacuna 31.3).
+- **Estado do host (kiosk + `/usr/local/sbin`)**: **Git `host/`** (Etapa 31.4 —
+  ver `host/README.md`): `homelab-kiosk.service`, `homelab-kiosk-x11`,
+  `getty@tty1.service.d/autologin.conf`, `~/.xinitrc`, `~/.bash_profile`,
+  `.fluxbox/*`, `homelab-kiosk`, `homelab-display`(+links),
+  `net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh`.
+  → Instalação **em host novo NÃO TESTADO** (ver §13).
+- **Perfil do Chromium do kiosk** (`~/.config/chromium-kiosk/`): **recriação
+  manual** (contém BasicAuth/ordem da grade — nunca versionar).
+- **CA do host** (`/usr/local/share/ca-certificates/home.arpa.crt`): derivar de
+  `/opt/docker/certs/local/home.arpa.crt` (restic) + `update-ca-certificates`.
+- **LightNVR**: não há tar por serviço **consistente**; o restic captura o
+  `lightnvr.db` (SQLite, **WAL em voo**, ~94 MiB) como **arquivo** — restaurar
+  e **validar o banco** após o rebuild. Diagnóstico + proposta da 31.4:
+  **sem implementação** (ver `stacks/lightnvr/README.md` e `docs/stages/031`
+  §12.7). Restore do db **nunca ensaiado** → **NÃO TESTADO**.
 
 ---
 
@@ -283,11 +291,20 @@ servidor VPN e validar o túnel — ainda **sem** recuperação automatizada.
 
 - Falha física do SSD de sistema (LUKS/LVM): reconstrução manual (§ RECONSTRUCTION.md).
 - Falha do HD do NVR: sem redundância; perda das gravações.
-- Backup off-site ausente (pendência **A1**): um evento no local perde os dados.
+- Backup off-site ausente (pendência **A1**): um evento no local perde os dados
+  (**OFF-SITE = BLOQUEADO / NÃO IMPLEMENTADO**).
 - SSH somente por senha (pendência **A2**): sem chave, sem 2º fator.
-- **Console local (kiosk)** e **scripts `/usr/local/sbin`**: não cobertos por
-  nenhum backup (recriação manual — Lacunas 31.3).
-- **`lightnvr.db`**: sem snapshot consistente por serviço (só cópia WAL no
-  restic); validar banco após rebuild.
+- **Estado do host** (`host/` — kiosk + `/usr/local/sbin`): **versionado no Git
+  desde a Etapa 31.4**, mas a **instalação em host novo é NÃO TESTADA**
+  (procedimento em `host/README.md`).
+- **`lightnvr.db`**: sem snapshot consistente por serviço (restic captura o
+  **arquivo** WAL em voo). O restore do db **jamais foi ensaiado** →
+  **NÃO TESTADO** (diagnóstico + proposta na 31.4, sem implementação).
+- Perfil do Chromium do kiosk: **recriação manual** (BasicAuth + ordem da grade).
 - `cam-02` (.14) em lockout: requer probe RTSP manual.
 - Canal externo de alertas: não configurado (local-only).
+
+> Itens **PROCEDIMENTO DOCUMENTADO — SEM EVIDÊNCIA DE EXECUÇÃO**: fluxo de
+> "máquina nova a partir do off-site" (`REBUILD.md`), instalação do estado do
+> host (`host/README.md`) e rotina futura de snapshot consistente do
+> `lightnvr.db` (proposta — não executada).

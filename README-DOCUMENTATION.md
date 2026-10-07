@@ -21,6 +21,8 @@ atualizado ao criar/remover documentos.
   | Etapa 31 (backup cifrado) | `docs/stages/031-backup-offsite.md` |
   | Etapa 31.1 (units versionadas + off-site pendente) | `docs/stages/031-backup-offsite.md` §12; `systemd/README.md` |
   | Etapa 31.2 (recomendação de destino + nível de comprovação — BLOQUEADA) | `docs/stages/031-backup-offsite.md` §12.5; `backups/PLANO-EVOLUCAO.md` |
+  | Etapa 31.3 (correção do runbook + lacunas — CONCLUÍDA) | `docs/stages/031-backup-offsite.md` §12.6 |
+  | Etapa 31.4 (fechamento das lacunas + estado do host versionado) | `docs/stages/031-backup-offsite.md` §12.7; `host/README.md` |
   | Estrutura docs/ | `docs/README.md` |
 
 ## Operação
@@ -66,6 +68,7 @@ atualizado ao criar/remover documentos.
   | `backups/PLANO-EVOLUCAO.md` | Plano de evolução |
   | `backups/system/recovery/RECONSTRUCTION.md` | Reconstrução detalhada |
   | `backups/system/recovery/README.md` | Recuperação de sistema |
+  | `host/README.md` | Estado do host versionado (kiosk + `/usr/local/sbin`) — Etapa 31.4 |
   | `config/automation/homeassistant/AUTOMATIONS.md` | Preparação de automações do HA |
   | `docs/stages/031-backup-offsite.md` | Estratégia Restic (Etapa 31) + RPO/RTO + pendência off-site + estado 31.1 |
 
@@ -95,6 +98,12 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
   relatório `/opt/reports/postboot-9b7849de.txt` deu OK. A checagem agora é
   automática a cada boot (`postboot-validate.service`).
 - Canal externo de alertas (Telegram/SMTP) — sem credenciais.
+- **Snapshot consistente do `lightnvr.db`** — **proposta da Etapa 31.4, NÃO
+  implementada** (SQLite/WAL ~94 MiB; restic captura arquivo em voo). Ver
+  `stacks/lightnvr/README.md` e `docs/stages/031` §12.7.
+- **Instalação do estado do host (`host/`) em máquina nova** — versionado
+  (fechou as lacunas kiosk/`/usr/local/sbin` da 31.3), mas o procedimento de
+  instalação **NÃO foi testado** (🟡).
 - Descoberta ONVIF periódica **quebrada upstream** no LightNVR 0.42.9 — usar o
   botão "Discover" da UI.
 - Folga do HD do NVR **resolvida em 2026-10-05**: retenção de 3 → 2 dias levou o
