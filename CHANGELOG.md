@@ -4,6 +4,49 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.6] — 2026-10-07 — Hardening da orquestração do backup LightNVR — CONCLUÍDA (off-site continua bloqueado)
+
+- **Objetivo**: fechar as ressalvas de orquestração/tratamento de erro/documentação
+  da auditoria da Etapa 31.5 (spec `/tmp/contiinua7.txt`) — **sem redo** da solução.
+- **Orquestração — Opção C (self-heal)**: `backup-restic.sh` valida o stamp e a
+  presença de snapshot (≤ **26 h**) e, se ausente/velho, **gera** o snapshot
+  (`lightnvr-db-snapshot.sh`, até 3 tentativas) antes do backup; só **aborta**
+  (`exit 1`) se não conseguir — fail-safe mantido (nunca copia banco em voo).
+  `BACKUP_RESTIC_NO_SELFHEAL=1` desativa (testes). Decisão A/B/C/D documentada
+  em `docs/stages/031.5-lightnvr-db-backup.md` §13 (B duplicaria I/O todo dia;
+  A não resolve "aborte à toa"; D acopla monitoramento). Timers seguem
+  **independentes** — o 05:29 vira produtor **preemptivo** do fluxo normal.
+- **`backup-restic.service`**: `ReadWritePaths` += `/var/backups/lightnvr` +
+  `/var/log/lightnvr-db-snapshot.log` (self-heal roda o snapshooter dentro do
+  sandbox `ProtectSystem=strict`). Units instaladas; `daemon-reload`;
+  `systemd-analyze verify` OK; host ↔ repo byte-idêntico.
+- **`lightnvr-db-snapshot.sh` (hardening)**: `if ! cmd; then exit 1; fi` nos
+  pontos críticos; **espaço ≥ 200 MiB** (`df`); **stamp só após sucesso**
+  (atômico tmp+`mv`+**leitura de volta**); conferência `chmod 600` + arquivo
+  não vazio; overrides de teste **`LNS_DB/SNAP_DIR/STAMP/LOG/LOCK/RET`**.
+- **`health-check.sh`**: snapshot antigo `<1 MiB` **ou** sem **magic header
+  SQLite** (16 bytes) → **CRIT "snapshot inválido"**; relatório mostra o arquivo
+  mais recente (nome/tamanho/perm). Deep `integrity_check` continua só no
+  snapshooter (não a cada 5 min).
+- **Documentação corrigida**: **não existe `lightnvr.service`** — restore usa
+  **`docker stop lightnvr`**; permissões do db verificadas (`root:root` **755**,
+  container roda como root); RPO 26 h com semântica explícita (§13); restore
+  funcional do container registrado como **🟡 NÃO TESTADO** (§14); matriz de
+  recuperação (🟢/🟡/🔴) em §15.
+- **Prova real (evidência)**: falhas controladas (banco ausente/corrompido →
+  `exit 1`, sem stamp, snapshot válido anterior intacto); sucesso → stamp ==
+  agora, `perm=600`, `integrity=ok`, retenção correta; self-heal **interativo**
+  e **via `systemctl start backup-restic.service`** (sandbox) → restic
+  `452be2f8` e `8ce4f457`, `exit 0`, stamp fresco; abort com
+  `BACKUP_RESTIC_NO_SELFHEAL=1` → `exit 1`; restore via restic →
+  `integrity_check=ok` (65 tabelas/191 índices); `restic check` sem erros;
+  health-check `[OK] Snapshot lightnvr.db`.
+- **Docs**: `docs/stages/031.5-lightnvr-db-backup.md` (§7/§13/§14/§15),
+  `REBUILD.md`, `RECOVERY.md`, `README-DOCUMENTATION.md`, `ROADMAP.md`,
+  `CHANGELOG.md`, `systemd/README.md`, `stacks/lightnvr/README.md`, `AGENTS.md`.
+- Relatório: `/opt/reports/etapa-316-contiinua7.md`. Off-site (A1) **continua
+  bloqueado**; não iniciar Etapa 32/33/35 sem nova autorização.
+
 ## [Etapa 31.5] — 2026-10-07 — Backup consistente e recuperação do LightNVR DB — CONCLUÍDA (off-site continua bloqueado)
 
 - **Objetivo**: eliminar a cópia "em voo" (WAL) do `lightnvr.db` e entregar

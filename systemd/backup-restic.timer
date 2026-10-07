@@ -5,6 +5,8 @@ After=homelab-health.timer
 [Timer]
 # 04:53 termina o ultimo cron de backup do sistema; 05:37 evita sobrepor
 # qualquer batch noturno e mantem a janela silenciosa do kiosk.
+# Etapa 31.6: o restic é independente do horario do snapshot — se o snapshot
+# estiver ausente/velho, backup-restic.service gera um (self-heal) antes do backup.
 OnCalendar=*-*-* 05:37:00
 Persistent=true
 RandomizedDelaySec=180

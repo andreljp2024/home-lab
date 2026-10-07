@@ -176,7 +176,7 @@ servidor sem alterar os assets embutidos na imagem (prática **não** adotada).
 - **Gravações NÃO são backup** — são retenção operacional no HD. Preservação de
   evidências exigiria política específica futura. Nunca copiar 1 TB para o SSD.
 
-## Banco de dados (`lightnvr.db`) — implementado (Etapa 31.5, §31.5)
+## Banco de dados (`lightnvr.db`) — implementado (Etapa 31.5/31.6, §31.5/§31.6)
 
 - **Localização real:** `/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/lightnvr.db`.
 - **Formato:** SQLite, **modo WAL** (`wal_autocheckpoint=1000`, `page_size=4096`,
@@ -187,13 +187,20 @@ servidor sem alterar os assets embutidos na imagem (prática **não** adotada).
   voo**. A Etapa 31.5 criou o snapshot consistente via **SQLite Online Backup
   API**: `/opt/docker/scripts/lightnvr-db-snapshot.sh` produz
   `/var/backups/lightnvr/lightnvr-<ts>.db` (com `PRAGMA integrity_check=ok`,
-  `journal_mode=DELETE` autônomo), o `backup-restic.sh` **aborta sem snapshot
-  recente (≤26 h)** e a fonte é `/var/backups/lightnvr`. **Prova real:**
+  `journal_mode=DELETE` autônomo), o `backup-restic.sh` **exige snapshot
+  recente (≤26 h)** e a fonte é `/var/backups/lightnvr`. **Etapa 31.6:** se o
+  snapshot estiver ausente/velho, o backup **gera um (self-heal)** antes de
+  rodar e só aborta se não conseguir. **Prova real:**
   snapshot → restic → restore → `integrity_check=ok` (65 tabelas/191 índices,
-  `streams=10`, `users=1`). **Restore ENSAIADO** → 🟢 na matriz de `REBUILD.md`.
+  `streams=10`, `users=1`). **Restore ENSAIADO** → 🟢 na matriz de `REBUILD.md`
+  (restore **funcional do container**: 🟡 NÃO TESTADO — ver doc 031.5 §14).
 - **Automação:** `lightnvr-db-snapshot.timer` diário 05:29 (antes do restic
   05:37); retenção local 3 (limpeza automática); monitorado por
-  `health-check.sh` (`lightnvr_db_snapshot`, WARN >28 h / CRIT >52 h).
+  `health-check.sh` (`lightnvr_db_snapshot`, WARN >28 h / CRIT >52 h, e CRIT
+  para snapshot inválido: <1 MiB ou magic header não-SQLite — Etapa 31.6).
+- **Permissões (verificadas):** o `lightnvr.db` ativo é `root:root` **755**
+  (dono real uid/gid 0; container roda como root) — restaurar sempre com
+  `chown root:root` + `chmod 755` e remover `-wal`/`-shm` residuais.
 - **Gravações NÃO são backup** (§28 acima) — apenas metadados do app entram no
   backup (ver seção Backup).
 - Documentação correlata: `docs/stages/031.5-lightnvr-db-backup.md`,

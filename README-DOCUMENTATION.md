@@ -24,6 +24,7 @@ atualizado ao criar/remover documentos.
   | Etapa 31.3 (correção do runbook + lacunas — CONCLUÍDA) | `docs/stages/031-backup-offsite.md` §12.6 |
   | Etapa 31.4 (fechamento das lacunas + estado do host versionado) | `docs/stages/031-backup-offsite.md` §12.7; `host/README.md` |
   | Etapa 31.5 (snapshot consistente do LightNVR + restore ensaiado) | `docs/stages/031.5-lightnvr-db-backup.md` |
+  | Etapa 31.6 (hardening da orquestração: self-heal + erro explícito + docs) | `docs/stages/031.5-lightnvr-db-backup.md` §13–§15 |
   | Estrutura docs/ | `docs/README.md` |
 
 ## Operação
@@ -72,7 +73,7 @@ atualizado ao criar/remover documentos.
   | `host/README.md` | Estado do host versionado (kiosk + `/usr/local/sbin`) — Etapa 31.4 |
   | `config/automation/homeassistant/AUTOMATIONS.md` | Preparação de automações do HA |
   | `docs/stages/031-backup-offsite.md` | Estratégia Restic (Etapa 31) + RPO/RTO + pendência off-site + estado 31.1 |
-  | `docs/stages/031.5-lightnvr-db-backup.md` | Snapshot consistente do LightNVR DB + automação + restore ensaiado (Etapa 31.5) |
+  | `docs/stages/031.5-lightnvr-db-backup.md` | Snapshot consistente do LightNVR DB + automação + restore ensaiado (Etapa 31.5) + orquestração/self-heal e RPO (Etapa 31.6, §13–§15) |
 
 ## Relatórios das etapas
 

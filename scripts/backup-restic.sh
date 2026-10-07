@@ -41,10 +41,13 @@ RET_DAILY=7        # manter 7 backups diarios
 RET_WEEKLY=4       # manter 4 backups semanais
 RET_MONTHLY=3      # manter 3 backups mensais
 
-# Etapa 31.5: snapshot consistente do LightNVR deve existir e ser recente.
+# Etapa 31.5/31.6: snapshot consistente do LightNVR deve existir e ser recente.
+# SNAP_MAX_AGE = idade (s) MAXIMA aceitavel do snapshot usado pelo backup.
+# NAO e garantia de pertencer ao mesmo ciclo do timer (ver docs/stages/031.5 §13 — RPO).
 SNAP_STAMP=/opt/docker/data/monitoring/state/lightnvr-db-snapshot-last
-SNAP_MAX_AGE=93600     # 26h (o snapshot diario rodado as 05:29; margem > 24h)
+SNAP_MAX_AGE=93600     # 26h: snapshot diario as 05:29 deixa folga > 24h
 SNAP_DIR=/var/backups/lightnvr
+SNAP_SCRIPT=/opt/docker/scripts/lightnvr-db-snapshot.sh
 
 LOG_MSG() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 ERRO()   { printf 'ERRO: %s\n' "$*" >&2; LOG_MSG "ERRO: $*"; }
@@ -70,26 +73,47 @@ mkdir -p "$(dirname "$STAMP")" /var/backups/restic
 export RESTIC_REPOSITORY="$REPO"
 export RESTIC_PASSWORD_FILE="$PW"
 
-# --- Etapa 31.5: exigir snapshot consistente do LightNVR recente --------------
-if [ ! -f "$SNAP_STAMP" ]; then
-  ERRO "sem stamp de snapshot do lightnvr.db ($SNAP_STAMP) — backup abortado (nao copiar banco em voo)."
+# --- Etapa 31.5/31.6: exigir snapshot consistente do LightNVR recente -----------
+# Orquestracao (Opcao C — self-heal, ver docs/stages/031.5 §13):
+# os timers lightnvr-db-snapshot (05:29) e backup-restic (05:37) sao
+# INDEPENDENTES (Persistent=true; horario nao e dependencia rigida). O restic
+# so roda com snapshot valido (stamp presente, numerico, idade <= 26h). Se o
+# stamp estiver ausente/velho, o backup TENTA produzir o snapshot (self-heal,
+# com tentativas limitadas) e so ABORTA se nao conseguir — mantendo o fail-safe:
+# NUNCA copiar o banco ativo "em voo".
+# BACKUP_RESTIC_NO_SELFHEAL=1 desativa o self-heal (apenas testes).
+SNAP_FRESH() {
+  [ -f "$SNAP_STAMP" ] || return 1
+  local snap_ts snap_age
+  snap_ts=$(cat "$SNAP_STAMP" 2>/dev/null || echo 0)
+  echo "$snap_ts" | grep -qE '^[0-9]+$' || return 1
+  snap_age=$(( $(date +%s) - snap_ts ))
+  [ "$snap_age" -le "$SNAP_MAX_AGE" ] || return 1
+  ls -1 "$SNAP_DIR"/lightnvr-*.db >/dev/null 2>&1 || return 1
+  return 0
+}
+
+if ! SNAP_FRESH; then
+  if [ -x "$SNAP_SCRIPT" ] && [ -z "${BACKUP_RESTIC_NO_SELFHEAL:-}" ]; then
+    LOG_MSG "snapshot do lightnvr.db ausente/velho (stamp > ${SNAP_MAX_AGE}s) — gerando (self-heal) antes do backup."
+    for attempt in 1 2 3; do
+      if "$SNAP_SCRIPT" >>"$LOG" 2>&1; then
+        SNAP_FRESH && break
+      fi
+      LOG_MSG "snapshot via self-heal falhou (tentativa ${attempt}) — mantendo abort apos limite."
+      sleep 20
+      if SNAP_FRESH; then
+        break
+      fi
+    done
+  fi
+fi
+if ! SNAP_FRESH; then
+  ERRO "sem snapshot consistente RECENTE do lightnvr.db (<= 26h) mesmo apos self-heal — backup ABORTADO (nao copiar banco em voo)."
   exit 1
 fi
-SNAP_TS=$(cat "$SNAP_STAMP" 2>/dev/null || echo 0)
-if ! echo "$SNAP_TS" | grep -qE '^[0-9]+$'; then
-  ERRO "stamp de snapshot invalido ($SNAP_STAMP='$SNAP_TS') — backup abortado."
-  exit 1
-fi
-SNAP_AGE=$(( $(date +%s) - SNAP_TS ))
-if [ "$SNAP_AGE" -gt "$SNAP_MAX_AGE" ]; then
-  ERRO "ultimo snapshot do lightnvr.db ha ${SNAP_AGE}s (> ${SNAP_MAX_AGE}s) — backup abortado."
-  exit 1
-fi
-if ! ls -1 "$SNAP_DIR"/lightnvr-*.db >/dev/null 2>&1; then
-  ERRO "diretorio $SNAP_DIR sem snapshots — backup abortado."
-  exit 1
-fi
-LOG_MSG "snapshot lightnvr.db presente (ha ${SNAP_AGE}s) — prosseguindo."
+SNAP_AGE=$(( $(date +%s) - $(cat "$SNAP_STAMP" 2>/dev/null || echo 0) ))
+LOG_MSG "snapshot lightnvr.db presente (ha ${SNAP_AGE}s, dentro de ${SNAP_MAX_AGE}s) — prosseguindo."
 
 # --- nice/ionice: nao prejudicar o kiosk/LightNVR (hardware limitado) -------
 if command -v renice >/dev/null && [ -n "${BACKUP_RESTIC_NO_NICE:-}" ]; then

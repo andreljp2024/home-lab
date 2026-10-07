@@ -432,10 +432,11 @@ else
 fi
 
 # ------------------------------------------------------------ SNAPSHOT NVR ---
-# Etapa 31.5: snapshot consistente do lightnvr.db (SQLite Backup API).
+# Etapa 31.5/31.6: snapshot consistente do lightnvr.db (SQLite Backup API).
 # O script lightnvr-db-snapshot.sh grava o stamp e valida integridade antes de
-# publicar; aqui apenas conferimos "frescor + presenca + tamanho" (checagem
-# simples, nao re-rodamos integrity_check a cada 5 min em 95 MiB).
+# publicar; aqui conferimos "frescor + presenca + tamanho + cabecalho SQLite"
+# (checagem barata; nao re-rodamos integrity_check a cada 5 min em 95 MiB).
+# Etapa 31.6: snapshot in <=1MiB ou sem magic header SQLite (16 bytes) -> CRIT.
 # Limites iguais aos do restic: WARN 28h, CRIT 52h (timer diario ~05:29).
 {
   echo; echo "## SNAPSHOT LIGHTNVR (db consistente)"
@@ -450,6 +451,10 @@ fi
   fi
   LN_NUM=$(ls -1 /var/backups/lightnvr/lightnvr-*.db 2>/dev/null | wc -l)
   echo "  arquivos em /var/backups/lightnvr: $LN_NUM" >> "$TMP"
+  LN_NEW=$(ls -t /var/backups/lightnvr/lightnvr-*.db 2>/dev/null | head -1)
+  if [ -n "$LN_NEW" ]; then
+    echo "  mais recente: $(basename "$LN_NEW") ($(stat -c %s "$LN_NEW" 2>/dev/null || echo 0) B, perm $(stat -c %a "$LN_NEW" 2>/dev/null || echo '?'))" >> "$TMP"
+  fi
 } >> "$TMP"
 LN_TS=""
 if [ -f "$STATE_DIR/state/lightnvr-db-snapshot-last" ]; then
@@ -464,7 +469,9 @@ else
   LN_SZ=$([ -f "$LN_NEW" ] && stat -c %s "$LN_NEW" 2>/dev/null || echo 0)
   LN_AGE=$(( $(date +%s) - LN_TS ))
   if [ "$LN_SZ" -lt 1000000 ]; then
-    cond WARN lightnvr_db_snapshot "Snapshot lightnvr.db mais recente suspeito (${LN_SZ} B < 1 MiB)"
+    cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db mais recente invalido (${LN_SZ} B < 1 MiB)"
+  elif [ "$(head -c 16 "$LN_NEW" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')" != "53514c69746520666f726d6174203300" ]; then
+    cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db mais recente invalido (cabecalho nao e SQLite)"
   elif [ "$LN_AGE" -gt 187200 ]; then
     cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db: ultimo ha $((LN_AGE/3600))h (> 52h)"
   elif [ "$LN_AGE" -gt 100800 ]; then

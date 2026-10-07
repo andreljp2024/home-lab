@@ -412,3 +412,10 @@ sem snapshot recente**; restore via restic **ENSAIADO** (`integrity_check=ok`,
 65 tabelas/191 índices). A opção B (frio, com parada) ficou como **fallback
 documentado** apenas. `REBUILD.md` (matriz LightNVR 🔴→🟢) e `RECOVERY.md` §13
 atualizados. Off-site (A1) **continua o único 🔴**.
+
+> **Etapa 31.6 (2026-10-07):** orquestração endurecida — `backup-restic.sh`
+> ganhou **self-heal** (gera o snapshot se ausente/velho e só aborta se não
+> conseguir), tratamento de erro explícito no snapshooter, stamp só após
+> sucesso, espaço ≥ 200 MiB, health-check CRIT para snapshot inválido e
+> correção do restore (`docker stop lightnvr` — não existe `lightnvr.service`).
+> Ver §13–§15 do doc 031.5. RPO 24–26 h e o **off-site seguem inalterados**.

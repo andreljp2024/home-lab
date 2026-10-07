@@ -79,9 +79,11 @@ RESTIC_PASSWORD_FILE=/var/backups/restic/.repo-password \
 - **LightNVR (banco)**: snapshots consistentes em `/var/backups/lightnvr/`
   (`lightnvr-*.db`, via **SQLite Online Backup API**, Etapa 31.5) e no restic
   (fonte `/var/backups/lightnvr`; o `database/` ativo NÃO é mais fonte). O
-  `backup-restic.sh` aborta sem snapshot recente (≤26 h). **Restore ENSAIADO**
+  `backup-restic.sh` **gera** o snapshot se ausente/velho (**self-heal**, ≤26 h;
+  Etapa 31.6) e só aborta se não conseguir. **Restore ENSAIADO**
   (snapshot → restic → restore → `integrity_check=ok`) — procedimento em
-  `docs/stages/031.5-lightnvr-db-backup.md` §7.
+  `docs/stages/031.5-lightnvr-db-backup.md` §7; **restore funcional do
+  container: 🟡 NÃO TESTADO** (exige parar o lightnvr).
 
 ---
 

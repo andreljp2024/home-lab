@@ -6,6 +6,8 @@ After=homelab-health.timer backup-restic.timer backup-home-server.timer
 # 05:29 gera o snapshot ANTES do backup-restic (05:37), que o consome como
 # fonte do banco (a copia em voo do lightnvr.db nao e mais usada).
 # RandomizedDelaySec=60 termina antes das 05:31 — sem colisao com o restic.
+# Etapa 31.6: os timers sao um produtor PREEMPTIVO (fluxo normal). Se este
+# timer nao rodar (boot atrasado/falha), o backup-restic self-heal cobre.
 OnCalendar=*-*-* 05:29:00
 Persistent=true
 RandomizedDelaySec=60

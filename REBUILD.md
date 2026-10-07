@@ -38,7 +38,7 @@ Fonte real por arquivo/dado (inspecionado em 2026-10-07 — `git ls-files`,
 | Config borda Traefik (`*.ymls`, `tls.yml`) | `configs/traefik/dynamic/` | Git (sem `.htpasswd`) + restic (com) | ✅ | parcial | ✅ | `.htpasswd` só restic/legado |
 | HAs dados `.storage`, auth | `data/automation/homeassistant/` | **Restic** (arquivo) + **tar por serviço** (consistente) | ✅ | ❌ | ✅ | **db bruto restic = WAL em voo**; usar `ha-config-*.tar.gz` p/ dados |
 | Uptime Kuma | `data/management/uptime-kuma/` | Restic + **tar por serviço** | ✅ | ❌ | ✅ | `kuma.db` consistente via `.backup` do script |
-| LightNVR config + db | `data/lightnvr/` | **Restic + snapshot consistente** (Etapa 31.5; `database/` ativo fora do restic) | ✅ | ❌ | ✅ | **snapshot `lightnvr-*.db` via Backup API** — restore **ENSAIADO** (integrity ok) |
+| LightNVR config + db | `data/lightnvr/` | **Restic + snapshot consistente** (Etapa 31.5; `database/` ativo fora do restic; **self-heal** Etapa 31.6) | ✅ | ❌ | ✅ | **snapshot `lightnvr-*.db` via Backup API** — restore **ENSAIADO** (integrity ok); **restore funcional do container 🟡** (doc 031.5 §14) |
 | Pi-hole (config) | `data/pihole/config/` | Restic + legado | ✅ | ❌ | ✅ | `gravity.db`/`FTL.db` regeneráveis → excluídos por design |
 | Mosquitto (`conf`,`acl`,`passwd`) | `config/automation/mosquitto/` | Git (`conf`) + restic (todos) + tar mosquitto | ✅ | parcial | ✅ | `passwd`/`acl` só restic/legado (Git ignora) |
 | ESPHome (YAML+secrets) | `data/automation/esphome/` | Restic + legado + tar esphome | ✅ | ❌ | ✅ | cache `.esphome` excluído (regenerável) |
@@ -70,7 +70,7 @@ manual, nunca versionar); o **snapshot consistente do `lightnvr.db`** foi
 | 4 | **O que vem dos backups específicos de serviço?** | **Bancos consistentes**: `backups/homeassistant/ha-config-*.tar.gz` (HA `.backup`), `backups/uptime-kuma/*` (Kuma `.backup`), `backups/mosquitto/*`, `backups/esphome/*`. Para **dados** de HA/Kuma **use sempre o tar por serviço**, não o db bruto do restic. |
 | 5 | **O que precisa ser recriado manualmente?** | Perfil do Chromium do kiosk (`~/.config/chromium-kiosk/` — login/ordem da grade); CA do host (`/usr/local/share/ca-certificates/`) derivar de `certs/local/home.arpa.crt`; segredos não versionados (falta uma credencial RTSP/câmera, senha admin do painel, etc.); gravações do NVR (vazio). |
 | 6 | **O que depende de credencial externa?** | Senha do repo restic (papel/gestor), credenciais do destino off-site (**inexistente**), RTSP das câmeras, senhas dos serviços, chaves SSH, passphrase LUKS. |
-| 7 | **O que ainda não foi testado?** | Instalação do estado do host (`host/`) em máquina nova (🟡); reconstrução completa (🔴); recuperação **off-site** (🔴 — não existe destino). O restore do `lightnvr.db` passou a ser **ENSAIADO** na Etapa 31.5 (🟢). |
+| 7 | **O que ainda não foi testado?** | Instalação do estado do host (`host/`) em máquina nova (🟡); reconstrução completa (🔴); recuperação **off-site** (🔴 — não existe destino). O restore do `lightnvr.db` passou a ser **ENSAIADO** na Etapa 31.5 (🟢); o **restore funcional do container** é **🟡 NÃO TESTADO** (Etapa 31.6 — requer parar o container em janela autorizada). |
 
 ## Matriz final de recuperação (Etapa 31.4, §13)
 
@@ -271,10 +271,11 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 - **Snapshot consistente do `lightnvr.db`**: **RESOLVIDO na Etapa 31.5** — o
   restic agora usa o snapshot consistente (`/var/backups/lightnvr/lightnvr-*.db`
   via **SQLite Online Backup API**, `integrity_check=ok`) e o `database/` ativo
-  está **fora** do source; `backup-restic.sh` **aborta sem snapshot recente**; o
-  restore foi **ensaiado** (restic → `integrity_check=ok`). Ver
+  está **fora** do source; **Etapa 31.6**: `backup-restic.sh` **gera** o
+  snapshot se ausente/velho (**self-heal**) e **aborta** se não o conseguir; o restore foi **ensaiado** (restic → `integrity_check=ok`). Ver
   `docs/stages/031.5-lightnvr-db-backup.md` e `stacks/lightnvr/README.md`.
-  Tratar a restauração como **procedimento comprovado**.
+  Tratar a restauração como **procedimento comprovado**; o **restore funcional
+  do container é 🟡 NÃO TESTADO** (§14 do doc 031.5 — exige parar o container).
 
 ## Tempo estimado
 
