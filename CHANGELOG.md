@@ -34,8 +34,8 @@ Mudanças mais recentes primeiro.
     76 arquivos elegíveis; **nenhum** segredo na lista; mapeamento de
     câmeras corrigido (.10 = Axis cam-10, não "cam-06").
 - **Status**: commit inicial + tag `v0.1.0` e push para repo privado
-  (pendente autenticação do usuário — ver `etapa-31-versionamento.txt` em
-  `/opt/reports/` quando publicado).
+  (autenticado em 2026-10-06). Repositório: `https://github.com/andreljp2024/home-lab`
+  (PRIVADO). Relatório: `/opt/reports/etapa-30.1-versionamento-github.md`.
 
 ## [Alterado] — 2026-10-06 — Console: grade do NVR ordenada por IP (todas as 10 câmeras validadas)
 
