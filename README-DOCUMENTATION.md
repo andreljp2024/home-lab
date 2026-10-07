@@ -74,7 +74,7 @@ atualizado ao criar/remover documentos.
   | `host/README.md` | Estado do host versionado (kiosk + `/usr/local/sbin`) — Etapa 31.4 |
   | `config/automation/homeassistant/AUTOMATIONS.md` | Preparação de automações do HA |
   | `docs/stages/031-backup-offsite.md` | Estratégia Restic (Etapa 31) + RPO/RTO + pendência off-site + estado 31.1 |
-  | `docs/stages/031.5-lightnvr-db-backup.md` | Snapshot consistente do LightNVR DB + automação + restore ensaiado (Etapa 31.5) + orquestração/self-heal e RPO (Etapa 31.6, §13–§15) |
+  | `docs/stages/031.5-lightnvr-db-backup.md` | Snapshot consistente do LightNVR DB + automação (Etapa 31.5) + orquestração/self-heal (§13–§15, Etapa 31.6) + **endurecimento da validação do snapshot consumido** (§16, Etapa 31.7) |
 
 ## Relatórios das etapas
 

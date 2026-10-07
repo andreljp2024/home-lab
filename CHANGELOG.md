@@ -4,6 +4,33 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Etapa 31.7.1] — 2026-10-07 — Fechamento documental da Etapa 31.7 (microcorreção) — CONCLUÍDA
+
+- **Objetivo**: corrigir exclusivamente inconsistências documentais encontradas
+  na auditoria da Etapa 31.7 (spec `/tmp/contiinua9.txt`). **Código NÃO
+  alterado** (`backup-restic.sh`, `lightnvr-db-snapshot.sh`, `health-check.sh`
+  e `systemd/` permanecem intocados).
+- **ROADMAP (`Próximas etapas`)**: o item 1 deixou de tratar "Etapa 31.1" como
+  próxima execução e passou a ser **A1 — Implementar backup off-site real /
+  completar a estratégia 3-2-1** (histórico preservado: a 31.1 ocorreu e
+  entregou apenas units versionadas + hardening; destino off-site até hoje não
+  existe).
+- **README-DOCUMENTATION**: a descrição do doc `031.5` em "Documentação de
+  componentes" passou a citar também a **Etapa 31.7** (endurecimento da
+  validação do snapshot consumido, §16).
+- **Correção de textos que pareciam descrever o comportamento vigente como
+  "restic aborta sem snapshot recente"**: `docs/stages/031-backup-offsite.md`
+  (transição 31.4→31.5) e as 2 cópias de `backups/PLANO-EVOLUCAO.md` agora
+  deixam claro que desde a **31.6** o comportamento é **self-heal** (sem
+  snapshot válido → o backup gera e revalida → só `exit 1` se não conseguir;
+  banco ativo nunca é copiado). Histórico da 31.5 preservado.
+- **Testes**: `git diff --check` OK; `check-secrets.sh` OK (113 arquivos).
+- **Sem alteração de RPO, retenção, `SNAP_STAMP_SKEW` ou `SNAP_MIN_SIZE`**.
+- **Melhoria futura não bloqueadora** (Espec. §11): avaliar a relação entre o
+  timestamp do nome do snapshot e o tempo de publicação caso a geração
+  ultrapasse a janela de 600 s — **não corrigida nesta microetapa**.
+- Relatório: `/opt/reports/etapa-3171-contiinua9.md`.
+
 ## [Etapa 31.7] — 2026-10-07 — Endurecimento da validação do snapshot LightNVR + correção documental — CONCLUÍDA (off-site continua bloqueado)
 
 - **Objetivo**: corrigir lacunas da auditoria da Etapa 31.6 sem reabrir a

@@ -69,14 +69,17 @@ do NVR, tema do Homepage, kiosk no monitor externo (perfil `extend`), etc.
 
 Prioridade sugerida (a confirmar antes de abrir cada etapa):
 
-1. **Etapa 31.1 — Backup off-site (pendência A1)** — fechar o 3-2-1.
-     Motivo: hoje só existe backup local; queda física do host = perda total.
-     _Estado (2026-10-07): **31.1 NÃO CONCLUÍDA** — não existe destino off-site
-     real (declarado, não inventado; reinspeção continua2). Entregues melhorias
-     independentes: units `backup-restic` versionadas em `systemd/` e hardening
-     (NoNewPrivileges, ReadWritePaths restrito, IOSchedulingClass=idle).
-     Retomar quando houver **destino + credenciais** (VPS/S3/WebDAV/SFTP).
-     Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.
+1. **A1 — Implementar backup off-site real / completar a estratégia 3-2-1**
+   (pendência A1; a Etapa 31.1 — ativação do off-site — já ocorreu e teve
+   execução **parcial**: só as units `backup-restic` versionadas em `systemd/`
+   + hardening; o destino off-site **não** foi entregue). Motivo: hoje só existe
+   backup local (cifrado com restic); queda física do host = perda total.
+   _Estado (2026-10-07): **A1 não concluído** — não existe destino off-site real
+   (declarado, não inventado). Entregues melhorias independentes: units
+   `backup-restic` versionadas em `systemd/` e hardening
+   (NoNewPrivileges, ReadWritePaths restrito, IOSchedulingClass=idle).
+   Executar quando houver **destino + credenciais** (VPS/S3/WebDAV/SFTP).
+   Procedimento em `docs/stages/031-backup-offsite.md` §10/§12.
   2. **Etapa 32 — SSH por chave pública (pendência A2)** —
    desativar `PasswordAuthentication`. Motivo: reduzir superfície de ataque
    em acesso administrativo.

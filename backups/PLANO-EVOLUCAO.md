@@ -210,7 +210,9 @@ os scripts: servem de restauração rápida por serviço.
 > **Lacuna FECHADA (Etapa 31.5):** o LightNVR passou a ter **snapshot
 > consistente** do `lightnvr.db` via **SQLite Online Backup API**
 > (`/var/backups/lightnvr/lightnvr-*.db`, retenção local 3, timer diário
-> 05:29) — o restic usa essa fonte e **aborta sem snapshot recente**; restore
+> 05:29) — o restic usa essa fonte (desde a **31.6** com **self-heal**: se o
+> snapshot estiver ausente/velho, o próprio backup o gera e revalida; **só
+> aborta se não conseguir** — banco ativo nunca é copiado); restore
 > via restic **ENSAIADO** (`integrity_check=ok`). O `database/` ativo está fora
 > do source do restic. Ao padronizar os backups por serviço, manter o padrão
 > `backups/lightnvr/` acima (a localização é `/var/backups/lightnvr/`).
