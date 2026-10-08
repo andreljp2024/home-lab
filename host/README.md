@@ -30,11 +30,17 @@ Permissões esperadas (espelho do host):
 
 | Arquivo | Modo | Dono |
 |---|---|---|
-| `homelab-kiosk.service`, `getty-tty1-autologin.conf`, `fluxbox-{apps,init,keys,menu,overlay}`, `home-bash_profile` | `644` | `root:root` |
-| `fluxbox-startup` (executado no start) | `755` | `root:root` |
-| `home-xinitrc` | `755` | `root:root` |
+| `homelab-kiosk.service`, `getty-tty1-autologin.conf` (host) | `644` | `root:root` |
+| `fluxbox-{apps,init,keys,menu,overlay}`, `home-bash_profile` | `644` | `andreljp:andreljp` |
+| `fluxbox-startup` (executado no start) | `755` | `andreljp:andreljp` |
+| `home-xinitrc` | `755` | `andreljp:andreljp` |
 | `homelab-kiosk`, `homelab-display`, `net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh` | `755` | `root:root` |
 | `homelab-kiosk-x11` | `775` | `root:root` |
+
+> Dotfiles do kiosk em `/home/andreljp/` são de `andreljp:andreljp` (o
+> instalador usa `chown -R andreljp:andreljp`); units e scripts em `/etc` e
+> `/usr/local` são de `root:root`. O `install` fixa `644` no grupo Fluxbox,
+> mas arquivos editados no host podem ficar `664` conforme o `umask`.
 
 ## Instalar (host novo / rebuild)
 
