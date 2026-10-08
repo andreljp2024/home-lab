@@ -4,6 +4,28 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [NVR — Live View] — 2026-10-08 — WebRTC desabilitado (tiles sem imagem)
+
+- **Diagnóstico**: no Live View as tiles podiam ficar **pretas** porque a UI
+  (`default_playback_transport = auto`) escolhia **WebRTC**, cuja mídia (UDP
+  8555) **não tem caminho na LAN**: o `go2rtc.yaml` anuncia
+  `candidates: ["*:8555", "stun:..."]`, mas `*:8555` dentro do container =
+  IP Docker `172.18.0.4`, e o UDP 8555 **não é publicado** no host
+  (`docker port lightnvr` vazio; nada em `ss -lunp :8555`). MSE/HLS funcionam
+  (vão por HTTPS via Traefik `/go2rtc`→1984) — confirmado em
+  `/go2rtc/api/streams` (clientes LAN rodando em MSE/HLS; só um cliente WAN em
+  WebRTC).
+- **Mudança**: `webrtc_disabled = true` no `[web]` do `lightnvr.ini`
+  (gitignored, em `data/`) → a UI usa **MSE/HLS** via Traefik. Não toca
+  firewall/rotas (sem ADR). `docker compose config -q` OK; `docker restart
+  lightnvr` → `healthy`.
+- **Validação**: kiosk/LAN consumindo MSE/HLS (0 WebRTC); tela com conteúdo.
+- **Backup/rollback**: `/root/lightnvr-webrtc-fix-20261008/lightnvr.ini.bak`;
+  reverter para `webrtc_disabled = false` + `docker restart lightnvr`.
+- **Custo**: o WebRTC deixa de ser oferecido (o `/go2rtc/*` já é restrito à LAN
+  pelo `nvr-go2rtc-origin`). Reabilitá-lo na LAN exigiria publicar `8555/udp` e
+  pôr o IP da LAN nos `candidates` — exige ADR.
+
 ## [NVR — console kiosk] — 2026-10-08 — kiosk não restaura mais a aba anterior
 
 - **Diagnóstico**: após o reboot, a TV aparecia no **Live View do LightNVR**

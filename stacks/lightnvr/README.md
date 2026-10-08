@@ -131,6 +131,23 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
 - Labels em `/opt/docker/stacks/lightnvr/docker-compose.yml` (não em arquivo
   dinâmico); rollback em `/root/lightnvr-go2rtc-route-20261006/`.
 
+## Transporte de vídeo ao vivo: WebRTC desabilitado
+
+O go2rtc anuncia `candidates: ["*:8555", "stun:..."]`, mas o UDP **8555 não é
+publicado** no host (rede `proxy`, sem `ports:`) — dentro do container `*:8555`
+vira o IP Docker (`172.18.0.4`), inalcançável pela LAN, e o STUN só descobre o
+IP público. Por isso o **WebRTC não tem caminho de mídia na LAN** e as tiles
+ficam pretas quando o LightNVR escolhe esse transporte
+(`default_playback_transport = auto`).
+
+Solução adotada (2026-10-08): `webrtc_disabled = true` no `[web]` do
+`lightnvr.ini` (`data/lightnvr/etc-lightnvr/`, gitignored). A UI passa a usar
+**MSE (WS) e HLS** via Traefik, que funcionam. Rollback: `webrtc_disabled = false`
++ `docker restart lightnvr` (backup em `/root/lightnvr-webrtc-fix-20261008/`).
+Custo: o WebRTC deixa de ser oferecido (o `/go2rtc/*` já é restrito à LAN).
+Habilitá-lo para a LAN exigiria publicar `8555/udp` e pôr o IP da LAN nos
+`candidates` — mexe em firewall/exposição, portanto exige ADR.
+
 ## Layout da visualização ao vivo (grade)
 
 A grade ao vivo é montada **100% no navegador** (estado em `localStorage`), não
