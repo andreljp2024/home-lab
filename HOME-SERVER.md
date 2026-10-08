@@ -143,10 +143,12 @@ seguintes (§7–§13) e nas tabelas de `SERVICES.md`/`INVENTORY.md`.
    - `traefik.homelab.local` → dashboard (serviço `api@internal`)
 - Dashboard: exposto em `traefik.homelab.local` (não em
   `traefik.home.arpa`); protegido por BasicAuth (`traefik-auth` desde
-  2026-10-03; `secrets/traefik/traefik_pass.txt`, 600).
+  2026-10-03; apenas o hash bcrypt em
+  `configs/traefik/dynamic/traefik-auth.htpasswd`, 600 — o arquivo em claro
+  foi removido na Etapa 34).
 - Autenticação: ESPHome, Homepage e dashboard do Traefik protegidos por
-  BasicAuth (`secrets/traefik/{esphome,homepage,traefik}_pass.txt`, 600;
-  htpasswds em `configs/traefik/dynamic/`). Uptime Kuma usa
+  BasicAuth (`secrets/traefik/{esphome,homepage}_pass.txt`, 600; dashboard do
+  Traefik só com hash; htpasswds em `configs/traefik/dynamic/`). Uptime Kuma usa
   autenticação própria (`admin`; senha em `/root/.kuma-admin-pass`; **2FA
   desativado** em 2026-10-03 a pedido do operador).
 - Certificados: local autoassinado (`/opt/docker/certs/local`), TLS ≥1.2,

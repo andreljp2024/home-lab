@@ -28,8 +28,10 @@ neste documento.
   `uptime.home.arpa` (somente leitura de disponibilidade, sem dados
   sensíveis); demais hosts dependem do controle de acesso da aplicação.
 - Dashboard do Traefik (`traefik.homelab.local`): protegido por BasicAuth
-  (`traefik-auth` na borda, desde 2026-10-03). Credencial:
-  `/opt/docker/secrets/traefik/traefik_pass.txt` (600).
+  (`traefik-auth` na borda, desde 2026-10-03). A credencial existe apenas como
+  **hash bcrypt** em `configs/traefik/dynamic/traefik-auth.htpasswd` (600); o
+  arquivo em claro `secrets/traefik/traefik_pass.txt` foi **removido**
+  (Etapa 34, 2026-10-08).
 - Certificados: TLS local autoassinado, TLS ≥ 1.2, `sniStrict`.
 
 ## SSH

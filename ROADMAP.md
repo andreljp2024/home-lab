@@ -107,8 +107,11 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
 3. **Etapa 33 — Rotação/gestão de credenciais RTSP (pendência M4)** —
    `cam-02` (.14) está em lockout por tentativas. Motivo: restaurar o
    monitoramento CFTV completo.
-4. **Etapa 34 — Expoção segura da credencial do painel Traefik** —
-   remover o arquivo `traefik_pass.txt` lido no build/`test-render.js`.
+4. **Etapa 34 — Exposição da credencial do painel Traefik** — **Concluída
+   (ADR-026, 2026-10-08)**: removido o arquivo em claro
+   `secrets/traefik/traefik_pass.txt`; a autenticação do painel passou a
+   existir só como hash bcrypt (`traefik-auth.htpasswd`) e o harness
+   `test-render.js` lê a senha do ambiente (`TRF_USER`/`TRF_PASS`).
 5. **Etapa 35 — Carga de CPU do console (kiosk)** — o grid 4×4 com 10
    câmeras em software rendering + `go2rtc` mantém `load5 > 8` recorrente
    (CRIT no health-check/alert-engine, 2026-10-06). **Concluída

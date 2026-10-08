@@ -564,6 +564,27 @@ Descartada · Adiada.
     exigiria publicar `8555/udp` e pôr o IP da LAN nos `candidates` (muda
     firewall/exposição → novo ADR). Detalhes em `stacks/lightnvr/README.md`.
 
+## ADR-026 — Credencial do painel Traefik só como hash (Etapa 34)
+
+- Contexto: o painel `traefik.homelab.local` é protegido por BasicAuth
+  (`traefik-auth@file`), cujo hash bcrypt vive em
+  `configs/traefik/dynamic/traefik-auth.htpasswd` (600, fora do Git). Existia
+  ainda o **segredo em claro** `secrets/traefik/traefik_pass.txt` (600) — a
+  única ferramenta versionada que o lia era o harness de regressão
+  `stacks/traefik/painel/test-render.js`, por caminho absoluto fixo. Era uma
+  cópia em claro de uma credencial de borda sem necessidade de operação.
+- Decisão: **remover** `secrets/traefik/traefik_pass.txt`; o harness passa a
+  receber a credencial **pelo ambiente** (`TRF_USER`/`TRF_PASS`) e aborta com
+  mensagem clara se ausente — nenhum arquivo versionado lê segredo por caminho
+  fixo. Nenhuma mudança em Traefik (já usava o hash) ou firewall.
+- Consequência: a senha do painel passa a existir apenas como hash bcrypt (mais
+  a memória do operador). Perder a senha exige rotação (regenerar o htpasswd).
+  O harness deixa de rodar sem a variável de ambiente.
+- Rollback: restaurar `/root/traefik-pass-backup-20261008/traefik_pass.txt`
+  (600) e reverter o harness para a leitura do arquivo. A autenticação **não**
+  depende desse arquivo.
+- Aceita pelo usuário (2026-10-08).
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).

@@ -1,11 +1,25 @@
 /* Executa o app.js do painel contra a API real do Traefik, com um DOM mínimo,
-   para confirmar que render() não estoura em nenhuma das vistas. */
+   para confirmar que render() não estoura em nenhuma das vistas.
+
+   Credencial (Etapa 34): recebida SÓ do ambiente — não há leitura de arquivo
+   de segredo nem caminho fixo. A autenticação do painel é feita pelo hash
+   bcrypt em configs/traefik/dynamic/traefik-auth.htpasswd; este harness só
+   precisa do valor em claro para falar com a API. Exemplo:
+     TRF_USER=admin TRF_PASS='<senha>' NODE_TLS_REJECT_UNAUTHORIZED=0 \
+       node stacks/traefik/painel/test-render.js
+*/
 'use strict';
 const fs = require('fs');
 
 const API = 'https://traefik.homelab.local/api/';
-const PASS = fs.readFileSync("/opt/docker/secrets/traefik/traefik_pass.txt", 'utf8').trim();
-const AUTH = 'Basic ' + Buffer.from('admin:' + PASS).toString('base64');
+const TRF_USER = process.env.TRF_USER || 'admin';
+const PASS = process.env.TRF_PASS;
+if (!PASS) {
+  console.error('Falta TRF_PASS no ambiente (senha do painel Traefik).');
+  console.error("Ex.: TRF_USER=admin TRF_PASS='...' NODE_TLS_REJECT_UNAUTHORIZED=0 node " + __filename);
+  process.exit(2);
+}
+const AUTH = 'Basic ' + Buffer.from(TRF_USER + ':' + PASS).toString('base64');
 
 // ---- DOM mínimo ----------------------------------------------------------
 class No {

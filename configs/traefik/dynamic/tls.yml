@@ -38,7 +38,8 @@ http:
 
     # Dashboard do Traefik: api@internal sem autenticação própria. Protegido
     # na borda (basicAuth + LAN + TLS) — pendência M1 da Etapa 26.
-    # Credencial: /opt/docker/secrets/traefik/traefik_pass.txt (600).
+    # Credencial: hash bcrypt em traefik-auth.htpasswd (600); o segredo em
+    # claro foi removido em 2026-10-08 (Etapa 34).
     traefik-auth:
       basicAuth:
         usersFile: /etc/traefik/dynamic/traefik-auth.htpasswd

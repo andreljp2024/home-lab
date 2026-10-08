@@ -120,6 +120,8 @@ serviços, sem exposição à WAN.
 1. **Restore completo** para `/tmp/restic-restore-test`: 610 arquivos
    (241 MiB) em **8 s**. Permissões/ownership preservados
    (`traefik_pass.txt` → `600 root:root`; `mosquitto/passwd` → `640 0:1883`).
+   *(Nota: `traefik_pass.txt` foi removido depois, na Etapa 34; restaurar
+   snapshots anteriores ainda o traz de volta.)*
 2. **Serviço específico** (mosquitto) via `--include`: 3 arquivos em **1 s**,
    perms `640 0:1883`.
 3. **Integridade SQLite** do kuma.db restaurado:

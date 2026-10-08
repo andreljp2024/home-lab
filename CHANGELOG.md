@@ -4,6 +4,28 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Segurança — painel Traefik] — 2026-10-08 — credencial só como hash (Etapa 34)
+
+- **Diagnóstico**: o painel `traefik.homelab.local` (BasicAuth `traefik-auth`)
+  já dependia só do hash bcrypt
+  (`configs/traefik/dynamic/traefik-auth.htpasswd`), mas havia o segredo **em
+  claro** em `secrets/traefik/traefik_pass.txt` (600). O único consumidor de
+  código era o harness versionado `stacks/traefik/painel/test-render.js`, que o
+  lia por caminho absoluto fixo.
+- **Mudança**: `test-render.js` passa a obter a credencial do ambiente
+  (`TRF_USER`, `TRF_PASS`) e aborta (rc 2) se `TRF_PASS` faltar — sem caminho de
+  segredo no código versionado. Removido `secrets/traefik/traefik_pass.txt`.
+  Não altera o Traefik (já usava o hash) nem firewall/rotas; decisão em
+  **ADR-026**.
+- **Validação**: harness OK com `TRF_PASS` (backup) → `app.js OK em todas as
+  vistas`; `node --check` OK; painel sem credencial → `401`, com credencial →
+  `200` (painel e `/api/overview`).
+- **Backup/rollback**: `/root/traefik-pass-backup-20261008/traefik_pass.txt`
+  (0600); restaurar o arquivo + reverter o harness (a autenticação **não**
+  depende do arquivo).
+- **Custo**: a senha do painel passa a existir só como hash; esquecê-la exige
+  regenerar o htpasswd.
+
 ## [NVR — Live View] — 2026-10-08 — WebRTC desabilitado (tiles sem imagem)
 
 - **Diagnóstico**: no Live View as tiles podiam ficar **pretas** porque a UI

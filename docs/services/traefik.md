@@ -12,7 +12,8 @@ local autoassinado, middlewares de segurança e autenticação na borda.
   + `/opt/docker/stacks/traefik/traefik.yml`; dinâmica (file provider):
   `/opt/docker/configs/traefik/dynamic/*.yml`.
 - Portas: `80/443` publicadas no host; container interno `painel-traefik`
-  (`nginx:alpine`, serve a UI pt-BR e `test-render.js`).
+  (`nginx:alpine`) serve a UI pt-BR de `static/traefik-dashboard`
+  (`test-render.js` é harness de desenvolvimento, **não** é servido).
 
 ## TLS
 
@@ -34,7 +35,11 @@ local autoassinado, middlewares de segurança e autenticação na borda.
 | `kiosk-local-only@file` | `ipAllowList` 127.0.0.1/32 + 172.18.0.1/32 (rota `kiosk.home.arpa`) |
 
 > Hashes basicAuth ficam em `configs/traefik/dynamic/*.htpasswd` (modo 600) —
-> **fora do Git** (`.gitignore`). Senhas-fonte em `secrets/traefik/*.txt` (600).
+> **fora do Git** (`.gitignore`). ESPHome/Homepage mantêm a senha-fonte em
+> `secrets/traefik/*_pass.txt` (600). A credencial do **painel Traefik** existe
+> só como hash (Etapa 34, 2026-10-08): `secrets/traefik/traefik_pass.txt` foi
+> **removido**; o harness `stacks/traefik/painel/test-render.js` recebe a senha
+> pelo ambiente (`TRF_USER`/`TRF_PASS`).
 
 ## Painel
 

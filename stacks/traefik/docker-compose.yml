@@ -29,7 +29,9 @@ services:
     # próprio container são definidos no file provider
     # (configs/traefik/dynamic/dashboard.yml), porque precisam de regras por
     # caminho (/api x /) com prioridades — algo que fica frágil em labels.
-    # Credencial do painel: /opt/docker/secrets/traefik/traefik_pass.txt (600).
+    # Credencial do painel: somente o hash bcrypt em
+    # configs/traefik/dynamic/traefik-auth.htpasswd (600). O segredo em claro
+    # foi removido (Etapa 34) — não há mais secrets/traefik/traefik_pass.txt.
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/ping"]
       interval: 30s
