@@ -39,6 +39,11 @@ allowlist de origem).
 
 ## Notas operacionais
 
+- Kiosk do monitor: `/usr/local/bin/homelab-kiosk` apaga os dados de sessão do
+  Chromium (`limpar_sessao`) **antes de cada start**, para que um desligamento
+  sujo (`exit_type: Crashed`) não faça a TV restaurar a última aba (ex.: o Live
+  View do NVR) em vez de abrir a Homepage. Efetivo após reiniciar o launcher
+  (reboot ou `kill` do processo + relançar); não é serviço systemd.
 - Cartão LightNVR (`https://nvr.home.arpa/`): o **comentário no YAML** informa
   que, no LightNVR **0.42.9**, `cols`/`rows` na query string **não são
   honrados** — a grade é definida pela UI (seletor de grade quadrada). O kiosk

@@ -20,6 +20,10 @@
 #     verificacao de certificados de terceiros. O Chromium rejeita o curinga
 #     "*.home.arpa" (dominio de uso especial) com ERR_CERT_COMMON_NAME_INVALID;
 #   - reabre o navegador se ele cair, com backoff (nao e loop agressivo);
+#   - zera os dados de sessao ANTES de cada start: apos um desligamento sujo o
+#     Chromium grava exit_type=Crashed e, ao reabrir, RESTAURA a ultima aba
+#     (ex.: o Live View do NVR, que ficava sem imagem) em vez de abrir a URL
+#     configurada. Zerando a sessao, o kiosk sempre abre a URL pedida;
 #   - NAO precisa de credencial: a rota do quiosque nao tem BasicAuth.
 #
 # Encerrar durante manutencao:  pkill -f homelab-kiosk ; pkill chromium
@@ -98,6 +102,16 @@ if [ -n "$POS_ARGS" ]; then
 else
     WINDOW_DESC="(tela cheia do monitor primario)"
 fi
+}
+
+# Apaga os dados de sessao (abas) do Chromium. Nesta versao (154) ficam em
+# Default/Sessions/Tabs_*; versoes antigas usavam Current/Last Session|Tabs.
+# Chamado ANTES de cada start, com o Chromium encerrado, para o kiosk nunca
+# restaurar a aba anterior (ver "Caracteristicas").
+limpar_sessao() {
+    rm -f "$PROFILE/Default/Sessions"/Tabs_* \
+          "$PROFILE/Default/Current Session" "$PROFILE/Default/Current Tabs" \
+          "$PROFILE/Default/Last Session" "$PROFILE/Default/Last Tabs" 2>/dev/null
 }
 
 calc_window
@@ -193,6 +207,7 @@ while :; do
     # a posicao e so reabre o Chromium quando ela muda de fato, para nao ficar
     # reiniciando o navegador sem necessidade.
     start=$(date +%s)
+    limpar_sessao
     # shellcheck disable=SC2086
     tmp=$(mktemp)
     chromium $FLAGS "$URL" >>"$LOG" 2>"$tmp"

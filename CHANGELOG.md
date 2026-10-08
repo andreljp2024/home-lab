@@ -4,6 +4,27 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [NVR — console kiosk] — 2026-10-08 — kiosk não restaura mais a aba anterior
+
+- **Diagnóstico**: após o reboot, a TV aparecia no **Live View do LightNVR**
+  (sem imagem) em vez da Homepage, ainda que o kiosk abrisse
+  `kiosk.home.arpa`. Causa: o perfil `~/.config/chromium-kiosk` estava com
+  **restauração de sessão** ligada (`exit_type: Crashed` +
+  `Default/Sessions/Tabs_*`); o desligamento sujo fazia o Chromium reabrir a
+  última aba, ignorando a URL passada no start.
+- **Mudança**: `/usr/local/bin/homelab-kiosk` (e a cópia em
+  `/opt/docker/host/bin/homelab-kiosk`) ganha a função `limpar_sessao`, que
+  apaga `Default/Sessions/Tabs_*` e `Current/Last Session|Tabs` **antes de
+  cada start** do Chromium — o kiosk passa a abrir sempre a URL configurada.
+  Não há flag CLI confiável de Chromium para desligar o restore, por isso a
+  limpeza dos arquivos de sessão. `sh -n` OK.
+- **Validação**: launcher reiniciado (serviço não é usado; sobe por
+  `.fluxbox/startup`); a TV voltou a exibir **"Home Lab"** (Homepage, cartões
+  com ícones) e o log registrou `kiosk iniciando … / backend respondeu
+  HTTP 200`.
+- **Rollback**: remover a função `limpar_sessao` e a chamada `limpar_sessao`
+  no laço de relançamento.
+
 ## [NVR — console kiosk] — 2026-10-08 — kiosk passa a exibir a Homepage (Etapa 35, ADR-025)
 
 - **Diagnóstico** do `CRIT load5>8` do `health-check`: **saturação de CPU**
