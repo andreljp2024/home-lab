@@ -4,6 +4,26 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Segurança — RB-Sevila] — 2026-10-07 — hardening do input (ADR-021)
+
+- **Auditoria externa (Check-Host, ~58 nós)**: `45.238.236.82` com telnet 23,
+  ssh 22, winbox 8291, api 8728 e ftp 21 **abertos** (33–36 nós conectavam);
+  brute-force de telnet contínuo (IPs rotativos); sessão TCP estrangeira de
+  22h nunca autenticada; **0** logins externos bem-sucedidos.
+- **Hardening aplicado** (chave SSH, somente leitura prévia + 3 regras):
+  drop `invalid` + accept MNDP (udp/5678) via WAN + **`drop in-interface-list=WAN`**
+  ao fim da `input`; conntrack da sessão telnet estrangeira removido.
+  Preservados: LAN, WG, ICMP, estabelecidos, dstnat/hotspot/UISP e caminhos
+  Anjo/SFO. Rollback: `remove [find comment~"HARDEN-021"]`.
+- **ADR-020** (Etapa 32 — SSH por chave) registrado como decisão; execução
+  ainda **pendente** do `.pub` do cliente (A2 segue parcialmente aberta).
+- MikroTiks `45.238.236.81` (ST1) e `10.0.18.1` (WAN1-SFO): inacessíveis daqui
+  (sem serviço TCP / vlan65-SFO desabilitada por decisão do usuário).
+- **Validação**: contador `drop externos` = 932 pacotes descartados; conntrack
+  do telnet estrangeiro (21h) esvaziado; testes frescos Check-Host pós
+  hardening: 23/22/8291/8728/21 = **0 nós abertos** (antes 33–36); MNDP via
+  WAN aceito (23 pkts), sessão ssh/LAN e vizinhos Anjo/SFO intactos.
+
 ## [A1 — ativação] — 2026-10-07 — spec `/tmp/contiinua14.txt` — 🔴 BLOQUEADA (sem destino)
 
 - **Verificação §5 exaustiva do host → destino/credencial/autorização de

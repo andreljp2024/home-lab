@@ -188,6 +188,84 @@ Descartada · Adiada.
   não confiável). Rotação e multi-monitor validados (`LVDS-1`/`HDMI-1`).
   **Aceita.**
 
+## ADR-020 — SSH por chave pública (Etapa 32)
+
+- Contexto/situação atual: autenticação administrativa por **senha** via
+  `andreljp` de `192.168.18.106` (escalação para `root` via `su`; sem
+  `sudo`). Config efetiva: drop-in `/etc/ssh/sshd_config.d/99-hardening.conf`
+  com `PermitRootLogin no`, `PubkeyAuthentication yes`,
+  `PasswordAuthentication yes`, `MaxAuthTries 4`; `KbdInteractiveAuthentication
+  no` (main). `authorized_keys` de `andreljp` e `root` existem vazios
+  (600/700). Pendência **A2** (SECURITY.md): risco **Alto** — senha exposta a
+  força bruta/credencial vazada na LAN.
+- Risco da migração: perder o acesso administrativo se a senha for
+  desativada antes de a chave ser comprovada. Mitigação central: **nunca
+  desabilitar `PasswordAuthentication` antes de uma NOVA sessão SSH,
+  independente da atual, autenticar por chave** (princípio: provar a chave
+  primeiro; desativar a senha depois).
+- Decisão: migrar o usuário de login **`andreljp`** (evidência:
+  `journalctl -u ssh` — todas as sessões administrativas) para Ed25519 do
+  **cliente** `192.168.18.106`; instalar **somente a chave pública** em
+  `~/.ssh/authorized_keys` (600). Chave privada **nunca** no Home Lab, no
+  Git nem em `/opt/docker`; sem passphrase no host (passphrase fica no
+  cliente). **Não alterar** `PermitRootLogin no`, porta 22, nftables,
+  `DOCKER-USER` nem Traefik. `KbdInteractiveAuthentication no` permanece
+  (já ineficaz para login por senha via PAM).
+- Ordem obrigatória: (1) este ADR; (2) backup de `sshd_config` e do
+  drop-in; (3) instalar chave pública; (4) `sshd -t`; (5) `systemctl reload
+  ssh` **mantendo a senha**; (6) nova sessão do cliente por chave comprovada
+  (`ssh -v`: offering/accepted/succeeded); (7) **somente então**
+  `PasswordAuthentication no` + `sshd -t` + reload; (8) terceira sessão
+  confirmando senha recusada e chave funcionando.
+- Rollback: backups `/etc/ssh/sshd_config.bak.<ts>` e
+  `99-hardening.conf.bak.<ts>` → restaurar `PasswordAuthentication yes` →
+  `sshd -t` → `systemctl reload ssh`. Rotas de acesso de emergência:
+  **console físico** (`tty1`, autologin do quiosque) e sessão SSH já
+  estabelecida (reload não derruba sessões ativas). Se a chave for perdida:
+  reabilitar senha pelo console.
+- Critério para desabilitar a senha: apenas com evidência de sessão nova
+  do cliente autenticada por chave. Critério de sucesso: checklist da
+  Etapa 32 (§21 do spec) integralmente atendido. Critério de falha/parada:
+  qualquer item da §22 (ex.: `sshd -t` falhar, chave não comprovada, risco
+  de perder acesso) → manter senha e interromper.
+- Impacto esperado: `andreljp` passa a autenticar só por chave; senha
+  recusada; porta 22 e firewall preservados; sessão atual não é derrubada;
+  root inalterado (console/`su`).
+- Consequência: fecha a pendência **A2** com evidência operacional, sem
+  ampliar superfície (sem novos usuários, sem mudança de porta, sem
+  alteração de firewall). **Aceita (Etapa 32).**
+
+## ADR-021 — Hardening do input do RB-Sevila (bloqueio de IPs externos)
+
+- Contexto/auditoria (2026-10-07): a chain `input` do RB-Sevila
+  (`192.168.18.1`/`45.238.236.82`) terminava em política **accept** (sem
+  regra de drop). Verificação externa (Check-Host, ~58 nós): telnet 23,
+  ssh 22, winbox 8291, api 8728 e ftp 21 **aceitavam conexão de 33–36 nós
+  externos**. Log do router: brute-force de telnet contínuo (IPs rotativos
+  `92.241.233.255`, `91.240.99.84`, `94.154.43.57`, …); sessão TCP de 22h
+  de IP estrangeiro **nunca autenticada**; nenhum login externo bem-sucedido
+  no buffer.
+- Decisão (ordem direta do usuário): adicionar ao **fim** da chain `input`
+  (a) `drop connection-state=invalid`; (b) `accept udp/5678` de WAN
+  (preserva MNDP/neighbor do Anjo/SFO na vlan215-Star1); (c) **`drop
+  in-interface-list=WAN`** — bloqueia origens externas (Star1/Aracagy/WAN-SFO)
+  nos serviços do roteador. Preservado por ordem de regras: established/
+  related (0/16), ICMP (1 — diagnóstico/monitoramento), WireGuard (2/3),
+  LAN (4), Anjo/SFO próprios (ether1-SFO fora das lists) e **todo o
+  forward/dstnat** (hotspot 80/443→.90, UISP 8444→.249, regra Star1→.254 —
+  intocados). Remove-se o conntrack da sessão telnet estrangeira pendente.
+- Efeito conhecido: gestão vindas de `10.0.18.x`/Aracagy (WAN1/WAN2, hoje
+  desabilitados) seria bloqueada ao religar essas WANs — se necessário no
+  futuro, adicionar accept específico para a origem confiável.
+- Rollback: `/ip firewall filter remove [find comment~"HARDEN-021"]`
+  (validar `ip firewall filter print` após). Sessões LAN ativas não caem.
+- Validação: pós-aplicação reexecutar Check-Host nas portas 23/22/8291/
+  8728/21 (esperado: timeout/drop em vez de "conectado"), sessão SSH da LAN
+  viva, `/user active` estável e log sem novos `login failure` externos.
+- Consequência: serviços do roteador expostos apenas à LAN/WG/estabelecidos;
+  superfície de brute-force eliminada sem afetar o Home Lab (trafega na LAN),
+  o hotspot nem os forwards. **Aceita (correção sob demanda).**
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).
