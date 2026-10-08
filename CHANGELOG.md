@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Documentado] — 2026-10-08 — interfone Intelbras XPE-3115-IP (.98): inventário (sem integração)
+
+- **Contexto**: equipamento adicional na LAN — o interfone/porteiro
+  **Intelbras XPE-3115-IP** (`192.168.18.98`, fw `220.57.1.231`, SN `220.0`,
+  HW `4851CF5A4A27`) — autônomo, como o BVR NVD 1308.
+- **Reconhecimento (somente leitura)**: portas 80 (`EasyHttpServer`; UI
+  redireciona para `/fcgi/do?id=1`), 443 (`lighttpd/1.4.59`) e 554
+  (`Easy Rtsp 1.0`); 8080 → 404.
+- **RTSP**: um **único stream fixo** (ignora o path), auth **Basic** (realm
+  `Easy RTSP`); base `rtsp://<host>:554/live/ch00_0/`; vídeo **H.264 Main
+  640×480 @ 20 fps** + áudio **PCMU/G.711 8 kHz mono** (2 tracks).
+- **ONVIF**: `/onvif/device_service` responde; `GetDeviceInformation` funciona
+  **sem** auth, mas `GetProfiles`/`GetStreamUri` exigem WS-Security e retornam
+  `NotAuthorized`. **Não** expõe snapshot por HTTP (404/401).
+- **Decisão**: **apenas documentar** (não integrar ao LightNVR nem ao Home
+  Assistant nesta etapa). Nenhuma credencial em arquivo/log.
+- **Docs**: `HOME-SERVER.md` §10 (subseção do interfone).
+
 ## [Documentado] — 2026-10-08 — câmeras: nenhum firmware novo aplicável (piloto bloqueado)
 
 - **Objetivo**: atualizar o firmware das 10 câmeras e validar a exibição nos

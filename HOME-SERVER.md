@@ -313,6 +313,23 @@ aberta.
   `configManager.setConfig {name:"RemoteDevice"}`; o BVR reconectou e
   re-identificou (`DS-2CD2142FWD-IS`). Os **8 canais** voltaram a exibir 1080p.
 
+### Interfone Intelbras XPE-3115-IP (equipamento externo, mesma LAN, 2026-10-08)
+
+- Há também um **interfone/porteiro eletrônico Intelbras XPE-3115-IP**
+  (`192.168.18.98`, fw `220.57.1.231`, SN `220.0`, HW `4851CF5A4A27`) na LAN.
+  Como o BVR NVD 1308, é um aparelho **autônomo** — **não** é gerenciado nem
+  gravado por este repositório (decisão de 2026-10-08: **apenas documentar**).
+- Serviços: HTTP 80 (`EasyHttpServer`; a UI redireciona para `/fcgi/do?id=1`),
+  HTTPS 443 (`lighttpd/1.4.59`), RTSP 554 (`Easy Rtsp 1.0`); 8080 responde 404.
+- **RTSP** (autenticação **Basic**, realm `Easy RTSP`): serve um **único stream
+  fixo** (ignora o path); `Content-Base` = `rtsp://<host>:554/live/ch00_0/`.
+  Vídeo **H.264 Main 640×480 @ 20 fps** + áudio **PCMU/G.711 8 kHz mono**
+  (tracks `trackID=0` vídeo e `trackID=1` áudio).
+- **ONVIF**: `/onvif/device_service` responde; `GetDeviceInformation` funciona
+  **sem** auth, mas `GetProfiles`/`GetStreamUri` exigem WS-Security e retornam
+  `NotAuthorized`. **Não** expõe snapshot por HTTP (rotas testadas → 404/401).
+- Credencial do equipamento **não** é armazenada neste repositório (ver
+  `SECURITY.md`).
 
 > O diretório `/opt/lightnvr-recordings` não significa necessariamente que
 > o HDD esteja montado. Sempre usar `findmnt` antes de assumir que o
