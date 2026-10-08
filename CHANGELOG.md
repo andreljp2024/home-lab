@@ -27,6 +27,12 @@ Mudanças mais recentes primeiro.
   relay (funcional). Rollback: `/ip firewall filter remove [find
   comment~"HARDEN-024"]`.
 - Ver **ADR-024** em `ARCHITECTURE-DECISIONS.md`.
+- **Higiene (`dney`)**: usuário `dney` **desabilitado** (3ª conta `full`
+  sem uso; restam `andreljp`/`admin`). A senha dele não é recuperável
+  (hash de 16 bytes não reversível no `/user`; `.backup` também não a
+  expõe). O `.backup` expõe segredos em claro (senha `/tool e-mail`,
+  `ssh-private-keys`, `ppp/secret`, `hotspot/*`) e baixa via SCP com a
+  senha do `admin`.
 
 ## [Rede — failover RB-Sevila] — 2026-10-07 — failover (ADR-023)
 

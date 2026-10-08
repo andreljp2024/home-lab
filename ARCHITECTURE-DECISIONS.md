@@ -476,8 +476,18 @@ Descartada · Adiada.
   sub-redes zt `10.144.0.0/16`/`10.87.66.0/24` seguem aceitos). Acesso
   externo direto (WinBox/SSH/api-ssl/btest/443) deixa de existir; a
   gestão remota passa por **ZeroTier** ou pela LAN/links internos.
+- Higiene adicional (2026-10-08, ordem "desabilite dney"): usuário
+  **`dney` desabilitado** (`/user disable dney`) — 3º conta `full` sem
+  uso; restam `andreljp` e `admin`. Obs.: a senha do `dney` **não** é
+  recuperável (em `/user` fica só hash de 16 bytes não reversível; o
+  `.backup` também não a expõe — verificado), por isso a via é
+  desabilitar/redefinir. O `.backup` **expõe outros segredos em claro**
+  (senha do `/tool e-mail` e seções `ssh-private-keys`/`ppp/secret`/
+  `hotspot/*`) e é baixável por SCP com a senha do `admin` — backup
+  tratado como material sensível.
 - Rollback: `/ip firewall filter remove [find comment~"HARDEN-024"]`
-  (devolve o `input` a `accept` padrão — estado auditado).
+  (devolve o `input` a `accept` padrão — estado auditado);
+  `/user enable dney` (reabilita o usuário).
 - Aceita pelo usuário (2026-10-08).
 
 ## Pendências estruturais herdadas
