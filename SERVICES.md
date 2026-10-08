@@ -124,7 +124,10 @@ Portainer, Cockpit (Etapa 16 §30).
   dependência de nenhum outro serviço.
 - Config: `stacks/management/uptime-kuma/compose.yaml` e `bootstrap.js`.
   Dados persistentes (SQLite) em `data/management/uptime-kuma/kuma.db`.
-  Backup em `backups/uptime-kuma/`.
+  Backup em `backups/uptime-kuma/`. O `error.log` do Kuma é rotacionado por
+  `/etc/logrotate.d/uptime-kuma` (`size 20M`, mantém 3, `copytruncate`);
+  em 2026-10-08 estava em **140 MB** por um erro repetido (`SQLITE_CONSTRAINT`
+  em `stat_minutely`, já cessado) — truncado.
 - Monitores (6, intervalos 120–180 s, `maxretries` 1):
   `Pi-hole DNS` (DNS `home.home.arpa` via container `pihole`), `Traefik`
   (TCP `traefik:443`), `Homepage` (HTTP `homepage:3000`, Host interno),
@@ -225,7 +228,10 @@ Portainer, Cockpit (Etapa 16 §30).
   os dados de sessão do Chromium (`limpar_sessao`, para não restaurar a última
   aba após desligamento sujo) e abre
   `https://kiosk.home.arpa` em `--kiosk --disable-gpu` com backoff de
-  reinício; confiança TLS ancorada por SPKI (ver ADR-018). Como o `--kiosk`
+  reinício; confiança TLS ancorada por SPKI (ver ADR-018). O cache de disco do
+  Chromium é **limitado** (`--disk-cache-size=64M`, `--media-cache-size=128M`);
+  sem isso o cache do kiosk (vídeo HLS na grade do NVR) chegou a **1,6 GB**
+  (2026-10-08). Como o `--kiosk`
   do Chromium abre no monitor onde a janela nasce (não no primário do X), o
   launcher calcula o offset da saída conectada **não-primária** via `xrandr` e
   injeta `--window-position=<X>,<Y>` — descoberta por nome, igual ao

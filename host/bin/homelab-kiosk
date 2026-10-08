@@ -136,6 +136,8 @@ FLAGS_BASE="
 --password-store=basic
 --overscroll-history-navigation=0
 --check-for-update-interval=31536000
+--disk-cache-size=67108864
+--media-cache-size=134217728
 $CERT_FLAG
 "
 
