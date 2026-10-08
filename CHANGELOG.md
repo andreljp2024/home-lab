@@ -4,6 +4,46 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Rede — failover RB-Sevila] — 2026-10-07 — failover (ADR-023)
+
+- **Auditoria do failover** do RB-Sevila (design declarado: WAN1 SFO →
+  WAN2 Aracagy → WAN3 Star1): cadeia por distância (1/2/3) +
+  `check-gateway=ping` nas três, sem mangle/PCC = **failover puro, não
+  balanceamento** (comportamento desejado).
+- Achados: **WAN2 desabilitada à mão às 20:07** (WinBox `andreljp@
+  192.168.18.106`, comentário trocado p/ `WAN2`) → cadeia efetiva era
+  1→3; **SPOF físico**: `vlan65-SFO` e `vlan215-Star1` compartilham o
+  mesmo `ether1-SFO` (MAC `6C:3B:6B:7C:12:E4`) — sem a WAN2, um corte
+  de cabo derrubava WAN1+WAN3 juntas = **queda total**; `check-gateway`
+  é cego p/ "gw vivo/internet morta" e o `netwatch` está **vazio**
+  (as rotas `Monitor *` não têm consumidor).
+- **Prova empírica de failover**: corte manual da WAN1 de 20:17:02 a
+  21:10:09 (53 min) com a WAN2 também fora → site servido pela WAN3/
+  Star1, pihole com apenas **4 erros de upstream (8 s) às 21:00**, vs
+  **0** na janela-controle 19:00–20:00.
+- **Reativada a WAN2** (`/interface enable ether3-Aracagy`, rollback =
+  `disable`): porta **R**, `172.18.2.99/24` válido, d2 em standby com
+  `immediate-gw=172.18.2.1%ether3-Aracagy`, d1 `As` intacta. Validação
+  das três saídas (IPs fixados por WAN, pós-reativação): `1.1.1.1` =
+  **0% ~16 ms** (WAN1), `8.8.8.8` = **0% ~41 ms** (WAN2),
+  `8.8.4.4` = **0% ~47 ms** (WAN3, + traceroute ao Google 0% loss).
+- **Teste de corte ao vivo** (ordem do usuário): `vlan65-SFO` +
+  `ether3-Aracagy` desligadas **juntas** → internet **continuou via
+  WAN3: HTTP 204 em 1 s**; religadas → **failback em 0 s**; pós-teste
+  tudo restaurado (`ether3` `R` após ~8 s de carrier, d1 `As`, três
+  saídas 0% loss — latência Star1 variou 47→174 ms, sem perda).
+- **Netwatch por WAN + rota duplicada** (ordem "assuma e corrija"):
+  3 sondas `tcp-conn:443` (30 s) nos IPs fixados — `NW-WAN1` 1.1.1.1,
+  `NW-WAN2` 8.8.8.8, `NW-WAN3` 8.8.4.4 — com `down-script` desabilitando
+  a rota padrão da WAN (`WAN1-SFO`/`WAN2-ARACAGY`/`WAN3-STAR1`,
+  renomeadas) e `up-script` religando: fecha a cegueira do
+  `check-gateway` ("gw vivo/internet morta"). Em 7.24.5 os parâmetros
+  são `up-script`/`down-script` (não `on-up`/`on-down`). Validação: 3
+  sondas `up`; ciclo manual → d1 `Xs`/d2 `As` → d1 `As`. Rota
+  `45.238.236.82/32` duplicada removida (ECMP `+` sumiu; resta 1 `As`).
+- Pendências restantes no ADR-023: diversificar a WAN3 para outro porto
+  físico (hoje WAN1+WAN3 compartilham o ether1).
+
 ## [Segurança — RB-Anjo + higiene RB-Sevila] — 2026-10-07 — hardening (ADR-022)
 
 - **Auditoria RB-Anjo** (`168.181.252.86` + `10.0.18.86`, RB3011UiAS,

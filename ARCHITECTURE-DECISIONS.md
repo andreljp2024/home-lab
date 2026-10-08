@@ -345,6 +345,94 @@ Descartada · Adiada.
   `admin`/`remote` desativados; winbox 8291 local OK nos dois MikroTiks.
 - Aceita pelo usuário ("assuma, corrige e acesse").
 
+## ADR-023 — Failover do RB-Sevila em cadeia WAN1→WAN2→WAN3
+
+- Contexto/auditoria (2026-10-07, design declarado pelo usuário: "o
+  Sevila deve funcionar como failover: WAN1 SFO, WAN2 Aracagy, WAN3
+  Star1"): desenho atual é failover ativo/standby por **distância** em
+  `/ip route` (`0.0.0.0/0` → d1 `10.0.18.1`%vlan65-SFO, d2
+  `172.18.2.1`%ether3-Aracagy, d3 `45.238.236.81`%vlan215-Star1, todas
+  com `check-gateway=ping`), sem mangle/PCC — ou seja, **failover puro,
+  não balanceamento** (bate com o spec).
+- Achados da auditoria:
+  1. **WAN2 fora da cadeia**: `ether3-Aracagy` foi **desabilitada à mão
+     em 2026-10-07 20:07 via WinBox** (`andreljp@192.168.18.106` — o
+     próprio usuário; o comentário `WAN2` foi trocado no mesmo comando);
+     endereço `172.18.2.99/24` inválido (flag I) e rota d2 inativa
+     (`Is`). Cadeia efetiva: 1→3.
+  2. **Teste real de failover já aconteceu**: o usuário desabilitou a
+     WAN1 de 20:17:02 a 21:10:09 (53 min). Com a WAN2 também fora, o
+     site ficou servido pela **WAN3/Star1** — o pihole registrou apenas
+     4 erros de upstream (8 s) às 21:00:02–21:00:08 na janela, contra
+     **0** na janela-controle 19:00–20:00. A virada por distância
+     funcionou na prática.
+  3. **Saídas individuais confirmadas**: WAN1 → `1.1.1.1` 0% ~17 ms
+     (via `200.80.127.69` da RB-SFO, caminho `10.0.18.1 → 200.80.127.69
+     → … → 45.68.72.137`); WAN3 → `8.8.4.4` 0% ~48 ms **e** traceroute
+     completo até o Google com 0% loss (gw `45.238.236.81` a 9 ms);
+     WAN2 ainda não testável com a porta desabilitada (o `/32`
+     `8.8.8.8` fixado caía no default da WAN1, `Is`).
+  4. **SPOF físico**: `vlan65-SFO` e `vlan215-Star1` são VLANs sobre o
+     **mesmo `ether1-SFO`** (MAC `6C:3B:6B:7C:12:E4`) — um corte de
+     cabo derruba WAN1 e WAN3 juntas; a única diversidade física é
+     `ether3` (WAN2), hoje desabilitada. Sem ela, falha no ether1 =
+     **queda total do site**.
+  5. **Cegueira do `check-gateway=ping`**: só prova que o *gateway*
+     responde, não que há internet ("gw vivo, link morto" não gera
+     failover). Existem rotas `Monitor WAN1/Star1/WAN2` (fixando
+     `1.1.1.1`/`8.8.4.4`/`8.8.8.8` por WAN) mas o **`/tool netwatch`
+     está vazio** — nada as consome hoje.
+- Decisão: preservar o failover por distância + `check-gateway=ping` (sem
+  ECMP/PCC — o spec pede failover, não balance) e **reativar a WAN2**
+  (`/interface enable ether3-Aracagy`) para restaurar a cadeia 1→2→3.
+  O NAT `masquerade out-interface-list=WAN` e a lista de interfaces
+  `WAN` (ether3-Aracagy, vlan65-SFO, vlan215-Star1) já cobrem as três.
+- Validação (2026-10-07, pós-reativação): `ether3-Aracagy` **R
+  (running)**; `172.18.2.99/24` válido (sem flag I); rota d2 com
+  `immediate-gw=172.18.2.1%ether3-Aracagy` em **standby** (`s`) e d1
+  `As` intacta; gw `172.18.2.1` 0% (0,8 ms); saída internet pela Aracagy
+  provada pelo `/32` fixado `8.8.8.8` = **0% ~41 ms**; WAN1 `1.1.1.1` =
+  0% ~17 ms e WAN3 `8.8.4.4` = 0% ~48 ms (+ traceroute ao Google 0%
+  loss). Cadeia **1→2→3 completa**, uma perna verificada por WAN.
+- Teste de corte ao vivo (2026-10-07, ordem do usuário "teste"):
+  `vlan65-SFO` + `ether3-Aracagy` desabilitadas **simultaneamente** →
+  **internet manteve no ar: HTTP 204 pela WAN3 em 1 s** (1ª tentativa
+  já OK — a queda de interface é detectada na hora, sem esperar o
+  `check-gateway`); religadas → **failback em 0 s** (d1 `As`
+  imediata). Pós-teste: `ether3` voltou a `R` (carrier renegociou em
+  ~8 s — a porta é lenta a voltar, não está morta), d2 em standby e as
+  três saídas com 0% loss (16/41/174 ms — a latência da Star1 variou
+  de 47 p/ 174 ms no mesmo dia: instável, mas sem perda). Watchdog de
+  150 s (re-enable de segurança) armado e cancelado ao fim; LAN, Anjo
+  e hosts intactos; DNS local OK.
+- Efeito conhecido: com a WAN2 desligada a cadeia é 1→3 (comportamento
+  seguro); se a WAN2 voltar com gw vivo mas internet morta, o failover
+  escolheria ela antes da WAN3 — **mitigado pelo netwatch** (item abaixo).
+- Rollback: `/interface disable ether3-Aracagy` (devolve o estado
+  auditado; a rota d2 volta a `Is` e o endereço, a inválido).
+- **Netwatch aplicado** (2026-10-07, ordem "assuma e corrija"): 3 sondas
+  `tcp-conn:443` (`interval=30s`, `timeout=3s`, `start-delay` padrão 3 s)
+  — `NW-WAN1`→`1.1.1.1`, `NW-WAN2`→`8.8.8.8`, `NW-WAN3`→`8.8.4.4`
+  (cada um pelos `/32` já fixados na WAN correspondente); rotas padrão
+  renomeadas `WAN1-SFO`/`WAN2-ARACAGY`/`WAN3-STAR1` (nomes sem espaço
+  p/ uso em `find`); `down-script=/ip route disable [find comment=…]` e
+  `up-script=… enable …` — desliga a rota padrão da WAN com "gw vivo/
+  internet morta" (cegueira do `check-gateway`) e religa ao voltar.
+  Obs.: em 7.24.5 os parâmetros são `up-script`/`down-script` (os
+  `on-up`/`on-down` da v6 dão `bad parameter`). Rota
+  `45.238.236.82/32` duplicada removida (resta 1, `As`, sem ECMP `+`;
+  `comment=""` no `find` não casou — feito por remove+re-add).
+  Validação: 3 sondas `up` (23:25:08); ciclo manual dos scripts →
+  d1 `Xs` + **d2 assumiu `As`** → reenable → d1 `As` (failback
+  instantâneo). Rollback: `/tool netwatch remove [find comment~"NW-"]`
+  + `/ip route enable [find comment~"^WAN[123]"]` (desligar o netwatch
+  com uma rota recém-desabilitada deixa ela `X` — religar na mão).
+- Recomendações restantes: (c) teste de corte — **EXECUTADO** em
+  2026-10-07 (virada 1 s, failback 0 s — ver Validação acima);
+  (d) diversificar a WAN3 para outro
+  porto físico (hoje WAN1+WAN3 compartilham o ether1).
+- Aceita pelo usuário (design declarado em 2026-10-07).
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).
