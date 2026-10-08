@@ -4,6 +4,33 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-08 — câmeras: SVC/SmartCodec e áudio (intermitência)
+
+- **Sintoma**: cam-01 (`.13`), cam-04 (`.17`) e cam-05 (`.18`) exibiam a imagem
+  de forma intermitente no Live View.
+- **Diagnóstico**: as câmeras com **SVC habilitado** (`.13`, `.18`, `.22` — as
+  três `DS-2CD2142FWD-IS`, fw `V5.5.82`) divergiam das demais; SVC/scalable é
+  fonte conhecida de incompatibilidade com clientes RTSP de terceiros. O
+  **go2rtc** registrava, só para a cam-01, um fluxo contínuo de
+  `codecs not matched: video:H264 => audio:ANY` (**535** ocorrências/dia vs.
+  0–45 nas boas), causado por `record_audio=1` no LightNVR **sem** áudio
+  habilitado na câmera (`<Audio><enabled>false>`). Sem perda de pacotes (0% em
+  todas) e sem reboots (uptime ~21,8 dias). A cam-04 (`.17`) **não** tinha
+  anomalia de config (idêntica à boa `.15`) nem erro nos logs.
+- **Aplicado (ISAPI `PUT /ISAPI/Streaming/channels/{101,102}`)**:
+  - `SVC` → `false` na cam-01 (`.13`), cam-05 (`.18`) e cam-08 (`.22`);
+    `SmartCodec` → `false` na cam-08. Todas `statusCode OK`; a cam-08 respondeu
+    **Reboot Required** (HTTPS+digest) e foi **reiniciada** (~42 s, OK).
+  - **LightNVR**: `record_audio` → **0** na cam-01 (a câmera não tem áudio
+    ativo) — `go2rtc.yaml` regenerado **sem** a fonte ffmpeg de áudio.
+- **Rollback**: XMLs originais por canal em `/root/cameras-svc-20261008/`
+  (re-PUT via ISAPI; cam-08 com `--digest`).
+- **Validação**: **10/10 câmeras gravando**; frames 1920x1080; monitor RTSP de
+  **100 s** em sub+main de `.13/.17/.18/.15` → **0 erros de conexão**;
+  containers 9/9 `healthy`. A intermitência de `.17`/`.18` **não reproduziu**;
+  hipótese residual: física/cliente (não confirmável via host).
+- **Docs**: `stacks/lightnvr/README.md`.
+
 ## [Alterado] — 2026-10-08 — câmeras: bitrate/fps reduzidos (1080p mantido)
 
 - **Objetivo**: maior tempo de gravação, menor carga de rede/CPU e menor

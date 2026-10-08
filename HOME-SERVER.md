@@ -240,8 +240,9 @@ aberta.
   (`discovery_enabled = true`) falha no 0.42.9 — usar o botão. Resultados
   ficam em `onvif_discovery_inventory` (10 dispositivos vistos na LAN).
 - Codec: H.264 Main, yuvj420p, 1080p (15 fps nas Hikvision; ~21 fps na Axis).
-  **Não há transcode de vídeo.** Apenas cam-01 possui linha de áudio
-  (`record_audio`).
+  **Não há transcode de vídeo.** `record_audio` está ativo em cam-08/cam-09/
+  cam-10 (a cam-01 foi zerada em 2026-10-08), mas as câmeras não expõem faixa
+  de áudio (`<Audio>` ausente ou `enabled=false`) — o áudio não é gravado.
 - Bitrate: ~4 Mbps/câmera (1080p30) → **~16 GB/h ≈ 380–400 GB/dia** (2026-10-06).
   Após o ajuste de 2026-10-08 (15 fps / 2 Mbps nas Hikvision): **~2 Mbps/câmera ≈
   ~8 GB/h ≈ ~190 GB/dia** para 10 câmeras contínuas. O valor antigo

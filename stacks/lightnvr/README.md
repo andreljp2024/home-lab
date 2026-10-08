@@ -49,7 +49,7 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
 
 | Stream | IP | Resolução | Codec | FPS | Bitrate | Grava | Áudio | Estado |
 |---|---|---|---|---|---|---|---|---|
-| cam-01-192.168.18.13 | .13 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | sim | ativo |
+| cam-01-192.168.18.13 | .13 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
 | cam-02-192.168.18.14 | .14 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
 | cam-03-192.168.18.15 | .15 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
 | cam-04-192.168.18.17 | .17 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
@@ -74,6 +74,14 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
   (Axis) **não** foi alterada: a API (`param.cgi`) não expõe bitrate/fps do H.264
   (ABR), e já é a mais leve. Rollback: XMLs do canal 101 em
   `/root/cameras-bitrate-20261008/ch101_<ip>.xml`.
+- **Estabilidade / SVC / áudio (2026-10-08)**: `SVC` desabilitado nos canais
+  **101 e 102** de cam-01 (`.13`), cam-05 (`.18`) e cam-08 (`.22`) — as três
+  `DS-2CD2142FWD-IS`, as únicas com SVC ativo; `SmartCodec` desabilitado na
+  cam-08 (exigiu **reboot**). `record_audio` da cam-01 → **0** (a câmera não tem
+  áudio ativo), eliminando o `codecs not matched ... audio:ANY` do go2rtc.
+  Rollback: `/root/cameras-svc-20261008/`. A cam-04 (`.17`) não tinha anomalia
+  de config (idêntica à boa cam-03/`.15`) — intermitência não reproduzida em
+  monitor de 100 s.
 
 ## Capacidade e retenção
 
