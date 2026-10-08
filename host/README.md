@@ -30,7 +30,8 @@ Permissões esperadas (espelho do host):
 
 | Arquivo | Modo | Dono |
 |---|---|---|
-| `homelab-kiosk.service`, `getty-tty1-autologin.conf`, `fluxbox-*`, `home-bash_profile` | `644` | `root:root` |
+| `homelab-kiosk.service`, `getty-tty1-autologin.conf`, `fluxbox-{apps,init,keys,menu,overlay}`, `home-bash_profile` | `644` | `root:root` |
+| `fluxbox-startup` (executado no start) | `755` | `root:root` |
 | `home-xinitrc` | `755` | `root:root` |
 | `homelab-kiosk`, `homelab-display`, `net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh` | `755` | `root:root` |
 | `homelab-kiosk-x11` | `775` | `root:root` |
@@ -44,9 +45,10 @@ install -m 644 -D host/kiosk/getty-tty1-autologin.conf \
     /etc/systemd/system/getty@tty1.service.d/autologin.conf
 install -m 755 -D host/kiosk/home-xinitrc /home/andreljp/.xinitrc
 install -m 644 -D host/kiosk/home-bash_profile /home/andreljp/.bash_profile
-for f in apps init keys menu overlay startup; do
+for f in apps init keys menu overlay; do
   install -m 644 -D "host/kiosk/fluxbox-$f" "/home/andreljp/.fluxbox/$f"
 done
+install -m 755 -D host/kiosk/fluxbox-startup /home/andreljp/.fluxbox/startup
 chown -R andreljp:andreljp /home/andreljp/.xinitrc /home/andreljp/.bash_profile /home/andreljp/.fluxbox
 
 # kiosk — binários/scripts

@@ -4,6 +4,23 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Console kiosk] — 2026-10-08 — tela sempre ligada (sem DPMS/descanso)
+
+- **Pedido**: a TV/console não deve entrar em descanso/proteção de tela.
+- **Causa**: `~/.fluxbox/startup` (Etapa 29/30) fazia `xset dpms 0 0 900`,
+  ligando o DPMS com Off em 15 min (`xset q` → `Off: 900`, `DPMS is Enabled`).
+  O descanso de tela do X já estava off (`timeout 0`); o apagamento vinha do DPMS.
+- **Mudança**: `host/kiosk/fluxbox-startup` (e a cópia instalada) passa a
+  `xset s off; xset s noblank; xset dpms 0 0 0; xset -dpms` → `xset q` mostra
+  `prefer blanking: no`, `Off: 0`, `DPMS is Disabled`. Aplicado ao vivo na
+  sessão atual (sem reiniciar o X). logind já era `IdleAction=ignore`;
+  `consoleblank=0`.
+- **Validação**: `xset q` com DPMS desabilitado; kiosk segue exibindo a Homepage.
+- **Rollback**: reverter as linhas do `xset` em `~/.fluxbox/startup` e
+  reaplicar (`xset dpms 0 0 900`).
+- **Extra**: `host/README.md` corrige o modo do `fluxbox-startup` (755; o loop
+  de instalação usava 644 para todos os arquivos do Fluxbox).
+
 ## [Segurança — painel Traefik] — 2026-10-08 — credencial só como hash (Etapa 34)
 
 - **Diagnóstico**: o painel `traefik.homelab.local` (BasicAuth `traefik-auth`)

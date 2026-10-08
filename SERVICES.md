@@ -242,8 +242,11 @@ Portainer, Cockpit (Etapa 16 §30).
   antes de o `nohup` seguinte rodar — o quiosque some e não volta. O padrão entre
   colchetes não resolve (o resto da linha ainda casa). `pkill -x chromium` casa
   o *nome* do processo, então é seguro.
-- Energia: suspensão/hibernação mascaradas; DPMS desliga o display sem
-  suspender o host (`/etc/systemd/logind.conf.d/10-homelab-console.conf`).
+- Energia: suspensão/hibernação mascaradas
+  (`/etc/systemd/logind.conf.d/10-homelab-console.conf`).
+- Tela **sempre ligada** (2026-10-08): `~/.fluxbox/startup` desliga o descanso
+  de tela, o blanking do X e o DPMS (`xset s off; xset s noblank; xset dpms 0 0 0;
+  xset -dpms`) — o painel não desliga por inatividade.
 - Autostart `~/.fluxbox/startup`; atalhos/menu em `~/.fluxbox/{keys,menu}`.
 - Dependências: Homepage (painel), Traefik/TLS, Pi-hole (DNS de
   `home.home.arpa`) e `/etc/hosts` do host (`kiosk.home.arpa` → 127.0.0.1),

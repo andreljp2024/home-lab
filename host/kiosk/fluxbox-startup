@@ -6,16 +6,18 @@
 # Fundo de tela sobrio (evita flash branco antes do quiosque).
 xsetroot -solid "#0f141a" 2>/dev/null
 
-# Economia de tela SEM suspender o sistema:
-#   - nao apaga a tela por inatividade do servidor de video,
-#   - desliga o display (DPMS) apos 15 min para poupar o painel.
-xset s off
-xset -dpms
-xset dpms 0 0 900
-
 # Etapa 30 - reaplica o perfil de video salvo (rotacao e/ou monitor externo).
 # Seguro quando nao ha monitor externo: cai para o painel do notebook.
 /usr/local/bin/homelab-display restore >/dev/null 2>&1 || true
+
+# Tela SEMPRE ligada (a pedido do operador, 2026-10-08): sem descanso de tela,
+# sem blanking do X e sem DPMS. Aplicado DEPOIS do restore de video para nao ser
+# sobrescrito por mudanca de saida (xrandr). O sistema segue ativo; so o painel
+# nao desliga. (logind IdleAction=ignore; consoleblank=0.)
+xset s off
+xset s noblank
+xset dpms 0 0 0
+xset -dpms
 
 # Aguarda o Fluxbox publicar _NET_SUPPORTING_WM_CHECK e entao inicia o
 # quiosque. Roda em segundo plano; o fluxbox assume o primeiro plano.

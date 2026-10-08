@@ -557,8 +557,10 @@ realizado (validar presencialmente).
   `/proc`) e `datetime`.
 - Energia: suspensão/hibernação **desabilitadas** (alvos
   `sleep/suspend/hibernate/hybrid-sleep` mascarados; logind com tampa/idle
-  ignorados em `/etc/systemd/logind.conf.d/10-homelab-console.conf`). O
-  display pode desligar (DPMS 15 min) sem suspender o sistema.
+  ignorados em `/etc/systemd/logind.conf.d/10-homelab-console.conf`). A **tela
+  fica sempre ligada** (2026-10-08): sem descanso de tela, blanking do X nem
+  DPMS (`xset s off; xset s noblank; xset dpms 0 0 0; xset -dpms` em
+  `~/.fluxbox/startup`); o sistema continua ativo.
 - TLS: CA local confiada no host
   (`/usr/local/share/ca-certificates/home.arpa.crt` +
   `update-ca-certificates`) e importada no banco NSS de `andreljp`. O
