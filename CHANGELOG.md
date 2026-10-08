@@ -4,6 +4,25 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-08 — BVR Intelbras NVD 1308: canal 3 (.13) reabilitado
+
+- **Contexto**: há um **BVR Intelbras NVD 1308** (`192.168.18.99`, web 3.2.7 /
+  fw `4.000.00IB001.0`) na LAN que grava as mesmas câmeras como dispositivos
+  remotos **ONVIF** — equipamento autônomo, fora do escopo do repositório.
+- **Sintoma**: a câmera `.13` (canal 3, "Cam_Rua_Aveniida") não exibia no BVR.
+- **Diagnóstico**: o canal estava com **`Enable=false`** e `DeviceType` vazio no
+  `RemoteDevice` (os demais canais — inclusive `.17` no ch8 — estavam OK). O
+  ONVIF do `.13` responde normalmente (POST `GetSystemDateAndTime` → 200), logo
+  era config do BVR.
+- **Correção**: API Dahua do BVR — login `POST /RPC2_Login`
+  (`global.login`/`encryption=Default`, MD5 2 estágios) + `POST /RPC2`;
+  `configManager.setConfig {name:"RemoteDevice"}` ligando o canal 3. O BVR
+  reconectou e re-identificou (`DS-2CD2142FWD-IS`).
+- **Validação**: os **8 canais** do BVR voltaram a servir RTSP 1080p
+  (`rtsp://…:554/cam/realmonitor?channel=N&subtype=0`).
+- **Docs**: `HOME-SERVER.md` §10 (subseção do BVR). Nenhuma credencial em
+  arquivo/log.
+
 ## [Corrigido] — 2026-10-08 — câmeras: SVC/SmartCodec e áudio (intermitência)
 
 - **Sintoma**: cam-01 (`.13`), cam-04 (`.17`) e cam-05 (`.18`) exibiam a imagem

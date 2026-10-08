@@ -276,6 +276,24 @@ aberta.
 - Péndencia M4: rotação da credencial RTSP das câmeras (cam-02 `.14` já saiu do
   lockout; verificar depois da rotação).
 
+### BVR Intelbras NVD 1308 (equipamento externo, mesma LAN)
+
+- Além do LightNVR, há um **BVR Intelbras NVD 1308** (`192.168.18.99`, web
+  3.2.7 / fw `4.000.00IB001.0`, SN `I9HI4300301W6`) na LAN que grava as **mesmas
+  8 câmeras** como dispositivos remotos **ONVIF** (RTSP 554, HTTP 80, privado
+  37777). É um aparelho **autônomo** — não é gerenciado por este repositório.
+- API: plataforma **Dahua** — login em `POST /RPC2_Login` (desafio
+  `global.login`, `encryption=Default`, hash MD5 em 2 estágios) e métodos em
+  `POST /RPC2` (`configManager.getConfig/setConfig`, `magicBox.*`). Os CGI
+  antigos (`/cgi-bin/...`) respondem **404** neste firmware; ONVIF em
+  `/onvif/device_service`.
+- **2026-10-08**: o canal 3 (`.13`, "Cam_Rua_Aveniida") estava com
+  `Enable=false` e `DeviceType` vazio → sem imagem (os demais canais, inclusive
+  `.17` no ch8, estavam OK). Reabilitado via
+  `configManager.setConfig {name:"RemoteDevice"}`; o BVR reconectou e
+  re-identificou (`DS-2CD2142FWD-IS`). Os **8 canais** voltaram a exibir 1080p.
+
+
 > O diretório `/opt/lightnvr-recordings` não significa necessariamente que
 > o HDD esteja montado. Sempre usar `findmnt` antes de assumir que o
 > armazenamento correto está disponível.
