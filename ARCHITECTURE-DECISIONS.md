@@ -266,6 +266,85 @@ Descartada · Adiada.
   superfície de brute-force eliminada sem afetar o Home Lab (trafega na LAN),
   o hotspot nem os forwards. **Aceita (correção sob demanda).**
 
+## ADR-022 — Hardening do RB-Anjo (168.181.252.86) e higiene do RB-Sevila
+
+- Contexto/auditoria (2026-10-07, ordem "assuma, corrige e acesse"): o
+  **RB-Anjo** (`168.181.252.86/30` em `vlan203_Link-86` + `10.0.18.86/24`
+  em `vlan65-DJD-LInk`, ambos na lista **WAN-INTERNET**; RB3011UiAS,
+  RouterOS 7.24.5, único usuário `andreljp`/full, sem chaves ssh) expunha à
+  internet **winbox 8291 (Check-Host: 55/58 nós conectavam)**, **DNS 53**
+  (`allow-remote-requests=yes` = resolvedor aberto), **reverse-proxy 443**
+  (sem certificado — handshake TLS recusado, e **sem regras = infuncional**)
+  e btest 2000; ssh/ftp/telnet/www/api/api-ssl estão desabilitados. A chain
+  `input` **não tem drop final** (só estabelecidos/LAN/ICMP/DNS-LAN/
+  GRE-EoIP/WG); ZeroTier (`zerotier1`, `10.87.66.0/24`, fora das lists) é o
+   acesso remoto do usuário. Caminhos do home lab: `10.0.18.99` (masquerado
+   via vlan65), `45.238.236.82` (masquerado via Star1) e, no caminho público
+   para `168.181.252.86`, a origem vista pelo RB-Anjo é `200.80.127.70`
+   (NAT do RB-SFO/DJD) — descoberto na execução. No **RB-Sevila** seguiam
+   habilitados ftp/telnet/www/api/api-ssl/reverse-proxy (este último sem
+   regras) e os usuários `admin`/`remote` (logins stale de 2025/nunca) —
+   corrigido na execução (validação).
+- Decisão:
+  1. **RB-Anjo — ssh**: habilitar o serviço e importar a chave pública do
+     host (`id_ed25519_routeros.pub`) para `andreljp`. Restrição por
+     `allowed-address` no serviço é **inviável nesta versão** (`/ip service
+     set ssh allowed-address=...` → `bad parameter`; o RouterOS 7.24.5 não
+     expõe a propriedade) — a origem é restrita pela cadeia `input`
+     (regras `mgmt tcp`/`mgmt geral` + `drop externos`). Comportamento
+     constatado e confirmado no manual MikroTik: com chave importada o
+     servidor **recusa a senha** do usuário (`password-authentication` =
+     `yes-if-no-key`) → ssh do RB-Anjo ficou **somente-chave** (para
+     reabrir seria `/ip ssh set password-authentication=yes` — não
+     desejado). Sessões precisam de `-o KexAlgorithms=curve25519-sha256 -o
+     HostKeyAlgorithms=ssh-rsa`: o KEX pós-quantum `mlkem768x25519` desta
+     build trava com o OpenSSH do host.
+  2. **RB-Anjo — HARDEN-022** ao fim da `input`, nesta ordem:
+     `drop invalid` → `accept tcp/22,8291` e `accept geral` de
+     `src-address-list=hmlab-mgmt` (lista = `10.0.18.99`, `45.238.236.82`
+     e `200.80.127.70`) → `accept udp/5678` de WAN-INTERNET (MNDP) →
+     **`drop in-interface-list=WAN-INTERNET`**. Preservados: established,
+     LAN (bridges/PPPoE), ICMP, DNS-LAN, GRE/EoIP (.99 e 172.18.2.99),
+     WG `back-to-home`, dhcp/pppoe-gato/zerotier (fora das lists) e todo
+     forward/dstnat. Membros das lists **não** são alterados (topologia do
+     operador intacta; vlan215-Star1 segue fora das lists = L2 confiável
+     com Sevilla/SFO — registrar como recomendação futura).
+  3. **RB-Anjo** — desabilitar `reverse-proxy` 443 (sem certificado e sem
+     regras; mera exposição morta).
+  4. **RB-Sevila — higiene**: desabilitar serviços plaintext
+     `ftp/telnet/www/api/api-ssl` e `reverse-proxy` (vazio) — feito; só
+     `ssh` + `winbox` permanecem ativos — e desativar os usuários
+     `admin`/`remote` (mantém `andreljp`; o login por senha do ssh já era
+     recusado desde a importação da chave e o winbox segue atrás do drop
+     do ADR-021). A linha `Dc telnet` de `62.210.142.179` em `/ip service`
+     é residual (sem entrada em conntrack — a remoção do ADR-021 valeu;
+     pacotes dessa origem caem no `drop externos`).
+- Efeito conhecido: da internet direta, .86 perde winbox/DNS/btest/443
+  (usuário remoto passa a usar ZeroTier, que não é bloqueado); ping externo
+  ao .86 morre (se o monitoramento GCP/ISP precisar, reabrir icmp WAN);
+  algum cliente que usasse o DNS público `.86` deve apontar para o
+  resolver do provedor; o login ssh por senha nos MikroTiks com chave
+  importada deixa de ser aceito (somente-chave). Nada disso afeta o home
+  lab (LAN, vlan65, EoIP, hotspots).
+- Rollback: `/ip firewall filter remove [find comment~"HARDEN-022"]`,
+  `/ip firewall address-list remove [find list=hmlab-mgmt]`, no Anjo
+  `/ip service set ssh disabled=yes` e `reverse-proxy disabled=no`, remover
+  a chave com `/user ssh-keys remove [find]` (devolve o login por senha) e
+  reativar serviços/usuários do RB-Sevila com os valores registrados aqui.
+- Validação (2026-10-07, pós-execução): Check-Host `168.181.252.86` —
+  8291, 53, 443, 22, 21, 23, 8728, 8729 e 2000 = **0/5-10 nós abertos**
+  (baseline 8291 = 55/58); `ssh -i id_ed25519_routeros -o BatchMode=yes` +
+  KEX forçado OK nos dois caminhos (`KEYOK-LAN` via `10.0.18.86`,
+  `KEYOK-PUB` via `168.181.252.86` — origem vista como `200.80.127.70`);
+  chave ed25519 `root@homelab->routeros` presente em `/user ssh-keys
+  print` nos dois MikroTiks; contadores HARDEN-022 vivos (drop externos
+  >43 mil pkts, mgmt 30/43 pkts); rede funcional (resolução fresh via `.1`
+  e `.86`, peers ZeroTier planet/GCP/SFO ativos, forward LAN→WAN do Anjo
+  com 115M pkts; as regras ANJO↔SEVILLA/UISP seguem com 0 pkts — caminho
+  ocioso pré-existente, não tocado); RB-Sevila só com `ssh`+`winbox` e
+  `admin`/`remote` desativados; winbox 8291 local OK nos dois MikroTiks.
+- Aceita pelo usuário ("assuma, corrige e acesse").
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).

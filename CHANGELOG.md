@@ -4,6 +4,44 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Segurança — RB-Anjo + higiene RB-Sevila] — 2026-10-07 — hardening (ADR-022)
+
+- **Auditoria RB-Anjo** (`168.181.252.86` + `10.0.18.86`, RB3011UiAS,
+  RouterOS 7.24.5): winbox 8291 público (Check-Host: **55/58 nós**
+  conectavam), DNS 53 aberto (`allow-remote-requests=yes`), reverse-proxy
+  443 morto (sem certificado/regras), btest 2000; cadeia `input` sem drop
+  final; caminho público do home lab aparece com origem `200.80.127.70`
+  (NAT do RB-SFO/DJD) — por isso `168.181.252.86` bloqueava nosso próprio
+  acesso.
+- **HARDEN-022 aplicado** (5 regras ao **fim** da `input`, após os accepts
+  pré-existentes de established/LAN/ICMP/DNS-LAN/GRE-EoIP): drop
+  `invalid` → accept 22/8291 e geral de `src-address-list=hmlab-mgmt`
+  (`10.0.18.99`, `45.238.236.82`, `200.80.127.70`) → MNDP udp/5678 via
+  WAN → **drop `in-interface-list=WAN-INTERNET`**; `reverse-proxy`
+  desabilitado. Membros das lists intocados (topologia do operador).
+- **ssh habilitado + chave importada**: `id_ed25519_routeros.pub` →
+  `andreljp` (ed25519/256, `root@homelab->routeros`); `BatchMode` validado
+  nos dois caminhos (`10.0.18.86` e `168.181.252.86`). Com chave presente
+  o RouterOS **recusa senha** (manual: `password-authentication` =
+  `yes-if-no-key`) → acesso somente-chave; `allowed-address` do serviço
+  **não existe** em 7.24.5 (`bad parameter`) → restrição via firewall; KEX
+  pós-quantum (`mlkem768x25519`) trava com o OpenSSH do host → usar
+  `-o KexAlgorithms=curve25519-sha256 -o HostKeyAlgorithms=ssh-rsa`
+  (detalhes e rollback no ADR-022).
+- **RB-Sevila — higiene**: ftp/telnet/www/api/api-ssl/reverse-proxy
+  desabilitados (restam só `ssh` + `winbox`); usuários `admin`/`remote`
+  desativados (mantém `andreljp`); linha `Dc telnet` do `62.210.142.179` =
+  resíduo visual sem conntrack (morte no ADR-021; tráfego dela cai no
+  drop).
+- **Validação**: Check-Host `168.181.252.86` pós = **0/5-10 nós abertos**
+  em 8291/53/443/22/21/23/8728/8729/2000 (baseline 8291 = 55/58);
+  contadores HARDEN-022 vivos (drop externos >43 mil pkts); resolução DNS
+  fresh via `.1` e `.86`; peers ZeroTier planet/GCP/SFO ativos; forward
+  LAN→WAN do Anjo com 115M pkts; winbox 8291 local OK nos dois
+  MikroTiks.
+- Rollback: ADR-022 (remover regras/lista/chave, reativar serviços e
+  usuários com os valores registrados).
+
 ## [Segurança — RB-Sevila] — 2026-10-07 — hardening do input (ADR-021)
 
 - **Auditoria externa (Check-Host, ~58 nós)**: `45.238.236.82` com telnet 23,
