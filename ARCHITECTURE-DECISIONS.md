@@ -551,6 +551,18 @@ Descartada · Adiada.
   (e cópias em `/opt/docker/host/{bin,sbin}/`); cam-02: restaurar
   `maxFrameRate=3000` no canal 102 por ISAPI PUT.
 - Aceita pelo usuário (2026-10-08).
+- **Follow-ups (2026-10-08)**:
+  - O launcher passou a **zerar a sessão do Chromium** (`limpar_sessao`) antes
+    de cada start: após desligamento sujo (`exit_type=Crashed`) o Chromium
+    restaurava a última aba (o Live View, sem imagem) em vez da Homepage. Não
+    há flag CLI confiável para desligar o restore.
+  - **WebRTC desabilitado** no LightNVR (`webrtc_disabled = true` no
+    `lightnvr.ini`): no Live View o `default_playback_transport=auto` podia
+    escolher WebRTC, cuja mídia (UDP 8555) **não tem caminho na LAN** — o UDP
+    8555 não é publicado no host e o candidato `*:8555` do go2rtc cai no IP
+    Docker. A UI passa a usar **MSE/HLS** via Traefik. Reabilitar WebRTC na LAN
+    exigiria publicar `8555/udp` e pôr o IP da LAN nos `candidates` (muda
+    firewall/exposição → novo ADR). Detalhes em `stacks/lightnvr/README.md`.
 
 ## Pendências estruturais herdadas
 

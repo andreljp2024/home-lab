@@ -65,6 +65,16 @@ Após a Etapa 30, o console passou por ajustes registrados no `CHANGELOG.md`:
   gravar no disco). Corrigido com `chown -R andreljp:andreljp` +
   `chmod 700` no diretório `~/.config/chromium-kiosk/Default/Local Storage` —
   ver `CHANGELOG.md` (2026-10-06).
+- **Kiosk na Homepage (Etapa 35, ADR-025, 2026-10-08)**: o kiosk deixou de
+  exibir a grade ao vivo e passou a abrir a **Homepage** (`kiosk.home.arpa`,
+  sem vídeo), baixando a CPU do Chromium. O launcher também passou a **zerar a
+  sessão** do Chromium antes de cada start (não restaurar a última aba).
+  Ver `CHANGELOG.md` e `ARCHITECTURE-DECISIONS.md` (ADR-025).
+- **Etapa 35 (2026-10-08)**: o kiosk passou a exibir a **Homepage**
+  (`kiosk.home.arpa`) em vez da grade ao vivo do NVR (CPU ~126% → ~45%;
+  ADR-025). Em seguida, o launcher passou a **apagar a sessão do Chromium**
+  antes de cada start (não restaurar a aba anterior após desligamento sujo) —
+  ver `CHANGELOG.md`.
 
 ## Ferramentas auxiliares
 

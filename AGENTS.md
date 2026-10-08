@@ -135,7 +135,15 @@ nft list ruleset            # leitura; aplicar exige cuidado
 - Carga de CPU do console: **resolvida na Etapa 35 (ADR-025)** — o kiosk
   passou a exibir a **Homepage** (`kiosk.home.arpa`, sem vídeo) em vez da grade
   ao vivo; Chromium caiu de ~126% para ~45%. Para reabrir a grade na TV, use
-  `HOMELAB_KIOSK_URL` (volta a ~126%; sem VA-API no Ironlake).
+  `HOMELAB_KIOSK_URL` (volta a ~126%; sem VA-API no Ironlake). O launcher
+  **zera a sessão do Chromium** antes de cada start (evita restaurar a última
+  aba em vez da Homepage após desligamento sujo) — ver `CHANGELOG.md`
+  2026-10-08.
+- Live View do LightNVR: **WebRTC desabilitado** (`webrtc_disabled=true` no
+  `lightnvr.ini`, 2026-10-08) — o UDP 8555 não é publicado e o candidato
+  `*:8555` cai no IP Docker, então a UI usa **MSE/HLS** via Traefik. Reabilitar
+  WebRTC na LAN exige publicar `8555/udp` + candidato com IP da LAN (ADR).
+  Ver `stacks/lightnvr/README.md`.
 - Reserva/exclusão do IP `.254` no RouterOS (DHCP) — manual.
 - Canal externo de alertas (Telegram/SMTP) — sem credenciais.
 - Hardware ESP32 real (sem dispositivos hoje).

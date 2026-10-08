@@ -201,8 +201,8 @@ aberta.
 - Status: **ATIVO / TESTADO**.
 - Container: `lightnvr` — imagem `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…`
   (digest fixado; versão **0.42.9** desde 2026-10-03; antes
-  `caubequay00/lightnvr` 0.34.5). Rede `proxy`; IP `172.18.0.7`.
-  Portas apenas internas (1984, 8080, 8554-8555). Acesso: `nvr.home.arpa`.
+  `caubequay00/lightnvr` 0.34.5). Rede `proxy` (IP dinâmico). Portas apenas
+  internas (1984, 8080, 8554-8555). Acesso: `nvr.home.arpa`.
 - Câmeras (10 streams; todas ativas):
 
 | Stream | IP | Resolução | Codec | FPS | Grava | Áudio | Estado |
@@ -224,6 +224,11 @@ aberta.
   (`Channels/102` / Axis `?resolution=640x360`) — usado **apenas no preview da
   grade** do quiosque. Gravação e fullscreen usam sempre a stream principal
   (limitação do app 0.42.9, ver `stacks/lightnvr/README.md`).
+- Vídeo ao vivo (Live View): a UI usa **MSE (WS) e HLS** via Traefik; o
+  **WebRTC está desabilitado** (`webrtc_disabled = true` no `lightnvr.ini`,
+  2026-10-08) porque o UDP 8555 não é publicado no host e o candidato
+  `*:8555` do go2rtc cai no IP Docker — sem caminho de mídia na LAN. Ver
+  `stacks/lightnvr/README.md`.
 
 - RTSP: `rtsp://<host>:554/Streaming/Channels/101` (TCP). ONVIF: descoberta
   por botão na UI (`[onvif] discovery_network = 192.168.18.0/24`;
@@ -257,7 +262,9 @@ aberta.
 - Restart: `docker restart lightnvr` (~7 s). Recuperação: `RECOVERY.md` §5.
 - Backup: config/metadados no backup geral (gravações NÃO entram).
 - Problemas conhecidos: erros `MP4Writer … -5 (EIO)` pré-existentes e
-  intermitentes (arquivos válidos); descoberta ONVIF periódica quebrada upstream
+  intermitentes (arquivos válidos); avisos `0 video packets`/`End of file`
+  transitórios ao (re)abrir segmento (as gravações saem normalmente — conferir
+  arquivos recentes); descoberta ONVIF periódica quebrada upstream
   no 0.42.9 (usar o botão, `POST /api/onvif/discovery/discover`); log sem
   rotação.
 - Péndencia M4: rotação da credencial RTSP das câmeras (cam-02 `.14` já saiu do
@@ -520,8 +527,9 @@ realizado (validar presencialmente).
 - Fluxo de boot: **autologin** do `andreljp` na `tty1` (drop-in
   `getty@tty1.service.d/autologin.conf`) → `startx` (via
   `~/.bash_profile`) → Fluxbox → Chromium (kiosque) → Homepage
-  `https://home.home.arpa`. A unit `homelab-kiosk.service` é reserva
-  desabilitada (no boot ela subia X sem sessão logind e o DRM era revogado).
+  `https://kiosk.home.arpa` (rota sem BasicAuth; TLS por SPKI, ver ADR-018).
+  A unit `homelab-kiosk.service` é reserva desabilitada (no boot ela subia X
+  sem sessão logind e o DRM era revogado).
 - Stack: X.Org 1.21.1.16 (driver Intel `xserver-xorg-video-intel`),
   Fluxbox 1.3.7, Chromium 154.0.8037.92, `xterm`, `scrot`, `x11-utils`.
   **Sem** display manager e **sem** GNOME/KDE/XFCE.
@@ -529,7 +537,10 @@ realizado (validar presencialmente).
   GPU Intel Ironlake não inicializa EGL/ANGLE.
 - Sessão: `~/.xinitrc` (`dbus-run-session -- startfluxbox`); autostart em
   `~/.fluxbox/startup`; launcher do quiosque
-  `/usr/local/bin/homelab-kiosk` (backoff de reinício).
+  `/usr/local/bin/homelab-kiosk` (backoff de reinício). O launcher **apaga os
+  dados de sessão do Chromium antes de cada start** (função `limpar_sessao`),
+  para que um desligamento sujo (`exit_type=Crashed`) não faça o kiosk
+  restaurar a última aba em vez de abrir a URL configurada (2026-10-08).
 - Atalhos: `Ctrl+Alt+T` terminal (xterm), `Ctrl+Alt+Espaço` menu,
   `Ctrl+Alt+H` Homepage, `Ctrl+Alt+K` encerra o quiosque, `Ctrl+Alt+R`
   reinicia o Fluxbox, `Ctrl+Alt+Q` encerra a sessão. `Ctrl+Alt+F1..F6`
@@ -553,11 +564,11 @@ realizado (validar presencialmente).
   o quiosque ancora a confiança pelo **SPKI** do certificado
   (`--ignore-certificate-errors-spki-list`), sem desativar a verificação
   geral. Ver ADR-018.
-- Autenticação: Homepage segue protegido pelo BasicAuth do Traefik
-  (`homepage-auth`). O Chromium pode salvar a credencial no perfil do
-  quiosque (`~/.config/chromium-kiosk`), obtendo acesso direto ao painel
-  nas próximas sessões; **nenhuma senha é armazenada em scripts/autostart/
-  argumentos**. Para exigir novo login, remover o perfil.
+- Autenticação: a rota do kiosk `kiosk.home.arpa` **não** tem BasicAuth
+  (allowlist de origem), pois o Chromium em kiosk não responde ao desafio 401
+  sem keyring. O painel `home.home.arpa` segue protegido pelo BasicAuth do
+  Traefik (`homepage-auth`); **nenhuma senha é armazenada em scripts/autostart/
+  argumentos**. Ver `docs/services/homepage.md` e `SERVICES.md`.
 - Recuperação: ver `RUNBOOK.md` (seção Console). Não depende da interface
   gráfica: SSH, terminais de texto e Docker seguem disponíveis.
 

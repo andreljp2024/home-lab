@@ -191,6 +191,10 @@ Portainer, Cockpit (Etapa 16 §30).
 - Scripts: guard do HDD (2 min) + `nvr_cam_*` no health-check (5 min).
 - Verificação: novo segmento em `/opt/lightnvr-recordings`;
   `curl -kI https://nvr.home.arpa`.
+- Transporte ao vivo: **WebRTC desabilitado** (`webrtc_disabled = true` no
+  `lightnvr.ini`, 2026-10-08) — o UDP 8555 não é publicado e o candidato
+  `*:8555` cai no IP Docker, então o Live View usa **MSE/HLS** via Traefik.
+  Detalhes/rollback em `stacks/lightnvr/README.md` e `CHANGELOG.md`.
 - Substream (2026-10-06): `sub_stream_url` nas 10 cams (`Channels/102` / Axis
   `?resolution=640x360`) — preview da grade em 640x360; gravação/fullscreen
   sempre na stream principal (limitação do app).
@@ -215,9 +219,10 @@ Portainer, Cockpit (Etapa 16 §30).
   caminho validado em boot. A unit `homelab-kiosk.service` está **desabilitada**
   como reserva (no boot ela subia X sem sessão logind e o DRM era revogado).
 - Launcher `/usr/local/bin/homelab-kiosk` (755): aguarda o backend do
-  quiosque responder HTTP 2xx (timeout 360 s — evita tela branca no boot) e
-  abre
-  `https://home.home.arpa` em `--kiosk --disable-gpu` com backoff de
+  quiosque responder HTTP 2xx (timeout 360 s — evita tela branca no boot), apaga
+  os dados de sessão do Chromium (`limpar_sessao`, para não restaurar a última
+  aba após desligamento sujo) e abre
+  `https://kiosk.home.arpa` em `--kiosk --disable-gpu` com backoff de
   reinício; confiança TLS ancorada por SPKI (ver ADR-018). Como o `--kiosk`
   do Chromium abre no monitor onde a janela nasce (não no primário do X), o
   launcher calcula o offset da saída conectada **não-primária** via `xrandr` e
@@ -241,8 +246,8 @@ Portainer, Cockpit (Etapa 16 §30).
   suspender o host (`/etc/systemd/logind.conf.d/10-homelab-console.conf`).
 - Autostart `~/.fluxbox/startup`; atalhos/menu em `~/.fluxbox/{keys,menu}`.
 - Dependências: Homepage (painel), Traefik/TLS, Pi-hole (DNS de
-  `home.home.arpa`), servidor X. Credencial salva no navegador fornece
-  acesso direto ao painel.
+  `home.home.arpa`) e `/etc/hosts` do host (`kiosk.home.arpa` → 127.0.0.1),
+  servidor X.
 - Verificação: `pgrep -x Xorg/fluxbox/chromium`; janela em fullscreen
   (`_NET_WM_STATE = FULLSCREEN`). Recuperação em `RUNBOOK.md` (Console).
 - Vídeo (Etapa 30): perfis de orientação e multi-monitor via
@@ -254,7 +259,9 @@ Portainer, Cockpit (Etapa 16 §30).
     painel interno como primário, é o `--window-position` do launcher que
     joga o quiosque no monitor externo. Monitor plugado após o boot **não**
     entra no layout sozinho: rode `homelab-display extend` (ou `hdmi`/`mirror`).
-- Ordem das câmeras na grade do NVR: o LightNVR ordena a grade 4×4 via
+- Ordem das câmeras na grade do NVR (só relevante quando a TV roda a grade,
+  via `HOMELAB_KIOSK_URL` — o padrão desde a Etapa 35 é a Homepage): o LightNVR
+  ordena a grade 4×4 via
   `localStorage["lightnvr-camera-order"]` no perfil do Chromium do kiosk
   (`~/.config/chromium-kiosk`) — um array com os **nomes** dos streams (sem o
   sufixo `_sub`) na ordem de exibição. Sem essa chave, a grade usa a ordem do

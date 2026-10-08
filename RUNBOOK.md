@@ -129,6 +129,11 @@ ls -la /home/andreljp/.config/chromium-kiosk
 - Painel travado numa tela errada depois de mexer no cabo: o launcher só
   recalcula a posição a cada start do Chromium, então force um restart
   (`pkill -x chromium`) depois de reconectar o monitor.
+- Painel abrindo a **aba errada** (ex.: Live View do NVR em vez da Homepage):
+  o launcher zera os dados de sessão do Chromium antes de cada start
+  (`limpar_sessao`, `CHANGELOG.md` 2026-10-08). Se persistir, mate o Chromium
+  (`pkill -x chromium`) e confira `~/.config/chromium-kiosk/Default/Preferences`
+  (`profile.exit_type`) e a pasta `Default/Sessions/`.
 - **Boot automático**: o `getty@tty1` faz **autologin** do `andreljp` (drop-in
   `/etc/systemd/system/getty@tty1.service.d/autologin.conf`) → `.bash_profile`
   → `startx` (sessão logind no seat0/tty1, com `-keeptty -auth`) → Fluxbox →

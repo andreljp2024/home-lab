@@ -119,6 +119,13 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
    da grade ao vivo — Chromium **~126% → ~45%**, `load5` ~9,9 → ~5,9. A
    grade do NVR segue via `HOMELAB_KIOSK_URL`. Vídeo na TV fica limitado
    pelo hardware.
+   - **Follow-ups (2026-10-08)**: (a) o launcher do kiosk passou a **zerar a
+     sessão do Chromium** antes de cada start, para um desligamento sujo não
+     restaurar o Live View em vez da Homepage; (b) o **WebRTC do LightNVR foi
+     desabilitado** (`webrtc_disabled=true`) — no Live View o WebRTC não tem
+     caminho de mídia na LAN (UDP 8555 não publicado; candidato `*:8555` = IP
+     Docker), então a UI usa MSE/HLS via Traefik. Ver `CHANGELOG.md` e
+     `stacks/lightnvr/README.md`.
 6. (Futuras) — VLAN, GenieACS, WA-AKG, Home Assistant (novas integrações),
    novas capacidades de IA/experimentação. Nenhuma será iniciada enquanto a
    base Git desta etapa não estiver consolidada.
