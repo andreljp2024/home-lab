@@ -4,6 +4,20 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Traefik] — 2026-10-08 — rotação de logs (access.log a 1,3 GB sem rotação)
+
+- **Diagnóstico**: o `access.log` do Traefik (`/opt/docker/logs/traefik`)
+  chegou a **1,3 GB** (cresce a cada requisição, sobretudo HLS do NVR) e **não**
+  havia `/etc/logrotate.d/traefik` — só lightnvr e homeassistant eram cobertos.
+  Risco de encher a raiz em semanas.
+- **Mudança**: criado `/etc/logrotate.d/traefik` para
+  `/opt/docker/logs/traefik/*.log` (`daily`, `size 20M`, `rotate 7`,
+  `compress`, `copytruncate`); forçada uma rotação para recuperar espaço.
+- **Validação**: `logrotate --debug` OK; após `-f`, `access.log` 1,3 GB →
+  `access.log.1.gz` (91 MB) + `access.log` zerado e voltando a crescer;
+  `traefik.log` idem; disco 18% → 16%; container `healthy`.
+- **Rollback**: remover `/etc/logrotate.d/traefik` (não altera o Traefik).
+
 ## [Console kiosk] — 2026-10-08 — tela sempre ligada (sem DPMS/descanso)
 
 - **Pedido**: a TV/console não deve entrar em descanso/proteção de tela.

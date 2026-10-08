@@ -35,6 +35,9 @@ Portainer, Cockpit (Etapa 16 §30).
 - Problema conhecido: `traefik.home.arpa` resolve no Pi-hole mas o router
   do dashboard só atende `traefik.homelab.local` (retorna 404). Documentado.
 - Dashboard protegido por BasicAuth (`traefik-auth`; M1 resolvido em 2026-10-03).
+- Logs: `access.log` + `traefik.log` em `/opt/docker/logs/traefik` (montados
+  em `/var/log/traefik`), rotacionados por `/etc/logrotate.d/traefik`
+  (`size 20M`, mantém 7, `compress`, `copytruncate`; 2026-10-08).
 
 ## Homepage
 

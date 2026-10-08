@@ -57,6 +57,19 @@ local autoassinado, middlewares de segurança e autenticação na borda.
   `Login Data`). Proteção = **allowlist de origem** (só o próprio host) em
   vez de senha. Maiores detalhes no próprio `kiosk.yml`.
 
+## Logs
+
+- `access.log` e `traefik.log` em `/opt/docker/logs/traefik` (montados no
+  container em `/var/log/traefik`; `bufferingSize: 100`).
+- Rotação: `/etc/logrotate.d/traefik` (`daily`+`size 20M`, `rotate 7`,
+  `compress`, `copytruncate`) — criado em 2026-10-08 depois de o `access.log`
+  chegar a **1,3 GB sem rotação**. O `size` sobrepõe o `daily` (rotaciona no
+  `logrotate.timer` de 00:20 só se ≥ 20 MiB). `copytruncate` evita sinal no
+  Traefik (que segue escrevendo no mesmo fd); confirmado que o arquivo volta a
+  crescer após a rotação.
+- Não versionado em Git: recuperação vem do backup de sistema
+  (`/etc/logrotate.d` entra em `backup-home-server.sh`/restic).
+
 ## Gotchas
 
 - **File provider aborta TUDO se um arquivo falhar no parse.** Editar

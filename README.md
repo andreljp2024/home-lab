@@ -113,6 +113,9 @@ Docker Root Dir: `/var/lib/docker` (SSD, **não** alterar).
   (self-signed, CN `home.arpa`, SAN `home.arpa`, `*.home.arpa`, `*.homelab.local`).
 - Configuração dinâmica: `/opt/docker/configs/traefik/dynamic/tls.yml`
   (`sniStrict: true`, certificados default e de wildcard).
+- Logs de acesso/erro em `/opt/docker/logs/traefik` (`access.log`,
+  `traefik.log`), rotacionados por `/etc/logrotate.d/traefik`
+  (`size 20M`, mantém 7, `compress`, `copytruncate` — 2026-10-08).
 
 ### Pi-hole
 - Hostname: `pihole.home.arpa` (e `pihole.homelab.local`, mantido como alias)
