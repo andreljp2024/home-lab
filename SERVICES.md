@@ -146,8 +146,7 @@ Portainer, Cockpit (Etapa 16 §30).
 - Registros locais para 6 nomes `.home.arpa`.
 - **Integração RouterOS**: DONE (2026-10-06) — DNS da LAN aponta **primário
   `192.168.18.254`** (Pi-hole) e **secundário `94.140.14.14`** (AdGuard), em
-  `/ip dns` e no DHCP network; backup em
-  `/root/routeros-dns-dual-20261006/`.
+  `/ip dns` e no DHCP network.
 - **SERVFAIL "pontual" (2026-10-06)**: investigação concluída — **não** é bloqueio
   nem NXDOMAIN real. Quando o host satura CPU (load >8), o FTL expira a resposta
   UDP dos upstreams (timeout 2 s) e entrega `SERVFAIL` em rajada (ex.: 688 no

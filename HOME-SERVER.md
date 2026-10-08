@@ -182,8 +182,6 @@ seguintes (§7–§13) e nas tabelas de `SERVICES.md`/`INVENTORY.md`.
   e `/ip dhcp-server network set 0 dns-server=192.168.18.254,94.140.14.14`
   (clientes LAN recebem **primário `192.168.18.254`** [Pi-hole] e **secundário
   `94.140.14.14`** [AdGuard]; se o Pi-hole parar, o fallback mantém a LAN).
-  Backups: `/root/routeros-dns-clean-20261006/` e
-  `/root/routeros-dns-dual-20261006/`.
   Pendente: **reservar/excluir `192.168.18.254` do pool DHCP** (manual).
 - Verificar: `dig @192.168.18.254 google.com`. Reiniciar:
   `docker restart pihole`. Diagnóstico: `docker logs pihole`.
@@ -258,8 +256,7 @@ aberta.
   (assets agora vêm embutidos na imagem). O DB herdado do fork não tinha as
   colunas `streams.audio_voice_enhancement` (migration 0041) nem
   `streams.detection_url` (0042), embora constassem como aplicadas — sem elas
-  nenhum stream carregava; aplicadas manualmente via `ALTER TABLE`. Backup e
-  rollback em `/root/lightnvr-upgrade-20261003/`.
+  nenhum stream carregava; aplicadas manualmente via `ALTER TABLE`.
 - Monitoramento/alertas: ver §20/§21 (`nvr_cam_*`, guard do HDD).
 - Restart: `docker restart lightnvr` (~7 s). Recuperação: `RECOVERY.md` §5.
 - Backup: config/metadados no backup geral (gravações NÃO entram).

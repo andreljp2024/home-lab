@@ -80,7 +80,7 @@ neste documento.
   desde 2026-10-03 (estava `755`; corrigido na revisão), com diretórios
   `etc-lightnvr` em `750`. O container roda como root e lê normalmente.
   (A cópia aninhada `.../lightnvr/lightnvr.ini` do layout 0.34.5 foi removida
-  em 2026-10-06; backup em `/root/lightnvr-obsolete-config-20261006/`.)
+  em 2026-10-06.)
   - No upgrade para 0.42.9 o entrypoint novo executa
     `chmod -R 755 /etc/lightnvr` (tornaria o `lightnvr.ini` legível por todos);
     o compose define `SKIP_PERMISSIONS_CHECK=true` para impedir isso.

@@ -4,6 +4,44 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Limpeza] — 2026-10-08 — faxina de duplicatas, órfãos e backups obsoletos
+
+- **Objetivo**: remover arquivos temporários, caches e backups/rollbacks
+  antigos sem quebrar nenhuma dependência viva. Docker **já estava limpo**
+  (0 volumes órfãos, 0 imagens dangling, 9/9 containers ativos; `lightnvr:latest`
+  e `:0.42.9` são a **mesma** imagem) — nada de `docker prune`.
+- **Removidos (~0,7 GB)**:
+  - Sistema: `apt-get clean` (365 MB), `journalctl --vacuum-size=50M` (80 MB),
+    `/var/log/installer` (15 MB).
+  - `/tmp`: `screen_kiosk.png` e 2 temporários fora de uso.
+  - LightNVR: 3 backups manuais obsoletos (`lightnvr.db.bak-{cam02,layout,review}`,
+    168 MB). **Mantidos** o `lightnvr.db.bak` (caminho de backup do próprio app,
+    `backup_interval_minutes=0`) e `lightnvr.db.backups/` (gerenciado pelo app).
+  - `config/management/homepage/services.yaml.bak.1791240434` (sem referência).
+    **Mantido** `config/management/homepage/.bak/` (rollback citado em `SERVICES.md`).
+  - Rollbacks antigos em `/root/` (2026-10-03/05/06): `devsdx-docs-cleanup`,
+    `homepage-premium`, `kuma-db-backup`, `lightnvr-guard-unit-fix`,
+    `lightnvr-upgrade`, `pw-rotation-backup`, `traefik-upgrade`,
+    `lightnvr-go2rtc-route`, `lightnvr-obsolete-config`, `routeros-dns-clean`,
+    `routeros-dns-dual`, `lightnvr-retention-20261005`,
+    `initrd-pre-keyless-20261006-010208.img` e os `homelab-kiosk.bak*`; mais os
+    one-offs `fluxbox-bak`, `relatorio-auditoria-…20261002`, `painel-harness.js`,
+    `docker-setup-ok.txt`, `compose.yaml.bak-kiosk`, `install.sh`.
+- **Preservados (dependência/uso vivo)**: `/root/net-254-backup-20261003`
+  (usado por `host/sbin/net-{apply,rollback}-254.sh`), `traefik-pass-backup-20261008`
+  (única cópia da credencial do painel), `lightnvr-webrtc-fix-20261008`,
+  credenciais `/root/.ha-owner-pass` e `/root/.kuma-admin-pass`, e os backups
+  gerenciados (`backups/system`, `/var/backups/lightnvr`).
+- **Docs vivas ajustadas** (referências a caminhos removidos): `HOME-SERVER.md`,
+  `SERVICES.md`, `SECURITY.md`, `stacks/lightnvr/README.md`,
+  `stacks/lightnvr/docker-compose.yml`. As entradas **históricas** abaixo que
+  citam `/root/<…>-2026100{3,5,6}/` referem-se a backups **já removidos** nesta
+  faxina.
+- **Não feito**: remover o kernel `6.12.107` (exige `apt autoremove`, proibido
+  pela Etapa 19); kernel atual `6.12.111`.
+- **Validação**: 9/9 containers `healthy`; `health-check` só com o WARN de
+  `load5` (sessão de admin); `lightnvr.db` intacto e em escrita.
+
 ## [Traefik] — 2026-10-08 — rotação de logs (access.log a 1,3 GB sem rotação)
 
 - **Diagnóstico**: o `access.log` do Traefik (`/opt/docker/logs/traefik`)

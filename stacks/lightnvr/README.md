@@ -129,7 +129,7 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
     (192.168.18.0/24) + host (127.0.0.1 e gateway 172.18.0.1), porque o embed
     go2rtc não tem autenticação própria (`origin '*'` no `go2rtc.yaml`).
 - Labels em `/opt/docker/stacks/lightnvr/docker-compose.yml` (não em arquivo
-  dinâmico); rollback em `/root/lightnvr-go2rtc-route-20261006/`.
+  dinâmico).
 
 ## Transporte de vídeo ao vivo: WebRTC desabilitado
 

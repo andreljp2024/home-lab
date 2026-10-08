@@ -3,7 +3,7 @@ services:
     # Fixado por digest (pendencia M2 da Etapa 26) - evita adotar ":latest"
     # cegamente. Para atualizar, troque o digest conscientemente.
     # Atualizado de caubequay00/lightnvr 0.34.5 -> ghcr.io/opensensor/lightnvr
-    # 0.42.9 em 2026-10-03 (backup/rollback em /root/lightnvr-upgrade-20261003/).
+    # 0.42.9 em 2026-10-03.
     image: ghcr.io/opensensor/lightnvr@sha256:8e0df8cbf0ef82ddcbd39c37a55de93a45debf0ff5f08cc86dc2eec1fc2cfca5
     container_name: lightnvr
     restart: unless-stopped
