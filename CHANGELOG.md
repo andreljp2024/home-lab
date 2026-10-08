@@ -4,6 +4,30 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Rede — firewall RB-SFO] — 2026-10-08 — bloqueio de acesso externo (ADR-024)
+
+- **Auditoria do RB-SFO-Enlace** (`10.0.18.1`, RB3011UiAS, RouterOS
+  7.24.5 — borda do site DJD, WAN `200.80.127.70/30`): `/ip firewall
+  filter` **vazio** (input em `accept`), expondo à internet `ssh 2222`,
+  `winbox 8291`, `api-ssl 8729`, `btest 2000`, `reverse-proxy 443`,
+  `snmp`, `dns`, `ntp`, `discover`; **força-bruta SSH ativa** (`root`
+  de `176.53.159.197` a cada ~10 s; `77.91.71.91`; e antes do reboot
+  uma sessão de `182.92.201.119`/Alibaba). Nenhum login externo
+  bem-sucedido. A lista `LOCAL-NETS` existia mas estava sem uso.
+- **Correção (ordem "assuma, corrija; não permita acesso de IPs do
+  exterior")**: 6 regras `HARDEN-024` **só na chain `input`**
+  (established/related + `LOCAL-NETS` + link Anjo + zerotier1/2 + `drop`),
+  **sem tocar em forward/NAT**. Filtro por **origem** (não há
+  interface-list WAN; `bridge65-LinkSFO` mistura VLANs de WAN e LAN).
+- **Validação**: `drop` com contador subindo (365+ pkts); conntrack só
+  com sessões internas (`10.0.18.99`); **nenhuma falha de login externa**
+  após a aplicação; `check-host.net` de fora → 8291/2222/8729 em
+  **timeout em todos os nós**; LAN (`10.0.18.99`) e `10.10.0.90` OK;
+  `fetch` de saída preservado. Efeito: ZeroTier P2P UDP/9993 cai para
+  relay (funcional). Rollback: `/ip firewall filter remove [find
+  comment~"HARDEN-024"]`.
+- Ver **ADR-024** em `ARCHITECTURE-DECISIONS.md`.
+
 ## [Rede — failover RB-Sevila] — 2026-10-07 — failover (ADR-023)
 
 - **Auditoria do failover** do RB-Sevila (design declarado: WAN1 SFO →

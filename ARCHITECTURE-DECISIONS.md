@@ -433,6 +433,53 @@ Descartada · Adiada.
   porto físico (hoje WAN1+WAN3 compartilham o ether1).
 - Aceita pelo usuário (design declarado em 2026-10-07).
 
+## ADR-024 — Firewall de entrada do RB-SFO (bloqueio de acesso externo)
+
+- Contexto/auditoria (2026-10-08): o **RB-SFO-Enlace** (`10.0.18.1`,
+  RB3011UiAS, RouterOS 7.24.5) é o **roteador de borda do site DJD**
+  (WAN pública `200.80.127.70/30`). Acesso de gestão conquistado via
+  **SSH porta 2222** e **api-ssl 8729** (cifras anônimas DH, sem
+  certificado); credenciais do usuário (não registradas aqui). Achados:
+  `/ip firewall/filter` **vazio** → `input` em `accept` padrão, com
+  `ssh 2222`, `winbox 8291`, `api-ssl 8729`, `btest 2000`,
+  `reverse-proxy 443`, `snmp`, `dns`, `ntp` e `discover` expostos à
+  internet. Havia **força-bruta SSH ativa** (`root` de
+  `176.53.159.197`, a cada ~10 s; e `77.91.71.91`), e antes do reboot
+  uma sessão SSH estabelecida de `182.92.201.119` (Alibaba). Nenhum
+  login externo teve sucesso. A lista `LOCAL-NETS` já existia
+  (`192.168.18.0/24` Sevilla, `10.10.0.0/24` SFO, `10.0.18.0/24` Link,
+  `172.16.100.0/24` ANJO) mas **não era usada**.
+- Ordem do usuário: **"assuma, corrija. nao permita acesso de ips do
+  exterior."**
+- Decisão: criar regras **somente na chain `input`** (comentário
+  `HARDEN-024`), **sem tocar em `forward`/NAT** (o tráfego do site
+  continua roteando/natando normalmente): (0) `accept`
+  `connection-state=established,related`; (1) `accept`
+  `src-address-list=LOCAL-NETS`; (2) `accept src-address=10.10.86.0/30`
+  (link Anjo); (3) `accept src-address=10.144.0.0/16` (zerotier1);
+  (4) `accept src-address=10.87.66.0/24` (zerotier2); (5) **`drop`**.
+  Não há interface-list `WAN` no SFO e o `bridge65-LinkSFO` carrega
+  VLANs de WAN **e** LAN juntas — por isso o filtro é por
+  **origem** (allow-list), não por interface.
+- Validação (2026-10-08, pós-execução): regras adicionadas às 00:47:31;
+  contador do `drop` **subindo** (365+ pkts); conntrack com **apenas**
+  sessões internas (`10.0.18.99` em 2222 e 8291); após as regras,
+  **nenhuma falha de login externa** (as de `176.53.159.197`/`77.91.71.91`
+  foram anteriores às 00:47:31); `check-host.net` de fora → 8291, 2222 e
+  8729 = **timeout em todos os nós**; gestão LAN (`10.0.18.99`) e
+  `10.10.0.90` OK; `fetch` de saída (`sip.ai.slz.br`) preservado pelo
+  `established`. Obs.: o campo `invalid=true` que a API reportou na
+  primeira leitura das regras era **artefato** — no CLI não há flag `I`
+  e os contadores avançam.
+- Efeito conhecido: o handshake **ZeroTier P2P UDP/9993** vindo da
+  internet agora é descartado → cai para **relay** (funcional; os
+  sub-redes zt `10.144.0.0/16`/`10.87.66.0/24` seguem aceitos). Acesso
+  externo direto (WinBox/SSH/api-ssl/btest/443) deixa de existir; a
+  gestão remota passa por **ZeroTier** ou pela LAN/links internos.
+- Rollback: `/ip firewall filter remove [find comment~"HARDEN-024"]`
+  (devolve o `input` a `accept` padrão — estado auditado).
+- Aceita pelo usuário (2026-10-08).
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).
