@@ -18,9 +18,12 @@ Mudanças mais recentes primeiro.
   2026-10-07 15:42). Truncado e passou a ser rotacionado por
   `/etc/logrotate.d/uptime-kuma` (`size 20M`, mantém 3, `copytruncate`).
 - **Docs**: `SERVICES.md` (§Console local, §Uptime Kuma).
-- **Órfão extra**: removido `/linux-x64-deb` (189 MB) — instalador do `opencode`
-  v2.0.22 baixado na instalação e nunca limpo (não instalado via dpkg nem
-  referenciado; o `opencode` roda de `/root/.opencode/bin`).
+- **Órfãos extras**: removido `/linux-x64-deb` (189 MB) — instalador do
+  `opencode` v2.0.22 baixado na instalação e nunca limpo (não instalado via
+  dpkg nem referenciado; o `opencode` roda de `/root/.opencode/bin`) — e os
+  artefatos soltos na raiz `/install.sh`, `/install.sh.save`, `/timeA.txt` e
+  `/timeB.txt` (saídas de erro de `/usr/bin/time` inexistente e sobras de
+  heredoc/backup de editor, sem referência).
 - **Validação**: `sh -n` OK; deploy idêntico; 9/9 `healthy`.
 
 ## [Limpeza] — 2026-10-08 — faxina de duplicatas, órfãos e backups obsoletos
