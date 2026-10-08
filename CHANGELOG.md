@@ -11,8 +11,8 @@ Mudanças mais recentes primeiro.
   sessão, não o cache). Corrigido na origem: `--disk-cache-size=67108864`
   (64 MiB) e `--media-cache-size=134217728` (128 MiB) em
   `host/bin/homelab-kiosk` (deploy em `/usr/local/bin/homelab-kiosk`, 755,
-  `cmp` OK). Cache limpo: 1,6 GB → 31 MB. As flags valem no **próximo start**
-  do Chromium (exige reiniciar o kiosk).
+  `cmp` OK). Cache limpo: 1,6 GB → 31 MB. Flags aplicadas com o **restart do
+  kiosk** (2026-10-08 ~18:37; Chromium voltou em `kiosk.home.arpa`).
 - **Uptime Kuma**: `data/management/uptime-kuma/error.log` em **140 MB**, com o
   mesmo `SQLITE_CONSTRAINT` em `stat_minutely` repetido ~215 mil vezes (parou em
   2026-10-07 15:42). Truncado e passou a ser rotacionado por
