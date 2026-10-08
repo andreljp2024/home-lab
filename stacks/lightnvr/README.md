@@ -49,13 +49,16 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
 
 | Stream | IP | Resolução | Codec | FPS | Bitrate | Grava | Áudio | Estado |
 |---|---|---|---|---|---|---|---|---|
-| cam-01-192.168.18.13 | .13 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | sim | ativo |
-| cam-02-192.168.18.14 | .14 | — | — | — | — | **não** | — | **desabilitada (lockout)** |
-| cam-03-192.168.18.15 | .15 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
-| cam-04-192.168.18.17 | .17 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
-| cam-05-192.168.18.18 | .18 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
-| cam-06-192.168.18.19 | .19 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
-| cam-07-192.168.18.12 | .12 | 1920x1080 | h264 | 30 | ~4 Mbps | sim | não | ativo |
+| cam-01-192.168.18.13 | .13 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | sim | ativo |
+| cam-02-192.168.18.14 | .14 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-03-192.168.18.15 | .15 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-04-192.168.18.17 | .17 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-05-192.168.18.18 | .18 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-06-192.168.18.19 | .19 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-07-192.168.18.12 | .12 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-08-192.168.18.22 | .22 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-09-192.168.18.26 | .26 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
+| cam-10-192.168.18.10 | .10 | 1920x1080 | h264 | 21 | ~2,9 Mbps | sim | ? | ativo |
 
 - Gravando: **10 câmeras** simultâneas (1080p, H.264, contínuo) —
   `cam-01..09` Hikvision (`.13 .14 .15 .17 .18 .19 .12 .22 .26`) + `cam-10`
@@ -64,22 +67,31 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
 - Segmentos de 900 s (`mp4_segment_duration`); o writer fecha no
   keyframe/limite efetivo.
 - `cam-10` (Axis, `.10`) cadastrada desde a Etapa 11 (`homelab` full).
+- **Bitrate/fps reduzidos (2026-10-08)**: as 9 Hikvision foram ajustadas no
+  **canal 101** por ISAPI `PUT` para **CBR 2048 kbps / 15 fps**, mantendo
+  **1920x1080 / H.264 Main** (todas `statusCode=1 OK`). A cam-08 (`.22`) exigiu
+  autenticação **digest**; cam-01/08/19/26 só aceitam via **HTTPS**. A **cam-10**
+  (Axis) **não** foi alterada: a API (`param.cgi`) não expõe bitrate/fps do H.264
+  (ABR), e já é a mais leve. Rollback: XMLs do canal 101 em
+  `/root/cameras-bitrate-20261008/ch101_<ip>.xml`.
 
 ## Capacidade e retenção
 
-- **Taxa real medida (2026-10-06): ~16 GB/h ≈ 380–400 GB/dia** em 1080p com 10
-  câmeras (validado por `ffprobe` e tamanho dos segmentos mp4; a estimativa
-  antiga de ~39 GB/dia/câmera superestimava para 6 cams).
-- Disco 916 GB → ~2,2 dias no máximo físico em 1080p.
+- **Taxa real medida**: **~16 GB/h ≈ 380–400 GB/dia** em 1080p/30 fps com 10
+  câmeras (2026-10-06, validado por `ffprobe`/mp4; a estimativa antiga de
+  ~39 GB/dia/câmera superestimava para 6 cams). Após o ajuste de bitrate/fps
+  (2026-10-08, 15 fps / 2 Mbps nas Hikvision): **~8 GB/h ≈ ~190 GB/dia**.
+- Disco 916 GB → ~4,5 dias no máximo físico após o ajuste (era ~2,2 em 1080p/30).
 - **Retenção configurada: 1 dia** (global e `mp4_retention_days=1`) desde
   2026-10-06, com `auto_delete_oldest=true`. Uso em ~216–230 GB (~27%).
 - O LightNVR gerencia a remoção (tabela `recordings`, `storage_deletions`,
   disk-pressure; ciclo `StorageManager` 900 s / deep 21600 s). **Não** há script
   externo de limpeza.
-- Alavanca para mais retenção: reduzir o bitrate **na câmera** (ex.: 2 Mbps ≈
-  dobra o tempo). Alternativa testada — gravar só o substream — **não é
-  suportada pelo app**: por design, *gravação e fullscreen sempre usam a stream
-  principal* (ver `subStreamUrlHelp`); o substream só alimenta o preview da grade.
+- Alavanca para mais retenção: reduzir o bitrate **na câmera** — **aplicado**
+  em 2026-10-08 (2 Mbps / 15 fps nas Hikvision ≈ dobra o tempo). Alternativa
+  testada — gravar só o substream — **não é suportada pelo app**: por design,
+  *gravação e fullscreen sempre usam a stream principal* (ver `subStreamUrlHelp`);
+  o substream só alimenta o preview da grade.
 - **Substream nas 10 câmeras (2026-10-06)**: `sub_stream_url` = `Channels/102`
   (Hikvision) / `resolution=640x360` (Axis). O preview da grade 3x4 do quiosque
   usa o substream (640x360); fullscreen e gravação continuam 1080p.

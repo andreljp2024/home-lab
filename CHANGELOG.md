@@ -4,6 +4,33 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Alterado] — 2026-10-08 — câmeras: bitrate/fps reduzidos (1080p mantido)
+
+- **Objetivo**: maior tempo de gravação, menor carga de rede/CPU e menor
+  latência de tempo real, **sem** reduzir resolução (mantido 1080p/H.264).
+  A grade do kiosk já usa o substream (640x360); o 1080p é a gravação/fullscreen.
+- **Aplicado (9 Hikvision, canal 101)** por ISAPI
+  `PUT /ISAPI/Streaming/channels/101`: `constantBitRate` 4096 → **2048** kbps
+  (CBR) e `maxFrameRate` 3000 → **1500** (15 fps); `GovLength=30` e
+  `H264Profile=Main` inalterados; resolução 1920x1080 mantida. Todas
+  responderam `statusCode=1 OK`. cam-08 (`.22`) exigiu **digest**
+  (`curl --digest`); cam-01/08/19/26 respondem apenas em **HTTPS**.
+  (O `403` documentado antes era só no **substream**/canal 102; o canal 101
+  aceita escrita.)
+- **Não alterado**: **cam-10** (Axis, `.10`) — a API (`param.cgi`) **não expõe**
+  bitrate/fps do H.264 (só `Image.I0.Appearance.Resolution`, e o bitrate é ABR);
+  já é a mais leve (~2,9 Mbps @ ~21 fps). Reduzir exigiria stream profile ou
+  baixar a resolução (não feito).
+- **Medido (ffmpeg no container, 2026-10-08)**: Hikvision ~4 Mbps/30 fps →
+  **~2,1 Mbps/15 fps**; ~16 GB/h → ~8 GB/h (retenção de 1 dia ≈ dobra o tempo).
+- **Rollback**: XMLs originais do canal 101 em
+  `/root/cameras-bitrate-20261008/ch101_<ip>.xml` (re-PUT via ISAPI; cam-08 com
+  `--digest`).
+- **Validação**: 9/9 containers `healthy`; **10/10 câmeras gravando** (segmentos
+  frescos no `health-check`); `go2rtc` sem erros de producer. O `CRIT load5`
+  do health-check é a carga da sessão de admin (pré-existente).
+- **Docs**: `stacks/lightnvr/README.md`.
+
 ## [Limpeza] — 2026-10-08 — cache do kiosk e error.log do Uptime Kuma
 
 - **Kiosk (Chromium)**: o cache de disco (`~/.cache/chromium-kiosk/Default/Cache`)

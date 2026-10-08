@@ -207,16 +207,20 @@ aberta.
 
 | Stream | IP | Resolução | Codec | FPS | Grava | Áudio | Estado |
 |--------|----|-----------|-------|-----|-------|-------|--------|
-| cam-01 | 192.168.18.13 | 1920x1080 | h264 | 30 | sim | sim | ATIVO |
-| cam-02 | 192.168.18.14 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
-| cam-03 | 192.168.18.15 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
-| cam-04 | 192.168.18.17 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
-| cam-05 | 192.168.18.18 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
-| cam-06 | 192.168.18.19 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
-| cam-07 | 192.168.18.12 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
-| cam-08 | 192.168.18.22 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
-| cam-09 | 192.168.18.26 | 1920x1080 | h264 | 30 | sim | não | ATIVO |
+| cam-01 | 192.168.18.13 | 1920x1080 | h264 | 15 | sim | sim | ATIVO |
+| cam-02 | 192.168.18.14 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
+| cam-03 | 192.168.18.15 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
+| cam-04 | 192.168.18.17 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
+| cam-05 | 192.168.18.18 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
+| cam-06 | 192.168.18.19 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
+| cam-07 | 192.168.18.12 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
+| cam-08 | 192.168.18.22 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
+| cam-09 | 192.168.18.26 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
 | cam-10 | 192.168.18.10 | 1920x1080 | h264 (Axis) | 30 | sim | não | ATIVO |
+
+> FPS/bitrate das Hikvision reduzidos em **2026-10-08** (30→15 fps, CBR
+> 4096→2048 kbps, 1080p mantido) por ISAPI no canal 101; a cam-10 (Axis) não
+> foi alterada (API sem bitrate/fps). Ver `stacks/lightnvr/README.md`.
 
 - RTSP principal: Hikvision `rtsp://<host>:554/Streaming/Channels/101`
   (cam-01..09); Axis `rtsp://<host>:554/axis-media/media.amp` (cam-10).
@@ -235,17 +239,19 @@ aberta.
   `POST /api/onvif/discovery/discover`); o scan periódico de fundo
   (`discovery_enabled = true`) falha no 0.42.9 — usar o botão. Resultados
   ficam em `onvif_discovery_inventory` (10 dispositivos vistos na LAN).
-- Codec: H.264 Main, yuvj420p, 1080p30. **Não há transcode de vídeo.**
-  Apenas cam-01 possui linha de áudio (`record_audio`).
-- Bitrate observado: ~4 Mbps/câmera → **~16 GB/h ≈ 380–400 GB/dia para 10
-  câmeras contínuas** (medida 2026-10-06); o valor antigo (~39 GB/dia/cam × 6)
-  não reflete mais o cadastro completo.
+- Codec: H.264 Main, yuvj420p, 1080p (15 fps nas Hikvision; ~21 fps na Axis).
+  **Não há transcode de vídeo.** Apenas cam-01 possui linha de áudio
+  (`record_audio`).
+- Bitrate: ~4 Mbps/câmera (1080p30) → **~16 GB/h ≈ 380–400 GB/dia** (2026-10-06).
+  Após o ajuste de 2026-10-08 (15 fps / 2 Mbps nas Hikvision): **~2 Mbps/câmera ≈
+  ~8 GB/h ≈ ~190 GB/dia** para 10 câmeras contínuas. O valor antigo
+  (~39 GB/dia/cam × 6) não reflete o cadastro completo.
 - Armazenamento: configuração/metadados no SSD
   (`/opt/docker/data/lightnvr`); **gravações no HDD** via bind
   `/opt/lightnvr-recordings` → `/var/lib/lightnvr/data/recordings`.
 - Retenção: **1 dia** (global `retention_days=1` + por stream + 
   `mp4_retention_days=1`), alinhada à taxa real de gravação (HDD de 916 GB ≈
-  2,2 dias no máximo físico em 1080p).
+  ~4,5 dias no máximo físico após o ajuste de bitrate de 2026-10-08).
 - HDD: 1 TB, ~216–230 GB usados (~27%), ~643 GB livres. SMART PASSED.
 - Configuração: `/opt/docker/data/lightnvr/etc-lightnvr/lightnvr.ini`
   (`600 root:root`; contém a credencial da app — ver `SECURITY.md` §Segredos)

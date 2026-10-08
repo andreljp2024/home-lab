@@ -190,8 +190,9 @@ Portainer, Cockpit (Etapa 16 §30).
 
 ## LightNVR
 
-- Função: CFTV — gravação contínua das **10 câmeras** (1080p30 H.264,
-  ~16 GB/h, **1 dia de retenção**) no HDD de 1 TB.
+- Função: CFTV — gravação contínua das **10 câmeras** (1080p H.264; 15 fps nas
+  Hikvision desde 2026-10-08, ~2 Mbps/câmera ≈ ~8 GB/h, **1 dia de retenção**)
+  no HDD de 1 TB.
 - Dependências: HDD montado; câmeras na LAN. **NÃO** depende do HA.
 - Scripts: guard do HDD (2 min) + `nvr_cam_*` no health-check (5 min).
 - Verificação: novo segmento em `/opt/lightnvr-recordings`;
