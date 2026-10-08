@@ -29,7 +29,7 @@ rm -f /tmp/.X0-lock /tmp/.X11-unix/X0
 # O kiosk abre nvr.home.arpa, que e resolvido pelo Pi-hole (container). No boot,
 # a rede sobe antes do Docker; se o Chromium abrir sem DNS, fica parado numa
 # pagina de erro de DNS. Espera o nome resolver (timeout 120s) antes de subir o X.
-url="${HOMELAB_KIOSK_URL:-https://nvr.home.arpa/?cols=4&rows=4&controls=0}"
+url="${HOMELAB_KIOSK_URL:-https://kiosk.home.arpa/}"
 host=$(printf '%s' "$url" | sed -E 's#^[a-z]+://##; s#[/?].*$##')
 n=0
 while [ "$n" -lt 240 ]; do

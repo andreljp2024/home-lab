@@ -132,9 +132,10 @@ nft list ruleset            # leitura; aplicar exige cuidado
   destino autorizado.
 - **A2** SSH por chave pública (hoje só senha).
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
-- Carga de CPU do console: kiosk 4×4 em software rendering mantém `load5 > 8`
-  recorrente (CRIT no health-check, 2026-10-06) — ver ROADMAP Etapa 35 antes
-  de alterar grade/substream/hardware acceleration.
+- Carga de CPU do console: **resolvida na Etapa 35 (ADR-025)** — o kiosk
+  passou a exibir a **Homepage** (`kiosk.home.arpa`, sem vídeo) em vez da grade
+  ao vivo; Chromium caiu de ~126% para ~45%. Para reabrir a grade na TV, use
+  `HOMELAB_KIOSK_URL` (volta a ~126%; sem VA-API no Ironlake).
 - Reserva/exclusão do IP `.254` no RouterOS (DHCP) — manual.
 - Canal externo de alertas (Telegram/SMTP) — sem credenciais.
 - Hardware ESP32 real (sem dispositivos hoje).

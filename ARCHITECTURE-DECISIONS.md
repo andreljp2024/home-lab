@@ -490,6 +490,68 @@ Descartada · Adiada.
   `/user enable dney` (reabilita o usuário).
 - Aceita pelo usuário (2026-10-08).
 
+## ADR-025 — Carga de CPU do console local (kiosk) — Etapa 35
+
+- Contexto: o `health-check` acusa `CRIT load5>8` recorrente (desde
+  2026-10-06) por **saturação de CPU** no notebook do Home Lab. A
+  pendência "Carga de CPU do console: kiosk 4×4 em software rendering"
+  estava marcada como **não alterar sem antes registrar a decisão**
+  (ROADMAP Etapa 35).
+- Diagnóstico (2026-10-08):
+  - `top` mostra `id≈0`, `wa≈0`, `us≈71%`, `sy≈21%`, `si≈7,9%`;
+    `vmstat` com `r=5–19` → **CPU-bound**, sem I/O pendente.
+  - Consumidores: kiosk Chromium ~126–157%, `go2rtc` ~27–47%,
+    `lightnvr` ~14%, `Xorg` ~9%. (A própria sessão de administração/
+    `opencode` consome ~80–236% durante a medição e **some** ao
+    encerrar — infla o `loadavg` e confunde a leitura.)
+  - GPU: **Intel Ironlake** (2010); o Chromium 154 **não** inicializa
+    ANGLE/EGL, então o kiosk renderiza por **software** (`--disable-gpu`).
+    **VA-API descartado**: não há `libva`/`vainfo` no host.
+  - Transporte: o kiosk já usa **MSE/fmp4 sobre WebSocket** (o caminho
+    mais eficiente) — confirmado em `/go2rtc/api/streams` (consumidor
+    `Mozilla`, `format_name:mse/fmp4`, `protocol:ws`). Nada a ganhar
+    trocando transporte.
+  - A grade do Live View é **lazy**: só puxa as streams das células
+    **visíveis** (4×4 → 10 consumidores Mozilla; 2×2 → ~4–5).
+  - Medição de CPU do kiosk (soma dos processos `chromium`, métrica
+    independente da sessão de admin): **4×4 (10 tiles) = 129%**,
+    **2×2 (4 tiles) = 97%** → **custo fixo alto** (~0,9 core, composição
+    em software) e **~5% por tile**.
+  - Substreams das câmeras: 640×360 @ 30fps. Tentativa de reduzir o
+    `maxFrameRate` por ISAPI: **só a cam-02 aceitou** (10fps); cam-03..09
+    respondem **403 "Invalid Operation"**; cam-01/cam-08 sem ISAPI por
+    HTTP (redirect/SSL).
+- Decisão (ordem do usuário "assuma, decida, continue e valide"):
+  - **Apontar o kiosk para a Homepage** (`https://kiosk.home.arpa/`) por
+    padrão: painel **estático, sem decodificação de vídeo**, eliminando a
+    maior fonte de CPU local. A grade ao vivo do NVR fica disponível por
+    `HOMELAB_KIOSK_URL` (ex.:
+    `https://nvr.home.arpa/?cols=3&rows=4&controls=0`) quando for preciso.
+  - Manter o substream da **cam-02 em 10fps** (reversível).
+  - **Não** adotar `renice`/priorização (degradaria a gravação, função
+    primária) nem transcodificação (aumenta a CPU).
+  - Registrar que, **se** o NVR for reaberto na TV, a grade **3×4** exibe
+    as 10 câmeras e volta a ~126% (reduzir células **não** reduz CPU
+    enquanto as 10 câmeras seguem visíveis; só menos câmeras visíveis
+    reduziriam).
+- Validação (2026-10-08): kiosk na Homepage → **CPU do Chromium caiu de
+  ~126% (grade 3×4) para ~45%**; **0 consumidores** de vídeo no `go2rtc`
+  pelo kiosk (era ~10); `load5` caiu de ~9,9 para ~5,9 (com a sessão de
+  admin ativa). `/etc/hosts` resolve `kiosk.home.arpa` → 127.0.0.1 e o
+  Traefik serve a rota sem BasicAuth (`HTTP 200`); a Homepage **não** tem
+  iframe/vídeo do NVR.
+- Consequência: o kiosk deixa de decodificar vídeo; o `CRIT load5>8`
+  deixa de ser atribuível ao console (pode persistir só por carga real de
+  gravação/admin em hardware de 2010). A gravação das 10 câmeras não é
+  afetada. Vídeo ao vivo na TV segue limitado pelo hardware (sem VA-API
+  no Ironlake). **Aceita.**
+- Rollback: reverter a URL padrão para
+  `https://nvr.home.arpa/?cols=3&rows=4&controls=0` (ou `4×4`) em
+  `/usr/local/bin/homelab-kiosk` e `/usr/local/sbin/homelab-kiosk-x11`
+  (e cópias em `/opt/docker/host/{bin,sbin}/`); cam-02: restaurar
+  `maxFrameRate=3000` no canal 102 por ISAPI PUT.
+- Aceita pelo usuário (2026-10-08).
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).

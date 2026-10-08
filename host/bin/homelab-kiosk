@@ -3,10 +3,10 @@
 # Launcher do Chromium em modo quiosque apontando para a Homepage.
 #
 # Caracteristicas:
-#   - abre a grade ao vivo do NVR (https://nvr.home.arpa/?cols=4&rows=4&controls=0)
-#     por padrao (Etapa: quiosque exibindo as cameras); a Homepage
-#     (kiosk.home.arpa) fica disponivel via HOMELAB_KIOSK_URL para voltar ao
-#     painel quando preciso;
+#   - abre a Homepage (https://kiosk.home.arpa/) por padrao: painel estatico,
+#     SEM decodificacao de video, para NAO saturar a CPU do notebook
+#     (ADR-025, Etapa 35). A grade ao vivo do NVR fica disponivel via
+#     HOMELAB_KIOSK_URL (ex.: https://nvr.home.arpa/?cols=3&rows=4&controls=0);
 #   - a URL do quiosque NAO usa BasicAuth: home.home.arpa segue exigindo senha
 #     (acesso da LAN), mas kiosk.home.arpa e servido sem basicAuth e so aceita
 #     127.0.0.1 e o gateway da bridge proxy (configs/traefik/dynamic/kiosk.yml).
@@ -27,7 +27,7 @@
 
 set -u
 
-URL="${HOMELAB_KIOSK_URL:-https://nvr.home.arpa/?cols=4&rows=4&controls=0}"
+URL="${HOMELAB_KIOSK_URL:-https://kiosk.home.arpa/}"
 PROFILE="${HOME:-/tmp}/.config/chromium-kiosk"
 LOG="${HOME:-/tmp}/.config/homelab-kiosk.log"
 

@@ -154,8 +154,11 @@ exibe só as 10 streams cadastradas):
 Notas: `cols`/`rows` são limitados a 1–9 e o total a 36 células; a URL tem
 precedência sobre o `localStorage`. **Evitar clicar em "aplicar layout"** no
 seletor depois — ele regrava um layout quadrado no `localStorage`. O quiosque da
-TV abre com `?cols=4&rows=4&controls=0` (10 cams = 10 tiles preenchidas de 16) e
-o substream configurado em todas as cams (≤640x360) alivia a carga da grade.
+TV **não** abre a grade ao vivo: desde a Etapa 35 (ADR-025) ele exibe a
+**Homepage** (`kiosk.home.arpa`), sem decodificação de vídeo, para não saturar a
+CPU do notebook (Chromium ~126% → ~45%). Para voltar à grade na TV, iniciar o
+launcher com `HOMELAB_KIOSK_URL="https://nvr.home.arpa/?cols=3&rows=4&controls=0"`.
+A grade é "preguiçosa": só as tiles visíveis abrem stream no go2rtc.
 **Importante:** o Live View só renderiza vídeo se o Traefik tiver a rota
 `/go2rtc` → 1984 (ver seção "Acesso → Traefik"). Sem ela, a página abre mas as
 tiles ficam brancas (404 em `/go2rtc/api/*`). Não é possível mudar o layout no

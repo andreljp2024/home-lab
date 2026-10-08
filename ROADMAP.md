@@ -111,9 +111,14 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
    remover o arquivo `traefik_pass.txt` lido no build/`test-render.js`.
 5. **Etapa 35 — Carga de CPU do console (kiosk)** — o grid 4×4 com 10
    câmeras em software rendering + `go2rtc` mantém `load5 > 8` recorrente
-   (CRIT no health-check/alert-engine, 2026-10-06). Avaliar decodificação
-   de hardware (VA-API/i915) ou redução de grade/substream. Observado, não
-   agido — registrar decisão antes de tocar na infra.
+   (CRIT no health-check/alert-engine, 2026-10-06). **Concluída
+   (ADR-025, 2026-10-08)**: VA-API indisponível (Ironlake, sem `libva`);
+   transporte já é MSE/WS; ISAPI bloqueado em 9/10 câmeras; grade menor
+   não alivia (mantém as 10 câmeras visíveis). Decisão: o kiosk passa a
+   exibir a **Homepage** (`kiosk.home.arpa`, estática, sem vídeo), saindo
+   da grade ao vivo — Chromium **~126% → ~45%**, `load5` ~9,9 → ~5,9. A
+   grade do NVR segue via `HOMELAB_KIOSK_URL`. Vídeo na TV fica limitado
+   pelo hardware.
 6. (Futuras) — VLAN, GenieACS, WA-AKG, Home Assistant (novas integrações),
    novas capacidades de IA/experimentação. Nenhuma será iniciada enquanto a
    base Git desta etapa não estiver consolidada.

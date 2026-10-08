@@ -4,6 +4,35 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [NVR — console kiosk] — 2026-10-08 — kiosk passa a exibir a Homepage (Etapa 35, ADR-025)
+
+- **Diagnóstico** do `CRIT load5>8` do `health-check`: **saturação de CPU**
+  (`top`: `id≈0`, `wa≈0`, `us≈71%`, `sy≈21%`, `si≈7,9%`;
+  `vmstat r=5–19`). Consumidores: kiosk Chromium ~126–157%, `go2rtc`
+  ~27–47%, `lightnvr` ~14%, `Xorg` ~9%.
+- **Restrições**: GPU Intel Ironlake (2010) sem ANGLE/EGL → kiosk em
+  **software**; **VA-API indisponível** (sem `libva`); transporte já é
+  **MSE/fmp4 sobre WS**; só a **cam-02** aceitou reduzir fps por ISAPI
+  (cam-03..09 → 403; cam-01/08 sem ISAPI HTTP); a grade é *lazy* e **3×4**
+  (12 células) exibe as 10 câmeras → CPU ~126% (**não** alivia).
+- **Mudança aplicada** (ordem "assuma, decida, continue e valide"):
+  - kiosk passa a abrir a **Homepage** `https://kiosk.home.arpa/` por
+    padrão (painel estático, **sem decodificação de vídeo**) em
+    `/usr/local/bin/homelab-kiosk` e `/usr/local/sbin/homelab-kiosk-x11`
+    (+ cópias em `/opt/docker/host/{bin,sbin}/`); a grade do NVR fica
+    disponível por `HOMELAB_KIOSK_URL` (ex.: `?cols=3&rows=4&controls=0`);
+  - cam-02 (192.168.18.14): substream `maxFrameRate` 3000→1000 (10fps)
+    via ISAPI PUT no canal 102 (verificado por leitura e `ffprobe`).
+- **Validação**: CPU do Chromium do kiosk **~126% → ~45%**; consumidores
+  de vídeo do kiosk no `go2rtc` **~10 → 0**; `load5` ~9,9 → ~5,9 (com a
+  sessão de admin ativa); gravação das 10 câmeras intacta.
+- **Ressalva**: reabrir a grade na TV volta a ~126% (reduzir células não
+  reduz CPU enquanto as 10 câmeras seguem visíveis); vídeo na TV segue
+  limitado pelo hardware (sem VA-API no Ironlake).
+- **Rollback**: reverter a URL padrão para
+  `https://nvr.home.arpa/?cols=3&rows=4&controls=0` nos 4 arquivos;
+  cam-02: restaurar `maxFrameRate=3000` por ISAPI PUT.
+
 ## [Rede — firewall RB-SFO] — 2026-10-08 — bloqueio de acesso externo (ADR-024)
 
 - **Auditoria do RB-SFO-Enlace** (`10.0.18.1`, RB3011UiAS, RouterOS
