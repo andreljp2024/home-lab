@@ -222,6 +222,26 @@ aberta.
 > 4096→2048 kbps, 1080p mantido) por ISAPI no canal 101; a cam-10 (Axis) não
 > foi alterada (API sem bitrate/fps). Ver `stacks/lightnvr/README.md`.
 
+### Firmware das câmeras (2026-10-08)
+
+| Família | Modelo | Câmeras | Firmware atual | Observação |
+|---------|--------|---------|----------------|------------|
+| Hikvision R6 | DS-2CD2142FWD-IS | `.13 .18 .22` | V5.5.82 build 190909 | EOL — última publicada |
+| Hikvision G0E | DS-2CD1323G0E-I | `.12 .14 .15 .17 .19 .26` | V5.5.84 build 210104 | última aplicável ao hardware |
+| Axis | P1435-LE | `.10` | 9.80.132 (Nov/2025) | LTS recente |
+
+- **Não há atualização viável.** As R6 estão em **EOL** (já na última) e a Axis
+  já roda LTS recente. Para as **G0E** existe `V5.7.x` oficial, mas o **piloto na
+  cam-09** (`.26`) foi rejeitado pela câmera com **`badDevType`**
+  (`0x60000010`, "device type mismatch") — **tanto** com a imagem **oficial**
+  (`V5.7.21_240422`, CDN `assets.hikvision.com`) **quanto** com um espelho de
+  terceiros. A causa **não** é a fonte, e sim a **revisão de hardware** (unit de
+  2020, `firmwareVersionInfo B-R-E3S-0`; o datasheet lista
+  `DS-2CD1323G0E-I(...)(C)`).
+- A rejeição é **segura** (checagem de tipo antes de gravar): nada foi escrito e
+  a cam-09 seguiu em V5.5.84, gravando normalmente. Detalhes, hashes e logs em
+  `/root/firmware-cameras-20261008/` (`FINDINGS.txt`).
+
 - RTSP principal: Hikvision `rtsp://<host>:554/Streaming/Channels/101`
   (cam-01..09); Axis `rtsp://<host>:554/axis-media/media.amp` (cam-10).
 - **Substream (2026-10-06)**: `sub_stream_url` configurado nas 10 câmeras

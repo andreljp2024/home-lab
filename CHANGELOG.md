@@ -4,6 +4,29 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Documentado] — 2026-10-08 — câmeras: nenhum firmware novo aplicável (piloto bloqueado)
+
+- **Objetivo**: atualizar o firmware das 10 câmeras e validar a exibição nos
+  dois NVRs. **Inventário**: R6 `DS-2CD2142FWD-IS` (`.13 .18 .22`) em
+  **V5.5.82 build 190909** (EOL — última publicada); G0E `DS-2CD1323G0E-I`
+  (`.12 .14 .15 .17 .19 .26`) em **V5.5.84 build 210104**; Axis `P1435-LE`
+  (`.10`) em **9.80.132** (Nov/2025, LTS recente).
+- **Piloto (cam-09 `.26` "Piscina", somente no LightNVR)**: a Hikvision publica
+  `V5.7.x` para o modelo G0E, mas a aplicação via
+  `PUT /ISAPI/System/updateFirmware` foi rejeitada com **`badDevType`**
+  (`0x60000010`, "device type mismatch") **tanto** com a imagem **oficial**
+  (`V5.7.21_240422`, CDN `assets.hikvision.com`) **quanto** com um espelho de
+  terceiros — logo a causa **não** é a fonte, e sim a **revisão de hardware**
+  (unit fabricado em 2020; datasheet lista `DS-2CD1323G0E-I(...)(C)`).
+- **Segurança/efeito**: a rejeição ocorre **antes de gravar** — nada foi escrito;
+  a cam-09 permaneceu em V5.5.84, snapshot HTTP 200 e gravação normal no
+  LightNVR. **Nenhuma alteração no sistema.**
+- **Conclusão**: as G0E já rodam o firmware mais recente aplicável ao seu
+  hardware; as R6 estão em EOL; a Axis já é recente. **Não há upgrade viável.**
+- **Backup/logs**: `/root/firmware-cameras-20261008/` — backup ISAPI da cam-09,
+  logs das duas tentativas, firmware oficial + release note e `FINDINGS.txt`.
+- **Docs**: `HOME-SERVER.md` §10 (subseção "Firmware das câmeras").
+
 ## [Corrigido] — 2026-10-08 — BVR Intelbras NVD 1308: canal 3 (.13) reabilitado
 
 - **Contexto**: há um **BVR Intelbras NVD 1308** (`192.168.18.99`, web 3.2.7 /
