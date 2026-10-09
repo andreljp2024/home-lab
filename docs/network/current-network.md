@@ -94,9 +94,13 @@ dig @192.168.18.254 ha.home.arpa
   contém **credenciais RTSP embutidas** e é ignorado pelo Git (`.gitignore` →
   `data/`).
 - Interfone/portaria (DoorIA): `detect-cameras.sh` (2026-10-09) confirmou
-  **RTSP 554 aberto** no totem `XPE_IP` (`192.168.18.98`, `Server: Easy Rtsp
-  1.0` e web `EasyHttpServer`) e detectou um **dispositivo Intelbras não
-  inventariado em `192.168.18.99`** (web `Intelbras`, RTSP **401 Digest**,
-  ONVIF `403`) — candidato a XPE-3115; **confirmar fisicamente** qual IP é o
-  totem. Configuração de vídeo por env + `gen-go2rtc-config.sh`
-  (`stacks/dooria/README.md` §Câmeras). <REDACTED>
+  **RTSP 554 aberto** no totem **XPE 3115 IP** em `192.168.18.98`
+  (web `/fcgi/do?id=1` → `<title>XPE 3115 IP</title>`, `Server: Easy Rtsp 1.0`
+  / `EasyHttpServer`, ONVIF `:80`, RTSP só com autenticação Basic;
+  MAC `48:51:cf:5a:4a:27`). O `192.168.18.99` (MAC `80:8f:e8:c3:40:e4`) **não**
+  é o totem: é um **gravador Intelbras (linha CFTV, protocolo Dahua — porta
+  `37777`; web `Intelbras`, RTSP `401 Digest`; já inventariado como BVR NVD
+  1308)**, fora do escopo do DoorIA. `.98` casa com `XPE_IP` do env. O caminho
+  RTSP do interfone é resolvido por `detect-cameras.sh` assim que a senha
+  (`XPE_RTSP_PASSWORD`) for preenchida. Configuração de vídeo por env +
+  `gen-go2rtc-config.sh` (`stacks/dooria/README.md` §Câmeras).

@@ -127,12 +127,16 @@ docker exec dooria-go2rtc wget -qO- http://127.0.0.1:1984/api/streams
 ```
 
 **Descoberta (2026-10-09, `detect-cameras.sh`):** as 10 câmeras Hikvision
-(`.12 .13 .14 .15 .17 .18 .19 .22 .26`), a Axis (`.10`) e o interfone `XPE_IP`
-(`.98`, `Easy Rtsp 1.0` / `EasyHttpServer`, RTSP **200** sem auth) respondem em
-`554/tcp`. Há ainda um **dispositivo Intelbras não inventariado em
-`192.168.18.99`** (web `Intelbras`, RTSP **401 Digest**, ONVIF `403`) — forte
-candidato a ser o próprio XPE-3115; **confirmar fisicamente** qual IP é o totem
-e qual o caminho RTSP antes de preencher `CAMERA_PORTARIA_URL`.
+(`.12 .13 .14 .15 .17 .18 .19 .22 .26`), a Axis (`.10`) e o interfone
+respondem em `554/tcp`. O totem é o **XPE 3115 IP** em `192.168.18.98`:
+web `/fcgi/do?id=1` → `<title>XPE 3115 IP</title>` (o detector agora o
+identifica automaticamente), `Server: Easy Rtsp 1.0` / `EasyHttpServer`, ONVIF
+em `:80` (só `GetSystemDateAndTime` é anônimo; o resto exige auth), e RTSP que
+responde **`401` Basic realm "Easy RTSP"** no `OPTIONS`/`DESCRIBE` — o **stream
+só responde com credenciais**. O `192.168.18.99` **não** é o totem: é um
+**gravador Intelbras (CFTV, protocolo Dahua — porta `37777`; RTSP `401 Digest`),
+fora do escopo do DoorIA**. `.98` casa com `XPE_IP`. O caminho RTSP é resolvido
+automaticamente pelo detector assim que `XPE_RTSP_PASSWORD` for preenchida.
 
 ## Perfil atual: HOMOLOGAÇÃO
 
@@ -193,9 +197,11 @@ da autenticação (verificado: origem permitida → `401`; origem na `proxy`
    registrar o ramal `xpe3115` apontando para `192.168.18.254:5060` (UDP) com a
    senha em `XPE_SIP_SECRET`.
 2. Preencher `CONDO_*` (identidade real) e as credenciais RTSP do XPE.
-3. **Confirmar o IP do totem** (`.98` "Easy Rtsp" vs `.99` "Intelbras", ver
-   §Câmeras) e o **caminho RTSP**; então `CAMERA_PORTARIA_ENABLED=true` +
-   `CAMERA_PORTARIA_URL` e rodar `gen-go2rtc-config.sh`.
+3. Totem **confirmado** como `192.168.18.98` (XPE 3115 IP; `.99` é o gravador
+   Intelbras CFTV, ver §Câmeras). Falta só o **caminho RTSP** (resolvido por
+   `detect-cameras.sh` ao preencher `XPE_RTSP_PASSWORD`); então
+   `CAMERA_PORTARIA_ENABLED=true` + `CAMERA_PORTARIA_URL` e rodar
+   `gen-go2rtc-config.sh`.
 4. Testar: registro SIP do totem; chamada totem→ramal; áudio bidirecional;
    DTMF `*07`/`*08` (abertura via relé — só após confirmar hardware/relé).
 5. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.

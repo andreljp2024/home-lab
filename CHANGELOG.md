@@ -4,6 +4,23 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Alterado] — 2026-10-09 — DoorIA: totem confirmado (`.98` = XPE 3115 IP) e modelo/caminho RTSP na detecção
+
+- **Identificação definitiva**: o totem é o **XPE 3115 IP** em `192.168.18.98`
+  (web `/fcgi/do?id=1` → `<title>XPE 3115 IP</title>`, `web_version=1.0.1.74`,
+  `PLATFORMID=7 MODELID=220 OEMID=57`; MAC `48:51:cf:5a:4a:27`; ONVIF em `:80`
+  com só `GetSystemDateAndTime` anônimo; RTSP `401` Basic realm "Easy RTSP").
+  `.98` casa com `XPE_IP`. O `192.168.18.99` (MAC `80:8f:e8:c3:40:e4`) é o
+  **gravador Intelbras CFTV (Dahua `37777`; RTSP `401 Digest`)**, já inventariado
+  como BVR NVD 1308 — **não** é o totem.
+- `detect-cameras.sh`/`.detect-cameras.py`: identifica o **modelo** via web
+  (`/fcgi/do?id=1`) e marca hosts com `37777` como **NVR/DVR Dahua**; quando
+  `XPE_RTSP_PASSWORD` está preenchida, resolve o **caminho RTSP** do interfone
+  (DESCRIBE Basic sobre candidatos) e imprime `CAMERA_PORTARIA_URL`.
+- Docs: `docs/network/current-network.md` §CFTV, `stacks/dooria/README.md`
+  §Câmeras/pendências e `GO-LIVE.md` Passo 2 atualizados (removida a ambiguidade
+  `.98` vs `.99`).
+
 ## [Adicionado] — 2026-10-09 — DoorIA: infra e lógica de câmeras (detecção + configuração)
 
 - `stacks/dooria/scripts/gen-go2rtc-config.sh` (+ `.gen-go2rtc.py`): gera o
@@ -23,8 +40,8 @@ Mudanças mais recentes primeiro.
 - `preflight.sh`: nova seção **7b** de detecção das câmeras do DoorIA (usa o
   detector, `--fast`); resultado **22 OK, 1 WARN, 1 FAIL**.
 - Descoberta: RTSP `554` aberto em todas as 10 cams + totem (`.98`,
-  `Easy Rtsp 1.0`); **novo dispositivo Intelbras em `192.168.18.99`** (web
-  `Intelbras`, RTSP `401 Digest`) fora do inventário, candidato a XPE-3115.
+  `Easy Rtsp 1.0`); dispositivo Intelbras em `192.168.18.99` (web `Intelbras`,
+  RTSP `401 Digest`) — depois confirmado como gravador CFTV (ver entrada acima).
 - Docs: `stacks/dooria/README.md` §Câmeras, `GO-LIVE.md` Passo 2,
   `docs/network/current-network.md` §CFTV, `HOME-SERVER.md` §32.
 

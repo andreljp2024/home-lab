@@ -67,8 +67,10 @@ Primeiro **detecte/fingerprinte** o interfone sem credenciais:
 
 ```bash
 bash /opt/docker/stacks/dooria/scripts/detect-cameras.sh --fast
-# 2026-10-09: .98 = 'Easy Rtsp 1.0' (OPTIONS 200) e há um Intelbras em .99
-# (RTSP 401 Digest) NAO inventariado — confirmar qual IP e o totem.
+# 2026-10-09: totem = XPE 3115 IP em .98 (web /fcgi/do?id=1 -> "XPE 3115 IP";
+# 'Easy Rtsp 1.0'; RTSP 401 Basic). O .99 e o gravador Intelbras CFTV (Dahua
+# 37777), nao o totem. Com XPE_RTSP_PASSWORD preenchida, o detector resolve o
+# caminho RTSP automaticamente (imprime CAMERA_PORTARIA_URL).
 ```
 
 Depois habilite e a URL RTSP e regenere o gateway:

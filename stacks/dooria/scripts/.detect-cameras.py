@@ -8,6 +8,7 @@ cruza com as cameras configuradas em secrets/dooria/app.env.
 Sem autenticacao: apenas OPTIONS RTSP / WS-Discovery / HTTP GET (nao autenticam).
 Saida orientada a texto (humano + maquina com linhas marcadas).
 """
+import base64
 import os
 import re
 import socket
@@ -15,7 +16,7 @@ import sys
 import threading
 import urllib.parse
 
-RTSP_PORTS = (554, 8000, 8899, 80, 8080)
+RTSP_PORTS = (554, 8000, 8899, 80, 8080, 37777)
 WS_DISCOVERY_GROUP = ("239.255.255.250", 3702)
 
 
@@ -108,6 +109,71 @@ def http_title(ip, port, timeout=3):
         return server, (m.group(1).strip() if m else "")
     except OSError:
         return None, None
+
+
+def http_body(ip, port, path, timeout=3):
+    try:
+        req = f"GET {path} HTTP/1.0\r\nHost: {ip}\r\n\r\n"
+        s = socket.create_connection((ip, port), timeout)
+        s.settimeout(timeout)
+        s.sendall(req.encode())
+        data = b""
+        while b"\r\n\r\n" not in data and len(data) < 65536:
+            part = s.recv(8192)
+            if not part:
+                break
+            data += part
+        s.close()
+        text = data.decode(errors="replace")
+        return text.split("\r\n\r\n", 1)[1] if "\r\n\r\n" in text else text
+    except OSError:
+        return ""
+
+
+def web_model(ip, port=80):
+    """Modelo a partir das paginas web do interfone (ex.: /fcgi/do?id=1)."""
+    errors = ("not found", "moved", "error", "document error", "400",
+              "401", "403", "404", "500", "unauthorized", "forbidden")
+    for path in ("/fcgi/do?id=1", "/"):
+        body = http_body(ip, port, path)
+        m = re.search(r"<title[^>]*>(.*?)</title>", body, re.I | re.S)
+        if m and m.group(1).strip():
+            title = m.group(1).strip()
+            if not any(e in title.lower() for e in errors):
+                return title
+    return ""
+
+
+def rtsp_describe(ip, path, user, pwd, port=554, timeout=3):
+    """DESCRIBE com Basic auth -> codigo RTSP (200 = stream valido)."""
+    url = f"rtsp://{ip}:{port}{path}"
+    token = base64.b64encode(f"{user}:{pwd}".encode()).decode()
+    req = (f"DESCRIBE {url} RTSP/1.0\r\nCSeq: 1\r\nAccept: application/sdp\r\n"
+           f"Authorization: Basic {token}\r\n\r\n")
+    try:
+        s = socket.create_connection((ip, port), timeout)
+        s.settimeout(timeout)
+        s.sendall(req.encode())
+        resp = s.recv(2048).decode(errors="replace")
+        s.close()
+        m = re.match(r"RTSP/1\.0 (\d+)", resp)
+        return m.group(1) if m else "?"
+    except OSError:
+        return None
+
+
+RTSP_PATH_CANDIDATES = (
+    "/", "/live", "/live/ch0", "/live/ch1", "/live/main", "/live/sub",
+    "/live/ch00_0", "/live/ch01_0", "/live.sdp",
+    "/stream1", "/stream2",
+    "/Streaming/Channels/101", "/Streaming/Channels/102",
+    "/h264/ch1/main/av_stream", "/h264/ch1/sub/av_stream",
+    "/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1",
+    "/onvif1", "/onvif2", "/profile1", "/profile2",
+    "/media/video1", "/media/video2", "/av0_0", "/av0_1",
+    "/0", "/1", "/11", "/12", "/ch0", "/ch1",
+    "/axis-media/media.amp", "/user=admin&password=&channel=1&stream=0.sdp",
+)
 
 
 # ---------------------------------------------------------- WS-Discovery ----
@@ -234,6 +300,12 @@ def main():
                     http += f" {label}={srv or ''}{':'+title if title else ''}"
         cfg = next((c for c in cameras if c["host"] == ip), None)
         tag = f" [DoorIA:{cfg['id']}]" if cfg else ""
+        if 37777 in found[ip]:
+            tag += " [NVR/DVR Dahua 37777]"
+        if 80 in found[ip]:
+            mdl = web_model(ip, 80)
+            if mdl:
+                tag += f" [modelo:{mdl}]"
         onvif_p = "/".join(str(p) for p in (8000, 8899) if p in found[ip]) or "nao"
         print(f"  {ip:>15}  rtsp={'OK' if code else 'FECHADO':>6} "
               f"server='{server or '-'}' onvif={onvif_p}{http}{tag}")
@@ -275,6 +347,33 @@ def main():
         print(f"  {'xpe':>10} {'referencia':>12} host={xpe_ip:>15} "
               f"rtsp={rtsp} onvif8000={8000 in open_ports} "
               f"http={'yes' if 80 in open_ports else (8080 in open_ports)}")
+
+    # Resolucao do caminho RTSP do interfone (so com credenciais reais).
+    print("\n-- Caminho RTSP do interfone (XPE) --")
+    x_user = (env.get("XPE_RTSP_USERNAME") or "admin").strip()
+    x_pwd = (env.get("XPE_RTSP_PASSWORD") or "").strip()
+    pend = (not x_pwd) or "PENDENTE" in x_pwd.upper() or "CHANGEME" in x_pwd.upper()
+    if not xpe_ip:
+        print("  XPE_IP nao definido")
+    elif pend:
+        print("  XPE_RTSP_PASSWORD pendente -> caminho RTSP nao resolvido")
+        print("  (defina a senha e rode de novo; o detector testa os caminhos)")
+    elif 554 not in found.get(xpe_ip, []):
+        print(f"  {xpe_ip}: RTSP 554 inacessivel")
+    else:
+        hit = None
+        for path in RTSP_PATH_CANDIDATES:
+            code = rtsp_describe(xpe_ip, path, x_user, x_pwd)
+            if code == "200":
+                hit = path
+                break
+        if hit:
+            print(f"  OK: caminho RTSP valido: {hit}")
+            print(f"  CAMERA_PORTARIA_URL: rtsp://{xpe_ip}:554{hit} "
+                  f"(user={x_user}, senha em XPE_RTSP_PASSWORD)")
+        else:
+            print("  nenhum caminho candidato retornou 200 (credencial ou "
+                  "caminho desconhecido; ver a pagina RTSP na UI web)")
     print("\n(Nada abaixo exige autenticacao; o DESCRIBE/PLAY so com credenciais.)")
     return 2 if has_fail else 0
 
