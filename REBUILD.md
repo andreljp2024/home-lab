@@ -237,7 +237,7 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 ## 4. Revalidar
 
 - [ ] `systemctl --failed` → vazio.
-- [ ] 9/9 containers `healthy`.
+- [ ] 13/13 containers `healthy` (9 base + 4 DoorIA).
 - [ ] HDD montado por UUID; LightNVR gravando.
 - [ ] `dig @192.168.18.254 ...` e HTTPS dos serviços OK.
 - [ ] Firewall ativo (`nft list ruleset`).
@@ -320,8 +320,9 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 8. **Recriar containers** a partir dos arquivos versionados
    (`stacks/`, ordem de `DEPENDENCIES.md`); `docker compose up -d`.
 9. **Reconfigurar segredos** que não estão no backup: câmeras, HA, MQTT,
-   ESPHome, painel Traefik (regerar/recriar como documentado).
-10. **Validar:** `systemctl --failed` vazio; 9/9 `healthy`; DNS/HTTPS
+   ESPHome, painel Traefik (regerar/recriar como documentado) e DoorIA
+   (`secrets/dooria/app.env` + clone `/opt/dooria` para rebuild do app).
+10. **Validar:** `systemctl --failed` vazio; 13/13 `healthy` (9 base + 4 DoorIA); DNS/HTTPS
     (`dig @192.168.18.254`, `curl --resolve …`); firewall (`nft list ruleset`);
     timers ativos; `test-alerts.sh` sem FAIL.
 

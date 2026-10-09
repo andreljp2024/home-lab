@@ -33,6 +33,11 @@ neste documento.
   arquivo em claro `secrets/traefik/traefik_pass.txt` foi **removido**
   (Etapa 34, 2026-10-08).
 - Certificados: TLS local autoassinado, TLS ≥ 1.2, `sniStrict`.
+- **DoorIA** (2026-10-09, homologação): painel exposto **só** via Traefik em
+  `https://portaria.home.arpa` (app sem `ports`). Publica na LAN apenas o
+  necessário para o porteiro SIP: `5060/udp`, `10000-10100/udp` (RTP),
+  `8089/tcp` (WSS) e `8555/tcp+udp` (go2rtc). AMI `5038` e o Postgres são
+  internos. **SIP sem TLS** (aceito em LAN durante a homologação; ADR-027).
 
 ## SSH
 
@@ -47,11 +52,14 @@ neste documento.
 
 ## Docker
 
-- 9 containers `no-new-privileges:true` e `cap_drop: ALL` (todos, desde
+- 9 containers base `no-new-privileges:true` e `cap_drop: ALL` (todos, desde
   2026-10-03); nenhum `privileged` nem `host-network`. `cap_add` mínimas:
   Traefik `NET_BIND_SERVICE`; Pi-hole `NET_ADMIN`/`NET_BIND_SERVICE`/
   `SETFCAP` (+ `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID` para o
   entrypoint); Home Assistant `NET_RAW` (ping/descoberta).
+- **Exceção (2026-10-09):** os 4 containers `dooria-*` usam
+  `no-new-privileges:true` mas **ainda não** aplicam `cap_drop: ALL` —
+  pendência de hardening para o go-live (ADR-027).
 - Socket Docker montado **read-only** e **somente** no Traefik e no
   Homepage (não montar em outros; o Uptime Kuma **não** recebe o socket —
   §9).
@@ -152,6 +160,8 @@ Resultado real da varredura de `.md` e relatórios `.txt`:
 | — | Credencial RTSP exposta em relatórios | Médio | Re-auditoria A1 rev.2 (2026-10-07): 12 vivas → 0 redigidas; **rotação pendente (M4)** |
 | — | Credencial do Homepage salva no perfil do quiosque | Baixo | Aceito (console físico; sem senha em scripts) |
 | — | Console X sem display manager (`allowed_users=anybody`) | Baixo | Aceito (acesso físico) |
+| — | DoorIA: 5 portas SIP/RTP/WSS/WebRTC expostas na LAN, SIP sem TLS | Baixo | Aceito em homologação (LAN; ADR-027) |
+| — | DoorIA: `cap_drop: ALL` ausente nos `dooria-*` | Baixo | Pendente (go-live; ADR-027) |
 
 ## Rotina de verificação
 

@@ -42,9 +42,9 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | Storage driver | `overlay2` |
 | Cgroup | v2 |
 | Logging | `json-file` (10m × 3) |
-| Redes | `proxy` 172.18.0.0/16; `automation` 172.19.0.0/16 |
+| Redes | `proxy` 172.18.0.0/16; `automation` 172.19.0.0/16; `dooria-net` 172.28.0.0/24 (bridge, DoorIA) |
 
-## Containers (9/9)
+## Containers (13/13)
 
 | Nome | Imagem | Rede / IP | Portas host | Status |
 |------|--------|-----------|-------------|--------|
@@ -56,6 +56,18 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | homepage | `ghcr.io/gethomepage/homepage:v2.4.0` | proxy / .4 | via Traefik | ATIVO |
 | uptime-kuma | `louislam/uptime-kuma:2.5.5` | proxy / .5 | via Traefik | ATIVO |
 | lightnvr | `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (0.42.9, pinado) | proxy / .7 | — (interna) | ATIVO |
+| dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (homolog) |
+| dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (homolog) |
+| dooria-asterisk | `andrius/asterisk:20-alpine@sha256:6a016b13…` (pinado) | dooria-net | 5060/udp, 10000-10100/udp, 8089/tcp | ATIVO |
+| dooria-go2rtc | `alexxit/go2rtc:1.9.4@sha256:61b8f04e…` | dooria-net | 8555/tcp+udp | ATIVO |
+
+> Os containers `dooria-*` foram adicionados em **2026-10-09** (stack
+> `stacks/dooria/`, perfil **homologação**). Detalhes em §32 de
+> `HOME-SERVER.md`, ADR-027 e `stacks/dooria/README.md`.
+
+> **Hardening:** todos usam `no-new-privileges:true`; os 9 anteriores usam
+> também `cap_drop: ALL` com `cap_add` mínimas. Os `dooria-*` ainda **não**
+> aplicam `cap_drop: ALL` — pendência para o go-live.
 
 > Os IPs de container são atribuídos **dinamicamente** pelo Docker e mudam
 > quando um container é recriado (ordem de criação). Serviços e monitores
@@ -63,7 +75,10 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 > IPs. Confirmar com `docker inspect -f
 > '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' <container>`.
 
-Imagens adicionais presentes: **nenhuma** (somente as 8 em uso). Removidas em
+Imagens adicionais presentes: as do stack **DoorIA** (2026-10-09) —
+`postgres:16-alpine` e `alexxit/go2rtc:1.9.4` e `andrius/asterisk:20-alpine`
+(fixadas por digest) e a build local `dooria-app:homolog`. Fora essas, somente
+as 8 de serviço pré-existentes. Removidas em
 2026-10-03: as de rollback `traefik:v3.6` e `caubequay00/lightnvr:latest`
 (reaproveitáveis por `docker pull` se necessário) e, antes, o alias
 `homeassistant:stable` (da `2026.9.4`), `caddy:latest`, `python:3.12-alpine`,
@@ -84,6 +99,10 @@ e `cap_drop: ALL`, com `cap_add` mínimas por serviço.
 | homepage | `/opt/docker/config/management/homepage`; `/var/run/docker.sock` (ro) | `/app/config`; `/var/run/docker.sock` |
 | uptime-kuma | `/opt/docker/data/management/uptime-kuma` | `/app/data` |
 | lightnvr | `/opt/docker/data/lightnvr/etc-lightnvr`; `/opt/docker/data/lightnvr/var-log`; `/opt/docker/data/lightnvr/var-lib/lightnvr/data`; `/opt/lightnvr-recordings` | `/etc/lightnvr`; `/var/log/lightnvr`; `/var/lib/lightnvr/data`; `/var/lib/lightnvr/data/recordings` |
+| dooria-postgres | `/opt/docker/data/dooria/postgres`; `/opt/dooria/src/db/init.sql` (ro) | `/var/lib/postgresql/data`; `/docker-entrypoint-initdb.d/01-init.sql` |
+| dooria-app | `/etc/localtime` (ro) | `/etc/localtime` |
+| dooria-asterisk | `/opt/docker/stacks/dooria/config/asterisk/*` (ro, inclui entrypoint que gera `pjsip.conf`/`manager.conf`) | `/etc/asterisk/*` |
+| dooria-go2rtc | `/opt/docker/stacks/dooria/config/go2rtc/go2rtc.yaml` (ro) | `/config/go2rtc.yaml` |
 
 ## Dispositivos
 

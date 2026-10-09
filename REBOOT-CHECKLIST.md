@@ -8,7 +8,7 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 - [ ] Avisar usuários (HA/LightNVR ficam indisponíveis alguns minutos).
 - [ ] `uptime` — registrar carga atual.
 - [ ] `df -h / /opt/lightnvr-recordings` — confirmar HDD montado.
-- [ ] `docker ps` — confirmar 9/9 containers `healthy`.
+- [ ] `docker ps` — confirmar 13/13 containers `healthy` (9 base + 4 DoorIA).
 - [ ] `findmnt /opt/lightnvr-recordings` — confirmar HDD por UUID montado.
 - [ ] `tail -n 20 /opt/docker/data/monitoring/logs/alerts.log` — ver pendências.
 - [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard'`.
@@ -24,7 +24,7 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 
 - [ ] `uptime` e `cat /proc/sys/kernel/random/boot_id` (deve mudar).
 - [ ] `systemctl --failed` — esperado: vazio (0 failed).
-- [ ] `docker ps` — 9/9 `healthy` (aguardar ~2–3 min).
+- [ ] `docker ps` — 13/13 `healthy` (aguardar ~2–3 min).
 - [ ] `findmnt /opt/lightnvr-recordings` — HDD remontado por UUID.
 - [ ] `systemctl status homelab-firewall --no-pager` — ativo.
 - [ ] `dig @192.168.18.254 ha.home.arpa +short` — resolver.
@@ -48,7 +48,7 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 |---------|----------|
 | Boot total | ~36 s (kernel ~24,4 s + userspace ~11,9 s) |
 | Serviços completos | ~2–3 min |
-| Containers | 9/9 `healthy` automáticos |
+| Containers | 13/13 `healthy` automáticos (9 base + 4 DoorIA) |
 | `systemctl --failed` | 0 |
 | HDD | remontado por UUID |
 | Alertas | `system_reboot` WARNING detectado e limpo |

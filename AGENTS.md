@@ -2,7 +2,8 @@
 
 Guia operacional para agentes (opencode ou outro) que trabalham neste
 repositório. Raiz do projeto: **`/opt/docker`**. O sistema é um Home Server
-`homelab` (Debian 13, host físico único) que roda **9 containers Docker**.
+`homelab` (Debian 13, host físico único) que roda **13 containers Docker**
+(9 pré-existentes + 4 do stack **DoorIA** em homologação, `stacks/dooria/`).
 
 Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 é o índice) e os relatórios em `/opt/reports/`. Escreva em **português (pt-BR)**.
@@ -46,6 +47,12 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
   externa. Ver **ADR-008** (`ARCHITECTURE-DECISIONS.md`) antes de tocar.
 - `config/` = configuração de **apps** (HA, Mosquitto, ESPHome, Homepage);
   `configs/` = **borda** (Traefik dinâmico/auth). Não confundir.
+- O stack **DoorIA** (`stacks/dooria/`) foi criado na branch
+  **`feat/dooria-integration`** (não em `main`) em 2026-10-09; o build context
+  é o clone pinado `/opt/dooria` (fora do repositório) e os segredos ficam em
+  `secrets/dooria/app.env` (600). Perfil **homologação** — não ligar
+  `NODE_ENV=production` sem `CONDO_*` reais. Testar com
+  `docker exec dooria-app wget -qO- http://127.0.0.1:3000/api/v1/health/ready`.
 
 ## Fluxo seguro de mudança
 
@@ -53,7 +60,7 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 2. Faça backup/rollback do que será tocado (ex.: `/root/<servico>-upgrade-<data>/`).
 3. Validar sintaxe: `docker compose config` no stack afetado.
 4. Aplicar (`docker compose up -d` / `docker restart`) e validar:
-   - `docker ps` → **9/9 `healthy`**;
+   - `docker ps` → **13/13 `healthy`** (9 base + 4 DoorIA);
    - `docker logs <container> --since 5m` (procurar `error`);
    - rotas via Traefik (`curl -sk --resolve nome:443:127.0.0.1 https://nome/`).
 5. Rodar `/opt/docker/monitoring/health-check.sh` e conferir
@@ -147,6 +154,11 @@ nft list ruleset            # leitura; aplicar exige cuidado
 - Reserva/exclusão do IP `.254` no RouterOS (DHCP) — manual.
 - Canal externo de alertas (Telegram/SMTP) — sem credenciais.
 - Hardware ESP32 real (sem dispositivos hoje).
+- **DoorIA** go-live: habilitar **SIP no XPE-3115-IP** (`.98`, porta 5060
+  fechada hoje) e registrar o ramal `xpe3115`; preencher `CONDO_*` e
+  `XPE_RTSP_PASSWORD` reais em `secrets/dooria/app.env`; testar áudio
+  bidirecional e DTMF `*07`/`*08`; só então `NODE_ENV=production` (+ migração
+  de firewall). Ver ADR-027 e `stacks/dooria/README.md`.
 - Descoberta ONVIF periódica **quebrada upstream** no LightNVR 0.42.9 — usar o
   botão da UI (`POST /api/onvif/discovery/discover`).
 

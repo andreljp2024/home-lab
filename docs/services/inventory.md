@@ -3,7 +3,7 @@
 Inventário consolidado do estado em operação (Etapa 30.1). Atualização manual
 ao mudar qualquer serviço — nunca confiar no "visto por último".
 
-## Containers (9/9 `healthy`)
+## Containers (13/13 `healthy`)
 
 | Container | Imagem (fixada) | Rede | Função | URL |
 |---|---|---|---|---|
@@ -16,9 +16,17 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `esphome` | `ghcr.io/esphome/esphome:2026.9.1` | `proxy` | device builder (firmware ESP) | `https://esphome.home.arpa` |
 | `mosquitto` | `eclipse-mosquitto:2.1.2-alpine` | `automation` | broker MQTT (somente interno) | — (sem URL) |
 | `painel-traefik` | `nginx` | `proxy` | UI de status do Traefik | `https://traefik.home.arpa/status` (via `painel-traefik`) |
+| `dooria-postgres` | `postgres:16-alpine` (digest fixado) | `dooria-net` | banco do DoorIA (Drizzle) | — (interno) |
+| `dooria-app` | `dooria-app:homolog` (build local) | `dooria-net` + `proxy` | app/painel do porteiro | `https://portaria.home.arpa` |
+| `dooria-asterisk` | `andrius/asterisk:20-alpine` (digest fixado) | `dooria-net` | SIP/PJSIP (ramais, totem) | IP interno (SIP `5060/udp` na LAN) |
+| `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` (digest fixado) | `dooria-net` | vídeo/WebRTC do interfone | `8555/tcp+udp` (LAN) |
 
-> **Regra:** imagens críticas usam digest fixado (Pi-hole, LightNVR, Traefik);
-> as demais usam tag exata. Nada usa `latest` cego.
+> **Regra:** imagens críticas usam digest fixado (Pi-hole, LightNVR, Traefik,
+> Postgres/Asterisk/go2rtc do DoorIA); as demais usam tag exata. Nada usa
+> `latest` cego.
+>
+> Os containers `dooria-*` (2026-10-09) operam em **perfil homologação** —
+> ver `HOME-SERVER.md` §32, ADR-027 e `stacks/dooria/README.md`.
 
 ## Componentes do host (fora do Docker)
 
@@ -40,6 +48,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 |---|---|
 | `proxy` | tráfego web via Traefik (todos os serviços web) |
 | `automation` | Mosquitto/MQTT — isolada do Traefik |
+| `dooria-net` | rede interna do stack DoorIA (`172.28.0.0/24`, bridge) |
 
 ## Volumes / binds mais sensíveis
 
@@ -49,10 +58,14 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `/opt/docker/config/automation/homeassistant` | `/config` do HA |
 | `/opt/docker/config/automation/mosquitto` | config do broker |
 | `/opt/docker/data/automation/esphome` | `/config` do ESPHome |
+| `/opt/docker/data/dooria/postgres` | dados do Postgres do DoorIA |
 
 ## Segredos — fora do Git
 
 - `/opt/docker/secrets/` (modalidade 600/700) — credenciais de serviços.
+- `/opt/docker/secrets/dooria/app.env` (600) — credenciais do stack DoorIA
+  (Postgres, AMI/SIP, admin inicial, placeholders XPE/CONDO). As senhas internas
+  de SIP/AMI são geradas em runtime pelo entrypoint do Asterisk.
 - `.htpasswd` (basicAuth Traefik), `passwd`/`acl` do Mosquitto,
   `secrets.yaml` do ESPHome e do HA, certificado/ chaves em `certs/local/`,
   `acme.json`, `data/`, `logs/`, `backups/` (tarballs).

@@ -30,7 +30,7 @@ apenas via **LAN** (sem exposição à WAN).
 
 ## Infraestrutura
 
-Composição real encontrada no ambiente (9 containers Docker, 4 redes):
+Composição real encontrada no ambiente (13 containers Docker, 5 redes):
 
 ```text
 Debian 13 (homelab, 192.168.18.254)
@@ -43,7 +43,9 @@ Debian 13 (homelab, 192.168.18.254)
        ├── Mosquitto      broker MQTT (rede automation, só interno)
        ├── Homepage       painel central (home.home.arpa)
        ├── Uptime Kuma    monitoramento de serviços
-       └── painel-traefik UI de status do Traefik (nginx)
+       ├── painel-traefik UI de status do Traefik (nginx)
+       └── DoorIA (homologação) — porteiro/interfone IP (4 containers:
+                    dooria-postgres, dooria-app, dooria-asterisk, dooria-go2rtc)
 ```
 
 Componentes adicionais: Fluxbox (X11, sessão console do kiosk),

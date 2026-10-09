@@ -39,7 +39,11 @@ Mudanças mais recentes primeiro.
 - **Backup/rollback**: `pihole.toml` salvo em `/root/dooria-20261009/`;
   reversão = `docker compose -f stacks/dooria/docker-compose.yml down` +
   remover `portaria.home.arpa` + `git checkout main`.
-- **Docs**: `stacks/dooria/README.md`, `/opt/reports/dooria-01-auditoria-fase1-3.md`.
+- **Docs**: `stacks/dooria/README.md`, `HOME-SERVER.md` §32,
+  `SERVICES.md`, `INVENTORY.md`, `docs/services/inventory.md`,
+  `DEPENDENCIES.md`, `SECURITY.md`, `ARCHITECTURE-DECISIONS.md` (ADR-027),
+  `AGENTS.md`, `README-DOCUMENTATION.md` e
+  `/opt/reports/dooria-01-auditoria-fase1-3.md`.
 
 ## [Corrigido] — 2026-10-08 — LightNVR: áudio desativado nas câmeras (intermitência em cam-08/09/10)
 

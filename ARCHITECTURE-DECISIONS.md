@@ -585,6 +585,42 @@ Descartada · Adiada.
   depende desse arquivo.
 - Aceita pelo usuário (2026-10-08).
 
+## ADR-027 — DoorIA (porteiro/interfone) isolado, em bridge e em homologação
+
+- Contexto: o **interfone Intelbras XPE-3115-IP** (§10 de `HOME-SERVER.md`)
+  precisa ser operado como **porteiro SIP** (chamada ao totem, campainha,
+  DTMF de abertura). O upstream `sevillacond/DoorIA` (Node/Express + React +
+  Drizzle/PostgreSQL + Asterisk 20/PJSIP + go2rtc) foi escrito para
+  `network_mode: host`, publica o app em `3000`, versiona segredos SIP e usa
+  `local_net`/`extensions.conf` apontando para `127.0.0.1` — incompatível com
+  as regras deste repositório (`AGENTS.md`, `docker01.txt`).
+- Decisão: integrar o DoorIA como **stack isolada** em
+  `stacks/dooria/`, com as seguintes escolhas:
+  1. **Sem `network_mode: host`** — Asterisk/go2rtc/Postgres em rede bridge
+     `dooria-net` (`172.28.0.0/24`); publicadas no host apenas as portas
+     estritamente necessárias (SIP `5060/udp`, RTP `10000-10100/udp`, WSS
+     `8089/tcp`) e o WebRTC do go2rtc (`8555/tcp+udp`). O painel é exposto
+     **somente via Traefik** (`portaria.home.arpa`), sem `ports` no app.
+  2. **Segredos fora do Git** — `secrets/dooria/app.env` (600); `pjsip.conf`
+     e `manager.conf` são **gerados em runtime** pelo entrypoint do Asterisk.
+  3. **Imagens fixadas por digest** (Postgres 16, Asterisk 20, go2rtc 1.9.4).
+  4. **Perfil homologação** (`NODE_ENV=development`, `HARDWARE_MODE=simulated`)
+     enquanto não houver dados reais; a produção exige `CONDO_*` e as
+     credenciais do XPE e roda `productionValidator`.
+  5. DNS `portaria.home.arpa` no Pi-hole e `local_net`/`external_*` corretos
+     (`192.168.18.0/24` + `172.28.0.0/24`; `192.168.18.254`).
+- Consequência: nenhuma mudança em serviços existentes (4 containers novos,
+  13/13 `healthy`); o host modesto recebe ~90 MiB RAM / ~1% CPU. Em
+  contrapartida, **5 portas ficam expostas à LAN** (SIP/RTP/WSS/WebRTC) e o
+  `cap_drop: ALL` **ainda não** foi aplicado aos containers `dooria-*`
+  (pendência). O go-live depende de **configuração física** do XPE (habilitar
+  SIP) e da migração do firewall — não feita por este ADR.
+- Rollback: `docker compose -f stacks/dooria/docker-compose.yml down`, remover
+  o DNS `portaria.home.arpa` e voltar a branch `main`. Nada é compartilhado
+  com os demais stacks.
+- Aceita pelo usuário (2026-10-09). Detalhes em `stacks/dooria/README.md` e
+  `/opt/reports/dooria-0{1,2}-*.md`.
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).

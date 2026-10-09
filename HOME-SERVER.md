@@ -333,6 +333,10 @@ aberta.
   `NotAuthorized`. **Não** expõe snapshot por HTTP (rotas testadas → 404/401).
 - Credencial do equipamento **não** é armazenada neste repositório (ver
   `SECURITY.md`).
+- **2026-10-09**: passou a existir uma stack dedicada — **DoorIA** — para
+  operar o interfone como **porteiro SIP** (Asterisk + app + go2rtc). A
+  integração está em **homologação** e depende de habilitar SIP no próprio
+  XPE (porta 5060 ainda fechada). Ver §32 e `stacks/dooria/README.md`.
 
 > O diretório `/opt/lightnvr-recordings` não significa necessariamente que
 > o HDD esteja montado. Sempre usar `findmnt` antes de assumir que o
@@ -421,7 +425,7 @@ UUID do HDD: `204f585b-3f1d-4a77-b7fc-796ca8b1792c` (montado por UUID,
 - IPs de container são **dinâmicos** (Docker reatribui na ordem de criação ao
   recriar); referenciar serviços sempre pelos **nomes**, nunca pelos IPs.
 - Stacks em `/opt/docker/stacks/`; política de restart
-  `unless-stopped` em todos os 9 containers.
+  `unless-stopped` em todos os 13 containers (9 base + 4 DoorIA).
 - Comandos: `docker ps`, `docker compose ls`, `docker stats`,
   `docker logs <c>`, `docker restart <c>`, `docker inspect <c>`.
 
@@ -557,7 +561,7 @@ Não apresentar este equipamento como servidor de alta capacidade.
 ### Comprovado
 - 6 câmeras 1080p30 H.264 contínuas (~4,03 Mbps cada; ~236 GB/dia) com
   6/6 gravando e HDD com folga (≈10% usado: ~82 GB de 916 GB).
-- Reinício/recuperação de Docker, dos 9 containers e do servidor (Etapa 24).
+- Reinício/recuperação de Docker, dos 13 containers (9 base + 4 DoorIA) e do servidor (Etapa 24).
 - Conjunto de serviços simultâneos em ~7,6 GiB sem swap significativo.
 
 ### Provável
@@ -708,3 +712,34 @@ nomes fixos).
 
 > O monitor externo é **opcional**: sem HDMI, o console inicia em `notebook`
 > e o Homepage abre normalmente (ADR-018/019).
+
+## 32. DoorIA (porteiro/interfone) — HOMOLOGAÇÃO
+
+- Função: stack de **porteiro eletrônico IP** sobre o **interfone Intelbras
+  XPE-3115-IP** (§10). Reúne 4 containers: `dooria-postgres`, `dooria-app`
+  (Node/Express + painel React), `dooria-asterisk` (SIP/PJSIP) e
+  `dooria-go2rtc` (vídeo/WebRTC). Imagem do app: `dooria-app:homolog`.
+- Status: **ATIVO/CONFIGURADO, TESTADO (software)** — issues de **2026-10-09**.
+  Perfil **homologação** (`NODE_ENV=development`, `DEPLOY_TARGET=homolog`,
+  `HARDWARE_MODE=simulated`); produção ainda não habilitada.
+- Acesso: painel **somente via Traefik** em `https://portaria.home.arpa`
+  (TLS interno). Sem `ports` no app; **sem** `network_mode: host`.
+- Rede: `dooria-net` (`172.28.0.0/24`, bridge) + `proxy` (só o app).
+- Portas publicadas no host: SIP `5060/udp`, RTP `10000-10100/udp`, WSS
+  `8089/tcp` (Asterisk) e `8555/tcp+udp` (go2rtc WebRTC). AMI 5038 é interna.
+- Segredos: `/opt/docker/secrets/dooria/app.env` (600, fora do Git). As
+  senhas SIP/AMI (`pjsip.conf`/`manager.conf`) são **geradas em runtime** pelo
+  entrypoint — nada de segredo versionado. Imagens fixadas por digest.
+- DNS: `portaria.home.arpa` → `192.168.18.254` (Pi-hole, `data/pihole/config`).
+- Topologia SIP: o **Asterisk é o servidor**; o **XPE registra** como ramal
+  `xpe3115` (`192.168.18.98` → `192.168.18.254:5060`). Ramais de teste 101/102/201.
+  `local_net = 192.168.18.0/24` + `172.28.0.0/24`; `external_* =
+  192.168.18.254`.
+- Documentação do stack: `stacks/dooria/README.md`; auditoria e implementação
+  em `/opt/reports/dooria-01-auditoria-fase1-3.md` e
+  `/opt/reports/dooria-02-implementacao.md`.
+- **Pendências (bloqueiam o go-live):** (1) habilitar SIP no XPE e registrar o
+  ramal; (2) preencher `CONDO_*` e `XPE_RTSP_PASSWORD` reais no segredo;
+  (3) testar chamada totem→ramal, áudio bidirecional e DTMF `*07`/`*08`;
+  (4) só então migrar para `NODE_ENV=production`. Decisão de rede/segredos em
+  **ADR-027**.

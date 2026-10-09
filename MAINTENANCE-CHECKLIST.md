@@ -7,7 +7,7 @@ ambiente e à decisão de NÃO usar stack pesada (Etapa 19/§36).
 
 - [ ] `cat /opt/reports/health-current.txt` — ver o último resultado.
 - [ ] `tail -n 20 /opt/docker/data/monitoring/logs/alerts.log`.
-- [ ] `docker ps --format '{{.Names}}\t{{.Status}}'` — 9/9.
+- [ ] `docker ps --format '{{.Names}}\t{{.Status}}'` — 13/13 (9 base + 4 DoorIA).
 - [ ] `df -h / /opt/lightnvr-recordings`; `findmnt /opt/lightnvr-recordings`.
 - [ ] Confirmar timers ativos:
       `systemctl is-active homelab-health.timer lightnvr-storage-guard.timer`.

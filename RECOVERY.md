@@ -125,7 +125,7 @@ findmnt /opt/lightnvr-recordings
 ```
 
 Medido na Etapa 24: boot de ~36 s (kernel+userspace); parada→serviços
-completos em ~2–3 min. Todos os 9 containers voltam sozinhos
+completos em ~2–3 min. Todos os 13 containers (9 base + 4 DoorIA) voltam sozinhos
 (`restart: unless-stopped`). Um alerta `system_reboot` (WARNING) é
 registrado pelo motor de alertas ao detectar o novo `boot_id`.
 

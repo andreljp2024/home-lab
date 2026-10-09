@@ -16,6 +16,7 @@ NÃO IMPLEMENTADO.
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | ATIVO/TESTADO | rede `automation` | Broker MQTT |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | ATIVO (sem dispositivo) | `esphome.home.arpa` | Device builder |
 | LightNVR | `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (0.42.9) | ATIVO/TESTADO | `nvr.home.arpa` | CFTV/gravação |
+| DoorIA | `dooria-app:homolog` + Asterisk/go2rtc/Postgres | ATIVO (HOMOLOGAÇÃO) | `portaria.home.arpa` | Porteiro/interfone IP |
 | WireGuard/Tailscale | — | NÃO IMPLEMENTADO | — | VPN |
 | Zigbee2MQTT/Z-Wave/Matter | — | NÃO IMPLEMENTADO | — | Rádio/automação |
 
@@ -109,7 +110,8 @@ Portainer, Cockpit (Etapa 16 §30).
   permite ler metadados dos containers (inclusive variáveis de ambiente)
   pela aplicação; mitigado com `:ro`, `cap_drop: ALL`, LAN + BasicAuth.
 - Verificação: `401` sem credencial e `200` com credencial;
-  `/api/docker/statuses?server=homelab` (9 containers healthy).
+  `/api/docker/statuses?server=homelab` (status dos containers em execução —
+  13 com o stack DoorIA em homologação).
 
 ## Uptime Kuma
 
@@ -210,6 +212,29 @@ Portainer, Cockpit (Etapa 16 §30).
 - Visualização ao vivo: grade **3×4** forçada por URL (`?cols=3&rows=4`; link do
   Homepage já a inclui) — a UI da 0.42.9 só oferece grade quadrada. Detalhes em
   `stacks/lightnvr/README.md`.
+
+## DoorIA (porteiro/interfone) — HOMOLOGAÇÃO
+
+- Função: porteiro eletrônico IP que opera o **interfone Intelbras
+  XPE-3115-IP** (ver §10 de `HOME-SERVER.md`) com política de acesso, painel
+  web e roteamento de chamadas SIP. Reúne 4 containers: `dooria-postgres`
+  (Drizzle/PostgreSQL 16), `dooria-app` (Node/Express + React), `dooria-asterisk`
+  (SIP/PJSIP) e `dooria-go2rtc` (vídeo/WebRTC).
+- Status: **ATIVO/CONFIGURADO, TESTADO (software)** — stack em homologação
+  (`NODE_ENV=development`, `HARDWARE_MODE=simulated`). Issues de 2026-10-09.
+- Acesso: painel **só via Traefik** em `https://portaria.home.arpa` (TLS
+  interno); app sem `ports`, sem `network_mode: host`.
+- Dependências: `dooria-net` interna; `proxy` (Traefik) só para o app. Não é
+  dependência de nenhum outro serviço.
+- Config: `stacks/dooria/` (`docker-compose.yml`, `config/asterisk/*`,
+  `config/go2rtc/go2rtc.yaml`, `README.md`). Segredos em
+  `secrets/dooria/app.env` (600, fora do Git); `pjsip.conf`/`manager.conf` são
+  gerados em runtime.
+- Verificação: `docker exec dooria-app wget -qO- http://127.0.0.1:3000/api/v1/health/ready`;
+  `docker exec dooria-asterisk asterisk -rx 'pjsip show endpoints'`.
+- **Pendências (bloqueiam go-live):** habilitar SIP no XPE e registrar o ramal
+  `xpe3115`; preencher `CONDO_*`/`XPE_RTSP_PASSWORD` reais; testar áudio
+  bidirecional e DTMF `*07`/`*08`; só então `NODE_ENV=production`. Ver ADR-027.
 
 ## Console local (Fluxbox + Chromium + Homepage)
 

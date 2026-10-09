@@ -40,6 +40,7 @@ Energia / RouterOS (192.168.18.1)
 | ESPHome | Docker, rede `proxy`, Traefik | — (sem dispositivo) |
 | Homepage | Docker socket (ro), rede `proxy`, Traefik, Pi-hole (DNS) | — (só o painel; não é dependência de outros) |
 | Uptime Kuma | rede `proxy`, Traefik (acesso), Pi-hole (DNS do nome) | — (só monitora; não é dependência de outros) |
+| DoorIA | Docker, rede `dooria-net` (interna), `proxy` (Traefik), Postgres próprio, Asterisk, go2rtc, Pi-hole (DNS `portaria.home.arpa`) | — (isolado; não é dependência de outros) |
 
 ## Regras de ouro
 
@@ -48,6 +49,9 @@ Energia / RouterOS (192.168.18.1)
 2. Docker é pré-requisito de todos os containers; reiniciá-lo não destrói
    dados (Etapa 24, teste 02).
 3. O HDD é pré-requisito apenas do LightNVR.
+4. O stack **DoorIA** é isolado (`dooria-net` própria) e não é pré-requisito
+   de nenhum outro serviço. O build do app depende do clone `/opt/dooria`
+   (fora do repositório); os containers prontos, não.
 4. Traefik e Pi-hole são "de acesso"; sua queda afeta o acesso, não os
    dados.
 
@@ -82,5 +86,7 @@ Energia / RouterOS (192.168.18.1)
 - Sem Homepage → perde apenas o painel; serviços e gravações seguem.
 - Sem Uptime Kuma → perde a visão de disponibilidade; **não afeta** DNS,
   serviços nem gravação (o Kuma nunca é pré-requisito de nada, §14).
+- Sem o clone `/opt/dooria` → não é possível **rebuildar** o `dooria-app`
+  (o container em execução segue no ar); o restante do DoorIA sobe normal.
 
 Detalhes de recuperação: `/opt/docker/RECOVERY.md`.

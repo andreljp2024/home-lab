@@ -74,8 +74,13 @@ positivos** (§28), com folga em relação ao comportamento medido.
 | Swap usado | ≥ 25% | — | 0% |
 | Temperatura | ≥ 85 °C | ≥ 95 °C | 62 °C |
 | Load5 | > 1,5 × threads (6) | > 2,0 × threads (8) | ~2–4 |
-| Container crítico | reiniciou | parado/unhealthy/ausente | 9/9 healthy |
+| Container crítico | reiniciou | parado/unhealthy/ausente | 9/9 base healthy¹ |
 | SMART | setores realocados/pendentes > 0 | health ≠ PASSED | PASSED |
+
+¹ O `health-check.sh` monitora os **9 containers base** (`CONTAINERS_CRIT`). Os
+4 containers `dooria-*` (stack de homologação, ADR-027) **não** estão nessa lista
+enquanto o stack for homologação — a verificação do DoorIA é manual
+(`/api/v1/health/ready`). Incluí-los na rotina é decisão de go-live.
 
 ## Alertas
 

@@ -62,6 +62,7 @@ atualizado ao criar/remover documentos.
 |-----------|------------|
 | `monitoring/README.md` | Monitoramento, indicadores e limites |
 | `stacks/lightnvr/README.md` | LightNVR (câmeras, retenção, HD) |
+| `stacks/dooria/README.md` | DoorIA — porteiro/interfone IP (SIP/Asterisk, go2rtc; homologação) |
 | `docs/services/inventory.md` | Inventário consolidado dos containers |
 | `docs/services/traefik.md` | Traefik (TLS, middlewares, painel, kiosk) |
 | `docs/services/homepage.md` | Homepage (painel central, kiosk) |
