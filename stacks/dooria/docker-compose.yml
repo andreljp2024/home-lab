@@ -161,7 +161,10 @@ services:
       - /opt/docker/secrets/dooria/app.env
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - /opt/docker/stacks/dooria/config/go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
+      # Runtime gerado por scripts/gen-go2rtc-config.sh a partir de app.env
+      # (contem credenciais RTSP; fora do Git). O template rastreado esta em
+      # config/go2rtc/go2rtc.yaml. Rode o gerador ANTES do `up`.
+      - /opt/docker/secrets/dooria/go2rtc.yaml:/config/go2rtc.yaml:ro
     ports:
       # WebRTC media para o navegador na LAN (API 1984 fica interna)
       - "8555:8555/tcp"

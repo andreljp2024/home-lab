@@ -1,7 +1,24 @@
 # ==============================================================================
-# DoorIA (Home Lab) - go2rtc em rede bridge (sem host network).
-# Cameras sao habilitadas preenchendo CAMERA_PORTARIA_URL em secrets/dooria/app.env.
+# DoorIA (Home Lab) - go2rtc TEMPLATE de referencia (nao e o arquivo montado).
+#
+# O runtime efetivo e gerado por:
+#     stacks/dooria/scripts/gen-go2rtc-config.sh
+# em /opt/docker/secrets/dooria/go2rtc.yaml (contem credenciais RTSP, fora do
+# Git) e montado em /config/go2rtc.yaml no container dooria-go2rtc.
+#
+# Regras (espelham src/config/go2rtcConfigGenerator.ts do upstream):
+#   - api.origin restrito, sem wildcard;
+#   - webrtc :8555/tcp com candidatos do IP do servidor na LAN (sem STUN);
+#   - rtsp interno em 127.0.0.1:8554;
+#   - apenas cameras HABILITADAS com URL RTSP valida viram stream (fail-fast);
+#   - camera_portaria recebe audio Opus via ffmpeg.
+#
+# Habilitar a camera da portaria:
+#   CAMERA_PORTARIA_ENABLED=true
+#   CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
+# depois: scripts/gen-go2rtc-config.sh && docker compose up -d dooria-go2rtc
 # ==============================================================================
+
 api:
   listen: ":1984"
   origin: ""
@@ -9,9 +26,9 @@ api:
 webrtc:
   listen: ":8555/tcp"
   candidates:
-    - "${EXTERNAL_ADDRESS}:8555"
+    - "${LOCAL_SERVER_IP}:8555"
 
 rtsp:
-  listen: ":8554"
+  listen: "127.0.0.1:8554"
 
 streams: {}

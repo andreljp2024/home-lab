@@ -26,7 +26,8 @@ Git). O Compose lê esse arquivo via `.env` (symlink) e como `env_file`.
 `pjsip.conf`/`manager.conf` são gerados no start — **nunca** versionados.
 
 Campos **pendentes** (dado real do local):
-`CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...`, `XPE_RTSP_PASSWORD`.
+`CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...`, `XPE_RTSP_PASSWORD`,
+`CAMERA_PORTARIA_URL` (ver §Câmeras).
 
 ## Operação
 
@@ -56,19 +57,22 @@ Três scripts em `stacks/dooria/scripts/` (todos leem só `secrets/dooria/app.en
 não imprimem segredos e retornam `!= 0` se houver falha):
 
 ```bash
-bash stacks/dooria/scripts/smoke-test.sh    # 17 checagens funcionais (modo simulado)
+bash stacks/dooria/scripts/smoke-test.sh    # 23 checagens funcionais (modo simulado)
 bash stacks/dooria/scripts/preflight.sh     # prontidão para go-live
 bash stacks/dooria/scripts/restore-test.sh  # prova que o último dump restaura
+bash stacks/dooria/scripts/detect-cameras.sh # detecção RTSP/ONVIF na LAN
 ```
 
 - **`smoke-test.sh`** — login `super_admin`, 11 GETs autenticados, DTMF válido
-  (`202`) e inválido (`400`), trigger de portão e relé (`202`) e `401` sem auth.
-  Resultado na homologação: **17/17 OK**.
+  (`202`) e inválido (`400`), trigger de portão e relé (`202`), `401` sem auth e
+  os checks de **ACL SIP** do Asterisk (4 endpoints + origem permitida/negada).
+  Resultado na homologação: **23/23 OK**.
 - **`preflight.sh`** — segredos (modo 600), 4 containers `healthy`, DNS +
   Traefik, `/health/ready` (dependências), PJSIP (`transport-udp`, `totem-xpe`),
   portas publicadas, **validador de produção em dry-run** (`docker run`
-  efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP) e firewall.
-  Resultado atual: **21 OK, 1 WARN, 1 FAIL**.
+  efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP), **detecção das
+  câmeras do DoorIA** (RTSP/ONVIF, sem credenciais) e firewall.
+  Resultado atual: **22 OK, 1 WARN, 1 FAIL**.
 - **`restore-test.sh`** — duas fases num Postgres **descartável** (mesma imagem,
   `--network none`, `docker rm -f` no fim): **Fase 1** restaura o dump
   **armazenado** mais recente e confere o esquema (tabelas + colunas/tipos);
@@ -81,6 +85,54 @@ bash stacks/dooria/scripts/restore-test.sh  # prova que o último dump restaura
 Único FAIL: o `productionValidator` (strict) reprova `CONDO_CNPJ` (exige 14
 dígitos válidos) e `CONDO_STATE` (sigla da UF), ainda `PENDENTE`. WARN: SIP do
 XPE (`5060`) fechado. Ambos são exatamente as pendências de go-live abaixo.
+
+## Câmeras (detecção e configuração)
+
+No upstream as câmeras **não** têm CRUD/seed (`camera_devices` está morta); a
+configuração real é **por variáveis de ambiente** que geram o `go2rtc.yaml`
+(`src/config/go2rtcConfigGenerator.ts`). Replicamos essa lógica num gerador
+host-side:
+
+- **`scripts/gen-go2rtc-config.sh`** — lê `secrets/dooria/app.env` e escreve o
+  runtime em `/opt/docker/secrets/dooria/go2rtc.yaml` (contém credenciais RTSP,
+  **fora do Git**), montado em `/config/go2rtc.yaml` no `dooria-go2rtc`.
+  Regras idênticas ao upstream: `api.origin` restrito, candidatos ICE =
+  `LOCAL_SERVER_IP` (fallback `EXTERNAL_ADDRESS`), `rtsp` interno em
+  `127.0.0.1:8554`, e **apenas** câmeras habilitadas com URL RTSP válida viram
+  stream (**fail-fast** — habilitada sem URL aborta sem gerar config parcial).
+  `camera_portaria` recebe áudio Opus via `ffmpeg:...#audio=opus`.
+  O arquivo rastreado `config/go2rtc/go2rtc.yaml` é apenas **template de
+  referência**.
+- **`scripts/detect-cameras.sh`** — varre a LAN (`LOCAL_NET`) por servidores
+  RTSP/ONVIF/HTTP e faz *fingerprint* **sem credenciais** (OPTIONS RTSP, WS-
+  Discovery, HTTP GET), cruzando com as câmeras do `app.env`. Gera
+  `/opt/reports/camera-detect-AAAAmmdd-HHMM.txt`. Use `--fast` para checar só os
+  hosts configurados.
+
+Câmeras suportadas por env (id de stream = `camera_<id>`): `CAMERA_PORTARIA_*`
+(padrão habilitada), `CAMERA_GARAGEM_*`, `CAMERA_HALL_*`, `CAMERA_GOURMET_*`
+(as três exigem `ENABLED=true`). O nome canônico do upstream
+(`GO2RTC_CAMERA_<ID>_URL`) também é aceito.
+
+**Habilitar a portaria** (após obter caminho e credencial RTSP reais):
+
+```bash
+# em secrets/dooria/app.env
+CAMERA_PORTARIA_ENABLED=true
+CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
+# aplicar
+bash stacks/dooria/scripts/gen-go2rtc-config.sh
+docker compose up -d dooria-go2rtc
+docker exec dooria-go2rtc wget -qO- http://127.0.0.1:1984/api/streams
+```
+
+**Descoberta (2026-10-09, `detect-cameras.sh`):** as 10 câmeras Hikvision
+(`.12 .13 .14 .15 .17 .18 .19 .22 .26`), a Axis (`.10`) e o interfone `XPE_IP`
+(`.98`, `Easy Rtsp 1.0` / `EasyHttpServer`, RTSP **200** sem auth) respondem em
+`554/tcp`. Há ainda um **dispositivo Intelbras não inventariado em
+`192.168.18.99`** (web `Intelbras`, RTSP **401 Digest**, ONVIF `403`) — forte
+candidato a ser o próprio XPE-3115; **confirmar fisicamente** qual IP é o totem
+e qual o caminho RTSP antes de preencher `CAMERA_PORTARIA_URL`.
 
 ## Perfil atual: HOMOLOGAÇÃO
 
@@ -141,9 +193,12 @@ da autenticação (verificado: origem permitida → `401`; origem na `proxy`
    registrar o ramal `xpe3115` apontando para `192.168.18.254:5060` (UDP) com a
    senha em `XPE_SIP_SECRET`.
 2. Preencher `CONDO_*` (identidade real) e as credenciais RTSP do XPE.
-3. Testar: registro SIP do totem; chamada totem→ramal; áudio bidirecional;
+3. **Confirmar o IP do totem** (`.98` "Easy Rtsp" vs `.99` "Intelbras", ver
+   §Câmeras) e o **caminho RTSP**; então `CAMERA_PORTARIA_ENABLED=true` +
+   `CAMERA_PORTARIA_URL` e rodar `gen-go2rtc-config.sh`.
+4. Testar: registro SIP do totem; chamada totem→ramal; áudio bidirecional;
    DTMF `*07`/`*08` (abertura via relé — só após confirmar hardware/relé).
-4. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.
+5. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.
 
 ## Backup e restauração do banco
 

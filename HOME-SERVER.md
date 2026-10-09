@@ -746,6 +746,11 @@ nomes fixos).
   (`[acl-dooria-lan]`), que descarta registro/INVITE de fora da LAN e da rede
   interna da stack antes da autenticação. Decisão em **ADR-028**; firewall do
   host inalterado. Validado por `smoke-test.sh` (23/23).
+- Vídeo/portaria: config do go2rtc é gerada por
+  `stacks/dooria/scripts/gen-go2rtc-config.sh` (env → `secrets/dooria/go2rtc.yaml`,
+  fora do Git); `detect-cameras.sh` faz detecção RTSP/ONVIF sem credenciais.
+  Em 2026-10-09 o RTSP do totem (`.98`) respondeu e surgiu um Intelbras em
+  `.99` a confirmar (ver `stacks/dooria/README.md` §Câmeras).
 - Documentação do stack: `stacks/dooria/README.md`; runbook de go-live em
   `stacks/dooria/GO-LIVE.md`; auditoria e implementação
   em `/opt/reports/dooria-01-auditoria-fase1-3.md` e

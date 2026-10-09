@@ -4,6 +4,30 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: infra e lógica de câmeras (detecção + configuração)
+
+- `stacks/dooria/scripts/gen-go2rtc-config.sh` (+ `.gen-go2rtc.py`): gera o
+  runtime do go2rtc a partir de `secrets/dooria/app.env`, replicando
+  `src/config/go2rtcConfigGenerator.ts` (streams só para câmeras habilitadas com
+  URL RTSP válida, **fail-fast**; `api.origin` restrito; candidatos ICE =
+  `LOCAL_SERVER_IP`; `rtsp` interno `127.0.0.1:8554`; `camera_portaria` com
+  áudio Opus). Saída em `secrets/dooria/go2rtc.yaml` (fora do Git). Corrige o
+  bug do `${EXTERNAL_ADDRESS}` literal que existia no YAML montado.
+- `stacks/dooria/scripts/detect-cameras.sh` (+ `.detect-cameras.py`): detecção
+  RTSP/ONVIF/HTTP **sem credenciais** na LAN (OPTIONS RTSP, WS-Discovery,
+  HTTP GET), cruzando com as câmeras do `app.env` e gerando
+  `/opt/reports/camera-detect-*.txt`.
+- `docker-compose.yml`: `dooria-go2rtc` passa a montar
+  `/opt/docker/secrets/dooria/go2rtc.yaml`; `config/go2rtc/go2rtc.yaml` vira
+  **template de referência**.
+- `preflight.sh`: nova seção **7b** de detecção das câmeras do DoorIA (usa o
+  detector, `--fast`); resultado **22 OK, 1 WARN, 1 FAIL**.
+- Descoberta: RTSP `554` aberto em todas as 10 cams + totem (`.98`,
+  `Easy Rtsp 1.0`); **novo dispositivo Intelbras em `192.168.18.99`** (web
+  `Intelbras`, RTSP `401 Digest`) fora do inventário, candidato a XPE-3115.
+- Docs: `stacks/dooria/README.md` §Câmeras, `GO-LIVE.md` Passo 2,
+  `docs/network/current-network.md` §CFTV, `HOME-SERVER.md` §32.
+
 ## [Adicionado] — 2026-10-09 — Monitoração HTTP do painel DoorIA
 
 - `monitoring/health-check.sh`: `http_check` agora aceita nível opcional

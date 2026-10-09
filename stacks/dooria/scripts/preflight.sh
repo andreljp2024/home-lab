@@ -109,6 +109,21 @@ if [ -n "$XPE_IP" ]; then
     && _pass "XPE SIP (5060) acessivel" || _warn "XPE SIP (5060) fechado - habilitar SIP no dispositivo"
 fi
 
+echo "== 7b. Cameras do DoorIA (deteccao RTSP/ONVIF, sem credenciais) =="
+DET="$(dirname "$0")/.detect-cameras.py"
+if [ -r "$DET" ] && command -v python3 >/dev/null 2>&1; then
+  detout=$(python3 "$DET" "$ENVF" --fast 2>&1); drc=$?
+  printf '%s\n' "$detout" | sed -n '/-- Status das cameras do DoorIA/,$p' \
+    | sed '1d;/^(Nada abaixo/d;s/^/  /'
+  if [ "$drc" -eq 0 ]; then
+    _pass "cameras habilitadas alcancaveis (ver tabela acima)"
+  else
+    _fail "camera HABILITADA inalcancavel (URL/RTSP) - ver tabela acima"
+  fi
+else
+  _warn "detector ausente (scripts/.detect-cameras.py) - pulado"
+fi
+
 echo "== 8. Firewall (LAN alcança as portas publicadas) =="
 if iptables -S DOCKER-USER 2>/dev/null | grep -q -- '-s 192.168.18.0/24 .* -j RETURN'; then
   _pass "DOCKER-USER permite a LAN (SIP/RTP/WebRTC)"

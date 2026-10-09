@@ -92,4 +92,11 @@ dig @192.168.18.254 ha.home.arpa
   (ver `docs/stages/030-display-hdmi.md`).
 - O arquivo de streams (`data/lightnvr/etc-lightnvr/go2rtc/go2rtc.yaml`)
   contém **credenciais RTSP embutidas** e é ignorado pelo Git (`.gitignore` →
-  `data/`). <REDACTED>
+  `data/`).
+- Interfone/portaria (DoorIA): `detect-cameras.sh` (2026-10-09) confirmou
+  **RTSP 554 aberto** no totem `XPE_IP` (`192.168.18.98`, `Server: Easy Rtsp
+  1.0` e web `EasyHttpServer`) e detectou um **dispositivo Intelbras não
+  inventariado em `192.168.18.99`** (web `Intelbras`, RTSP **401 Digest**,
+  ONVIF `403`) — candidato a XPE-3115; **confirmar fisicamente** qual IP é o
+  totem. Configuração de vídeo por env + `gen-go2rtc-config.sh`
+  (`stacks/dooria/README.md` §Câmeras). <REDACTED>

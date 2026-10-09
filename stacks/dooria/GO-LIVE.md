@@ -62,16 +62,31 @@ Editar `/opt/docker/secrets/dooria/app.env` (nunca versionar):
 | `CONDO_PHONE` | telefone do condomínio |
 | `INITIAL_ADMIN_EMAIL` | e-mail do super_admin (não pode ser placeholder) |
 
-Opcional (vídeo do interfone no painel), se o XPE tiver RTSP acessível:
+Opcional (vídeo do interfone no painel), se o XPE tiver RTSP acessível.
+Primeiro **detecte/fingerprinte** o interfone sem credenciais:
+
+```bash
+bash /opt/docker/stacks/dooria/scripts/detect-cameras.sh --fast
+# 2026-10-09: .98 = 'Easy Rtsp 1.0' (OPTIONS 200) e há um Intelbras em .99
+# (RTSP 401 Digest) NAO inventariado — confirmar qual IP e o totem.
+```
+
+Depois habilite e a URL RTSP e regenere o gateway:
 
 ```bash
 CAMERA_PORTARIA_ENABLED=true
-CAMERA_PORTARIA_URL=rtsp://192.168.18.98:554/live/ch00_0
+CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
+# aplicar:
+bash /opt/docker/stacks/dooria/scripts/gen-go2rtc-config.sh
+docker compose -f /opt/docker/stacks/dooria/docker-compose.yml up -d dooria-go2rtc
+docker exec dooria-go2rtc wget -qO- http://127.0.0.1:1984/api/streams
 ```
 
 Se o XPE exigir autenticação RTSP, monte a URL com as credenciais embutidas
 (`XPE_RTSP_USERNAME` e `XPE_RTSP_PASSWORD` do arquivo de segredos) — **nunca**
-versionar a URL com a senha real.
+versionar a URL com a senha real. O `gen-go2rtc-config.sh` escreve o runtime em
+`secrets/dooria/go2rtc.yaml` (fora do Git) e falha rápido se a câmera estiver
+habilitada sem URL válida.
 
 ## Passo 3: validar configuração (dry-run, sem subir produção)
 
