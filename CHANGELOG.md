@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: scripts de smoke test e preflight (homologação)
+
+- **Contexto**: análise sênior do stack DoorIA na branch
+  `feat/dooria-integration` — padronizar validação funcional e de prontidão.
+- **`stacks/dooria/scripts/smoke-test.sh`**: 17 checagens funcionais (modo
+  `simulated`): login `super_admin`, 11 GETs autenticados, DTMF `*07` (`202`) e
+  inválido (`400`), trigger de portão/relé (`202`) e `401` sem auth. Não imprime
+  segredos; retorna `!= 0` em falha. **Resultado: 17/17 OK.**
+- **`stacks/dooria/scripts/preflight.sh`**: prontidão para go-live — segredos
+  (modo 600), 4 containers `healthy`, DNS + Traefik, `/health/ready` +
+  dependências, PJSIP (`transport-udp`, `totem-xpe`), portas publicadas,
+  **validador de produção em dry-run** (`docker run` efêmero, não sobe serviço),
+  alcance do XPE (ping/RTSP/SIP) e firewall. **Resultado: 21 OK, 1 WARN, 1 FAIL.**
+- **Gaps confirmados** (não bloqueiam a homologação): `productionValidator`
+  strict reprova `CONDO_CNPJ` (14 dígitos válidos) e `CONDO_STATE` (UF); WARN =
+  SIP do XPE (`.98:5060`) fechado — intervenção física.
+- **Doc**: seção "Diagnóstico automatizado" em `stacks/dooria/README.md`.
+
 ## [Adicionado] — 2026-10-09 — DoorIA (Enlace-DoorIA) integrado ao Home Lab (stack isolada, homologação)
 
 - **Contexto**: integração do DoorIA (`github.com/sevillacond/DoorIA`, commit

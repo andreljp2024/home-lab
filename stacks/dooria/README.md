@@ -50,6 +50,29 @@ docker exec dooria-asterisk asterisk -rx 'pjsip show endpoints'
 curl -sk --resolve portaria.home.arpa:443:127.0.0.1 https://portaria.home.arpa/api/v1/health
 ```
 
+## Diagnóstico automatizado
+
+Dois scripts em `stacks/dooria/scripts/` (ambos leem só `secrets/dooria/app.env`,
+não imprimem segredos e retornam `!= 0` se houver falha):
+
+```bash
+bash stacks/dooria/scripts/smoke-test.sh   # 17 checagens funcionais (modo simulado)
+bash stacks/dooria/scripts/preflight.sh    # prontidão para go-live
+```
+
+- **`smoke-test.sh`** — login `super_admin`, 11 GETs autenticados, DTMF válido
+  (`202`) e inválido (`400`), trigger de portão e relé (`202`) e `401` sem auth.
+  Resultado na homologação: **17/17 OK**.
+- **`preflight.sh`** — segredos (modo 600), 4 containers `healthy`, DNS +
+  Traefik, `/health/ready` (dependências), PJSIP (`transport-udp`, `totem-xpe`),
+  portas publicadas, **validador de produção em dry-run** (`docker run`
+  efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP) e firewall.
+  Resultado atual: **21 OK, 1 WARN, 1 FAIL**.
+
+Único FAIL: o `productionValidator` (strict) reprova `CONDO_CNPJ` (exige 14
+dígitos válidos) e `CONDO_STATE` (sigla da UF), ainda `PENDENTE`. WARN: SIP do
+XPE (`5060`) fechado. Ambos são exatamente as pendências de go-live abaixo.
+
 ## Perfil atual: HOMOLOGAÇÃO
 
 `NODE_ENV=development`, `DEPLOY_TARGET=homolog`, `HARDWARE_MODE=simulated`.
