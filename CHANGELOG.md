@@ -4,6 +4,17 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Endurecido] — 2026-10-09 — DoorIA: app e go2rtc como usuário não-root
+
+- `dooria-app` → `user: 1000:1000` (`node`); `dooria-go2rtc` → `user:
+  65534:65534` (`nobody`). Ambos já eram `read_only` + `cap_drop: ALL`, então a
+  camada da imagem já não era gravável; agora também **não são root**. O
+  `dooria-asterisk` permanece root (gera `pjsip.conf`/`manager.conf` em
+  `/etc/asterisk` no start).
+- Validado: app `id=uid=1000(node)` e go2rtc `uid=65534(nobody)`, ambos
+  `healthy`; `/health/ready` ok; smoke test **17/17**; API go2rtc responde.
+  Docs: stack README §Segurança, `SECURITY.md`, ADR-027.
+
 ## [Adicionado] — 2026-10-09 — Monitoramento: DoorIA observado (WARN) no health-check
 
 - `monitoring/health-check.sh`: nova lista `CONTAINERS_WARN` com os 4

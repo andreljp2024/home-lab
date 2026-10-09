@@ -69,6 +69,7 @@ services:
     cap_drop:
       - ALL
     read_only: true
+    user: "1000:1000"
     tmpfs:
       - /tmp:size=64m
     depends_on:
@@ -153,6 +154,7 @@ services:
     cap_drop:
       - ALL
     read_only: true
+    user: "65534:65534"
     tmpfs:
       - /tmp:size=32m
     env_file:

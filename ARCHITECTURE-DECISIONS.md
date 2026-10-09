@@ -615,9 +615,10 @@ Descartada · Adiada.
      `dooria-db-snapshot.timer` (05:33).
   7. **Hardening**: `no-new-privileges` + `cap_drop: ALL` (com `cap_add`
      mínimas), `read_only: true` + tmpfs em Postgres/app/go2rtc (o Asterisk
-     gera `.conf` em runtime), `pids_limit` e `cpus` nos quatro. Restauração do
-     dump validada por `stacks/dooria/scripts/restore-test.sh` (Postgres
-     descartável; tabelas e contagens idênticas).
+     gera `.conf` em runtime), `pids_limit` e `cpus` nos quatro; app/go2rtc
+     rodam como usuário **não-root**. Restauração do dump validada por
+     `stacks/dooria/scripts/restore-test.sh` (Postgres descartável; tabelas e
+     contagens idênticas).
 - Consequência: nenhuma mudança em serviços existentes (4 containers novos,
   13/13 `healthy`); o host modesto recebe ~90 MiB RAM / ~1% CPU. Em
   contrapartida, **5 portas ficam expostas à LAN** (SIP/RTP/WSS/WebRTC). Os

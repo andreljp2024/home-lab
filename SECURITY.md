@@ -64,9 +64,11 @@ neste documento.
   (`/etc/asterisk` é do uid 1000 e os `.conf` são gerados em runtime);
   `dooria-app` e `dooria-go2rtc` → nenhuma. Ainda: `read_only: true` em
   `dooria-postgres` (+ tmpfs `/run/postgresql`,`/tmp`), `dooria-app` e
-  `dooria-go2rtc` (+ tmpfs `/tmp`); `pids_limit` e `cpus` nos quatro
-  (`dooria-asterisk` **não** é `read_only` — gera `.conf` em `/etc/asterisk`).
-  Validado com `docker ps` 4/4 `healthy` + smoke test 17/17 (ADR-027).
+  `dooria-go2rtc` (+ tmpfs `/tmp`); `dooria-app` roda não-root (`1000:1000`) e
+  `dooria-go2rtc` como `nobody` (`65534`); `pids_limit` e `cpus` nos quatro
+  (`dooria-asterisk` **não** é `read_only` nem não-root — gera `.conf` em
+  `/etc/asterisk`). Validado com `docker ps` 4/4 `healthy` + smoke test 17/17
+  (ADR-027).
 - Socket Docker montado **read-only** e **somente** no Traefik e no
   Homepage (não montar em outros; o Uptime Kuma **não** recebe o socket —
   §9).
@@ -169,7 +171,7 @@ Resultado real da varredura de `.md` e relatórios `.txt`:
 | — | Console X sem display manager (`allowed_users=anybody`) | Baixo | Aceito (acesso físico) |
 | — | DoorIA: 5 portas SIP/RTP/WSS/WebRTC expostas na LAN, SIP sem TLS | Baixo | Aceito em homologação (LAN; ADR-027) |
 | — | DoorIA: `cap_drop: ALL` ausente nos `dooria-*` | Baixo | RESOLVIDO (`cap_drop: ALL` + `cap_add` mínimas; 4/4 healthy; 2026-10-09) |
-| — | DoorIA: rootfs gravável / sem limite de processos | Baixo | RESOLVIDO (`read_only` + tmpfs em 3/4; `pids_limit`/`cpus` nos 4; 2026-10-09) |
+| — | DoorIA: rootfs gravável / sem limite de processos | Baixo | RESOLVIDO (`read_only` + tmpfs em 3/4; não-root em app/go2rtc; `pids_limit`/`cpus` nos 4; 2026-10-09) |
 
 ## Rotina de verificação
 
