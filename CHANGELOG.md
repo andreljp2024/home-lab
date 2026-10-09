@@ -4,6 +4,21 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-09 — DoorIA: auditoria visual (dados reais no lugar de placeholders dev)
+
+- Auditoria em Chromium headless (desktop 1366×768 + mobile 390×844, token
+  super_admin): **zero erros de console e zero 4xx**; vídeo IR real ao vivo
+  no painel de Câmeras.
+- Header exibia `XPE: 192.168.1.150` fixo → usa `systemStatus.xpe3115.ip`
+  (`.98`); `system/status.localNetwork.ipRange` era `192.168.1.0/24` fixo no
+  backend → lê `LOCAL_NET` (`.18.0/24`); badges da Engenharia/Discovery
+  acompanham; badge do sidebar era `4 ao vivo` fixo → contagem real.
+- `UnitManagementModule` e `CameraDiscoveryModule` usavam `fetch` sem Bearer
+  (inconsistente com o app) → `apiFetch`; Moradores ganhou estado vazio;
+  subnet do Discovery vem do backend. Seed demo do upstream (`u-101/102/
+  201/202` + 2 moradores) aplicado — página vinha em branco.
+- Patch 0002 regenerado (10 arquivos); imagem remontada offline; 13/13 healthy.
+
 ## [Adicionado] — 2026-10-09 — DoorIA: player de vídeo WebRTC real no painel (fim-a-fim validado)
 
 - **Rota de sinalização** `POST /api/v1/cameras/:id/webrtc` no backend

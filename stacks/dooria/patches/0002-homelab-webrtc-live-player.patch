@@ -1,5 +1,5 @@
 diff --git a/server.ts b/server.ts
-index 08d5aff..a7e5ba8 100644
+index 08d5aff..c1a1a5a 100644
 --- a/server.ts
 +++ b/server.ts
 @@ -286,6 +286,23 @@ function getXpeRuntimeConfig(condo?: CondominiumConfig | null): XpeConfig {
@@ -132,6 +132,15 @@ index 08d5aff..a7e5ba8 100644
    // ============================================================================
    // 6. MÓDULO FINANCEIRO (ENLACE PAY & PAYMENT PROVIDER)
    // ============================================================================
+@@ -1380,7 +1487,7 @@ async function startServer() {
+       localNetwork: {
+         isOnline: true,
+         localFirstModeActive: true,
+-        ipRange: '192.168.1.0/24',
++        ipRange: process.env.LOCAL_NET || '192.168.1.0/24',
+       },
+       database: {
+         engine: 'PostgreSQL 16 LTS',
 @@ -2090,13 +2197,21 @@ async function startServer() {
    // ============================================================================
    // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
@@ -155,6 +164,222 @@ index 08d5aff..a7e5ba8 100644
        },
        appType: 'spa',
      });
+diff --git a/src/App.tsx b/src/App.tsx
+index 1d8b86b..6fe0fd5 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -427,6 +427,7 @@ export default function App() {
+         onSwitchRole={handleSwitchRole}
+         isOpenMobile={isMobileSidebarOpen}
+         onCloseMobile={() => setIsMobileSidebarOpen(false)}
++        liveCameraCount={cameras.filter((c) => c.status === 'online').length}
+       />
+ 
+       {/* ÁREA PRINCIPAL COM HEADER E CONTEÚDO */}
+diff --git a/src/components/AdminTopologyView.tsx b/src/components/AdminTopologyView.tsx
+index fcc71f0..fd6df15 100644
+--- a/src/components/AdminTopologyView.tsx
++++ b/src/components/AdminTopologyView.tsx
+@@ -63,7 +63,7 @@ export const AdminTopologyView: React.FC<AdminTopologyViewProps> = ({
+         <div className="flex items-center gap-2 font-mono text-xs">
+           <span className="px-2.5 py-1 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-800 flex items-center gap-1.5">
+             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+-            LAN 192.168.1.0/24 OK
++            LAN {systemStatus?.localNetwork?.ipRange ?? '192.168.1.0/24'} OK
+           </span>
+           <span className="px-2.5 py-1 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-800">
+             Policy Engine: 2.4ms Latência
+@@ -188,7 +188,7 @@ export const AdminTopologyView: React.FC<AdminTopologyViewProps> = ({
+                   <span>Intelbras XPE-3115-IP</span>
+                 </div>
+                 <span className="text-[10px] font-mono font-bold text-[#0a50ff] dark:text-cyan-400 bg-[#ebf2ff] dark:bg-cyan-950/40 px-2 py-0.5 rounded border border-[#0a50ff]/20 dark:border-cyan-800">
+-                  192.168.1.150
++                  {systemStatus?.xpe3115?.ip ?? '192.168.1.150'}
+                 </span>
+               </div>
+               <ul className="text-xs space-y-1.5 text-[#5a6a85] dark:text-slate-300 font-mono">
+diff --git a/src/components/CameraDiscoveryModule.tsx b/src/components/CameraDiscoveryModule.tsx
+index e13e092..f4f6c20 100644
+--- a/src/components/CameraDiscoveryModule.tsx
++++ b/src/components/CameraDiscoveryModule.tsx
+@@ -23,6 +23,7 @@ import {
+   Globe,
+ } from 'lucide-react';
+ import type { DiscoveredCamera } from '../types.ts';
++import { apiFetch } from '../utils/authClient.ts';
+ 
+ interface CameraDiscoveryModuleProps {
+   onCameraImported?: () => void;
+@@ -58,9 +59,9 @@ export const CameraDiscoveryModule: React.FC<CameraDiscoveryModuleProps> = ({ on
+   const fetchDiscovered = async () => {
+     try {
+       setLoading(true);
+-      const res = await fetch('/api/v1/discovery/cameras');
++      const res = await apiFetch('/api/v1/discovery/cameras');
+       const data = await res.json();
+-      setDiscoveredCameras(data);
++      setDiscoveredCameras(Array.isArray(data) ? data : []);
+     } catch (e) {
+       console.error('Erro ao carregar câmeras descobertas:', e);
+     } finally {
+@@ -68,14 +69,28 @@ export const CameraDiscoveryModule: React.FC<CameraDiscoveryModuleProps> = ({ on
+     }
+   };
+ 
++  const fetchSubnet = async () => {
++    try {
++      const res = await apiFetch('/api/v1/system/status');
++      const data = await res.json();
++      const range = data?.localNetwork?.ipRange;
++      if (typeof range === 'string' && range.includes('/')) {
++        setSubnet(range);
++      }
++    } catch {
++      /* mantém o padrão */
++    }
++  };
++
+   useEffect(() => {
+     fetchDiscovered();
++    fetchSubnet();
+   }, []);
+ 
+   const handleScan = async () => {
+     try {
+       setScanning(true);
+-      const res = await fetch('/api/v1/discovery/scan', {
++      const res = await apiFetch('/api/v1/discovery/scan', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({ subnet }),
+@@ -94,7 +109,7 @@ export const CameraDiscoveryModule: React.FC<CameraDiscoveryModuleProps> = ({ on
+   const handleTestStream = async (cam: DiscoveredCamera) => {
+     try {
+       setTestingIp(cam.ip);
+-      const res = await fetch('/api/v1/discovery/test-stream', {
++      const res = await apiFetch('/api/v1/discovery/test-stream', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({
+@@ -192,7 +207,7 @@ export const CameraDiscoveryModule: React.FC<CameraDiscoveryModuleProps> = ({ on
+     try {
+       setImporting(true);
+       setImportErrorMsg(null);
+-      const res = await fetch('/api/v1/discovery/import', {
++      const res = await apiFetch('/api/v1/discovery/import', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify({
+diff --git a/src/components/Header.tsx b/src/components/Header.tsx
+index 6189293..4720b3e 100644
+--- a/src/components/Header.tsx
++++ b/src/components/Header.tsx
+@@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
+             <span className="text-slate-300 dark:text-slate-700">|</span>
+             <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-medium" title="Totem IP frontal de controle de acesso e interfonia">
+               <Server className="w-3.5 h-3.5" />
+-              <span>XPE: 192.168.1.150</span>
++              <span>XPE: {systemStatus?.xpe3115?.ip ?? '192.168.1.150'}</span>
+             </div>
+           </div>
+ 
+diff --git a/src/components/Sidebar.tsx b/src/components/Sidebar.tsx
+index 62c48eb..180c2d1 100644
+--- a/src/components/Sidebar.tsx
++++ b/src/components/Sidebar.tsx
+@@ -48,6 +48,7 @@ interface SidebarProps {
+   onSwitchRole: (role: 'morador' | 'sindico' | 'super_admin', unitNumber?: string) => void;
+   isOpenMobile: boolean;
+   onCloseMobile: () => void;
++  liveCameraCount?: number;
+ }
+ 
+ export const Sidebar: React.FC<SidebarProps> = ({
+@@ -64,9 +65,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
+   onSwitchRole,
+   isOpenMobile,
+   onCloseMobile,
++  liveCameraCount,
+ }) => {
+   const [isCollapsed, setIsCollapsed] = useState(false);
+   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
++  const camerasBadge = typeof liveCameraCount === 'number' ? `${liveCameraCount} ao vivo` : 'Ao vivo';
+ 
+   const navItems: any[] = [
+     {
+@@ -129,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
+         id: 'cameras',
+         label: 'Câmeras IP ONVIF',
+         icon: Camera,
+-        badge: '4 ao vivo',
++        badge: camerasBadge,
+         section: 'seguranca',
+       },
+       {
+@@ -181,7 +184,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
+         id: 'cameras',
+         label: 'Câmeras IP ONVIF',
+         icon: Camera,
+-        badge: '4 ao vivo',
++        badge: camerasBadge,
+         section: 'seguranca',
+       },
+       {
+diff --git a/src/components/UnitManagementModule.tsx b/src/components/UnitManagementModule.tsx
+index 3ae1119..6578805 100644
+--- a/src/components/UnitManagementModule.tsx
++++ b/src/components/UnitManagementModule.tsx
+@@ -1,6 +1,7 @@
+ import React, { useState, useEffect } from 'react';
+ import { Users, Plus, Home, Phone, Mail, UserPlus, X, Edit, Trash2 } from 'lucide-react';
+ import type { Unit, Resident } from '../types.ts';
++import { apiFetch } from '../utils/authClient.ts';
+ 
+ export const UnitManagementModule: React.FC = () => {
+   const [units, setUnits] = useState<Unit[]>([]);
+@@ -14,9 +15,9 @@ export const UnitManagementModule: React.FC = () => {
+   const fetchUnits = async () => {
+     try {
+       setLoading(true);
+-      const res = await fetch('/api/v1/units');
++      const res = await apiFetch('/api/v1/units');
+       const data = await res.json();
+-      setUnits(data);
++      setUnits(Array.isArray(data) ? data : []);
+     } catch (e) {
+       console.error(e);
+     } finally {
+@@ -39,7 +40,7 @@ export const UnitManagementModule: React.FC = () => {
+     if (!selectedUnitId) return;
+ 
+     try {
+-      const res = await fetch(`/api/v1/units/${selectedUnitId}/residents`, {
++      const res = await apiFetch(`/api/v1/units/${selectedUnitId}/residents`, {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify(newResident)
+@@ -56,7 +57,7 @@ export const UnitManagementModule: React.FC = () => {
+   const handleDeleteResident = async (unitId: string, residentId: string) => {
+     if (!confirm('Deseja realmente remover este morador?')) return;
+     try {
+-      await fetch(`/api/v1/units/${unitId}/residents/${residentId}`, {
++      await apiFetch(`/api/v1/units/${unitId}/residents/${residentId}`, {
+         method: 'DELETE'
+       });
+       fetchUnits();
+@@ -82,6 +83,12 @@ export const UnitManagementModule: React.FC = () => {
+       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+         {loading ? (
+           <div className="col-span-full text-center py-10 text-[#5a6a85] dark:text-slate-500">Carregando unidades...</div>
++        ) : units.length === 0 ? (
++          <div className="col-span-full text-center py-10 px-6 bg-white dark:bg-slate-900 border border-dashed border-[#dde5f0] dark:border-slate-700 rounded-2xl">
++            <Home className="w-8 h-8 mx-auto mb-3 text-[#5a6a85] dark:text-slate-500" />
++            <p className="text-sm font-bold text-[#0d1b35] dark:text-white">Nenhuma unidade cadastrada</p>
++            <p className="text-xs text-[#5a6a85] dark:text-slate-400 mt-1">Cadastre as unidades do condomínio para gerenciar moradores, interfones e acessos.</p>
++          </div>
+         ) : (
+           units.map(unit => (
+             <div key={unit.id} className="bg-white dark:bg-slate-900 border border-[#dde5f0] dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col">
 diff --git a/src/components/WebRtcLivePlayer.tsx b/src/components/WebRtcLivePlayer.tsx
 index 69a1e3a..cdf7755 100644
 --- a/src/components/WebRtcLivePlayer.tsx
@@ -377,7 +602,7 @@ index 6727ee1..23cead0 100644
            status: 'online',
            isXpeIntegrated: false,
 diff --git a/src/types.ts b/src/types.ts
-index 1248d9c..1118798 100644
+index 1248d9c..80dfe86 100644
 --- a/src/types.ts
 +++ b/src/types.ts
 @@ -119,6 +119,7 @@ export interface CameraDevice {
@@ -388,3 +613,12 @@ index 1248d9c..1118798 100644
    resolution: string;
    status: 'online' | 'offline';
    isXpeIntegrated?: boolean;
+@@ -465,7 +466,7 @@ export interface SystemStatus {
+   localNetwork: {
+     isOnline: boolean;
+     localFirstModeActive: boolean;
+-    ipRange: '192.168.1.0/24';
++    ipRange: string;
+   };
+   database?: {
+     engine: string;

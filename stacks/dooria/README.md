@@ -192,7 +192,7 @@ cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compos
 ```
 
 > Para regenerar o patch 0002 após novos ajustes:
-> `cd /opt/dooria && git diff -- server.ts src/types.ts src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
+> `cd /opt/dooria && git diff -- server.ts src/types.ts src/App.tsx src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx src/components/Header.tsx src/components/Sidebar.tsx src/components/AdminTopologyView.tsx src/components/CameraDiscoveryModule.tsx src/components/UnitManagementModule.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
 >
 > Sem rede para o Docker Hub, a imagem pode ser remontada offline sobre a
 > anterior (mesmas deps, só troca `dist/`+`db/`); o build canônico acima
@@ -202,8 +202,20 @@ cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compos
 fallback do `DatabaseRepository` só atua em erro de banco). Para o painel
 exibir a portaria, inserir 1 linha (`cam-totem-xpe`, `webrtc_stream_id=
 camera_portaria`, `is_xpe_integrated=true`, RTSP `rtsp://192.168.18.98:554/`).
-Validado fim-a-fim em 2026-10-09 via Chromium headless: offer→answer HTTP 200,
+Idem para `units`/`residents` (fixtures demo do próprio upstream: `u-101`,
+`u-102`, `u-201`, `u-202` + 2 moradores) — sem elas a Gestão de Moradores
+vem vazia. Validado fim-a-fim em 2026-10-09 via Chromium headless: offer→answer HTTP 200,
 `connected`, track de vídeo 640×480 `readyState=4` com pacotes fluindo.
+
+**Auditoria visual (2026-10-09, Chromium headless 1366×768 + 390×844):**
+login limpo; admin (Painel Central, Portaria, Câmeras com **vídeo IR real
+ao vivo**, Financeiro, Moradores, Dispositivos, Engenharia) sem erros de
+console e sem respostas 4xx com token real. Corrigidos após a auditoria:
+IP do XPE no header, `ipRange` do `system/status` (`LOCAL_NET`), badge de
+câmeras (era `4 ao vivo` fixo), `fetch` sem auth em Moradores/Discovery
+(+ estado vazio) e subnet do Discovery (era `192.168.1.0/24`). Cosmeticamente
+pendente no upstream: títulos h1 colidem com a barra flutuante de status em
+1366px e textos de copy (`12 Unidades`, `14 ramais`) acima do seed demo.
 
 ## Segurança
 
