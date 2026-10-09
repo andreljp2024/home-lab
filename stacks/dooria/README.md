@@ -27,7 +27,7 @@ Git). O Compose lê esse arquivo via `.env` (symlink) e como `env_file`.
 
 Campos **pendentes** (dado real do local):
 `CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...`, `XPE_RTSP_PASSWORD`,
-`CAMERA_PORTARIA_URL` (ver §Câmeras).
+`GO2RTC_CAMERA_PORTARIA_URL` (ver §Câmeras).
 
 ## Operação
 
@@ -109,22 +109,33 @@ host-side:
   `/opt/reports/camera-detect-AAAAmmdd-HHMM.txt`. Use `--fast` para checar só os
   hosts configurados.
 
-Câmeras suportadas por env (id de stream = `camera_<id>`): `CAMERA_PORTARIA_*`
-(padrão habilitada), `CAMERA_GARAGEM_*`, `CAMERA_HALL_*`, `CAMERA_GOURMET_*`
-(as três exigem `ENABLED=true`). O nome canônico do upstream
-(`GO2RTC_CAMERA_<ID>_URL`) também é aceito.
+Câmeras suportadas por env (id de stream = `camera_<id>`): habilitadas por
+`CAMERA_<ID>_ENABLED` (`portaria` é habilitada por padrão salvo `=false`;
+`garagem/hall/gourmet` exigem `=true`), com a URL RTSP no nome **canônico do
+upstream** `GO2RTC_CAMERA_<ID>_URL` (`portaria/garagem/hall/gourmet`). O
+gerador local também aceita o alias antigo `CAMERA_<ID>_URL`.
 
-**Habilitar a portaria** (após obter caminho e credencial RTSP reais):
+**Portaria HABILITADA (2026-10-09)** — caminho RTSP resolvido para o XPE
+(`.98`): qualquer path autenticado serve (o device ignora o path), então
+`GO2RTC_CAMERA_PORTARIA_URL=rtsp://admin:<senha>@192.168.18.98:554/` (codecs
+**H.264 + PCMU**). Aplicado em homolog:
 
 ```bash
-# em secrets/dooria/app.env
+# em secrets/dooria/app.env (fora do Git)
 CAMERA_PORTARIA_ENABLED=true
-CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
+GO2RTC_CAMERA_PORTARIA_URL=rtsp://admin:<senha>@192.168.18.98:554/
 # aplicar
 bash stacks/dooria/scripts/gen-go2rtc-config.sh
 docker compose up -d dooria-go2rtc
 docker exec dooria-go2rtc wget -qO- http://127.0.0.1:1984/api/streams
+# validar midia fim-a-fim (deve gerar JPEG):
+docker exec dooria-go2rtc wget -qO /tmp/f.jpg \
+  "http://127.0.0.1:1984/api/frame.jpeg?src=camera_portaria"
 ```
+
+O app **não** escreve `go2rtc.yaml` em runtime (`syncGo2rtcConfigFile` é
+definido mas não chamado): o arquivo montado por `gen-go2rtc-config.sh` é a
+única fonte.
 
 **Descoberta (2026-10-09, `detect-cameras.sh`):** as 10 câmeras Hikvision
 (`.12 .13 .14 .15 .17 .18 .19 .22 .26`), a Axis (`.10`) e o interfone
@@ -196,12 +207,10 @@ da autenticação (verificado: origem permitida → `401`; origem na `proxy`
 1. **XPE 3115 IP** (`192.168.18.98`): habilitar SIP (porta 5060 hoje fechada) e
    registrar o ramal `xpe3115` apontando para `192.168.18.254:5060` (UDP) com a
    senha em `XPE_SIP_SECRET`.
-2. Preencher `CONDO_*` (identidade real) e as credenciais RTSP do XPE.
+2. Preencher `CONDO_*` (identidade real). Credencial RTSP do XPE: **resolvida**
+   (RTSP habilitado, portaria ativa em homolog — ver §Câmeras).
 3. Totem **confirmado** como `192.168.18.98` (XPE 3115 IP; `.99` é o gravador
-   Intelbras CFTV, ver §Câmeras). Falta só o **caminho RTSP** (resolvido por
-   `detect-cameras.sh` ao preencher `XPE_RTSP_PASSWORD`); então
-   `CAMERA_PORTARIA_ENABLED=true` + `CAMERA_PORTARIA_URL` e rodar
-   `gen-go2rtc-config.sh`.
+   Intelbras CFTV). Caminho RTSP e `GO2RTC_CAMERA_PORTARIA_URL` **resolvidos**.
 4. Testar: registro SIP do totem; chamada totem→ramal; áudio bidirecional;
    DTMF `*07`/`*08` (abertura via relé — só após confirmar hardware/relé).
 5. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.

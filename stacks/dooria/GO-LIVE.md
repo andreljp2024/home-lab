@@ -62,30 +62,34 @@ Editar `/opt/docker/secrets/dooria/app.env` (nunca versionar):
 | `CONDO_PHONE` | telefone do condomínio |
 | `INITIAL_ADMIN_EMAIL` | e-mail do super_admin (não pode ser placeholder) |
 
-Opcional (vídeo do interfone no painel), se o XPE tiver RTSP acessível.
-Primeiro **detecte/fingerprinte** o interfone sem credenciais:
+Vídeo do interfone no painel. O caminho RTSP do XPE já foi **resolvido**
+(2026-10-09): o device ignora o path, então `rtsp://admin:<senha>@192.168.18.98:554/`
+(H.264 + PCMU). Para re-detectar/confirmar (o detector resolve o caminho e imprime
+`GO2RTC_CAMERA_PORTARIA_URL` quando `XPE_RTSP_PASSWORD` está preenchida):
 
 ```bash
 bash /opt/docker/stacks/dooria/scripts/detect-cameras.sh --fast
 # 2026-10-09: totem = XPE 3115 IP em .98 (web /fcgi/do?id=1 -> "XPE 3115 IP";
 # 'Easy Rtsp 1.0'; RTSP 401 Basic). O .99 e o gravador Intelbras CFTV (Dahua
-# 37777), nao o totem. Com XPE_RTSP_PASSWORD preenchida, o detector resolve o
-# caminho RTSP automaticamente (imprime CAMERA_PORTARIA_URL).
+# 37777), nao o totem. Path valido: / (qualquer path autenticado serve).
 ```
 
-Depois habilite e a URL RTSP e regenere o gateway:
+Config canônica (nomes do upstream) em `secrets/dooria/app.env`; regenere o gateway:
 
 ```bash
 CAMERA_PORTARIA_ENABLED=true
-CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
+GO2RTC_CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
 # aplicar:
 bash /opt/docker/stacks/dooria/scripts/gen-go2rtc-config.sh
 docker compose -f /opt/docker/stacks/dooria/docker-compose.yml up -d dooria-go2rtc
 docker exec dooria-go2rtc wget -qO- http://127.0.0.1:1984/api/streams
+# midia fim-a-fim (deve gerar um JPEG):
+docker exec dooria-go2rtc wget -qO /tmp/f.jpg \
+  "http://127.0.0.1:1984/api/frame.jpeg?src=camera_portaria"
 ```
 
-Se o XPE exigir autenticação RTSP, monte a URL com as credenciais embutidas
-(`XPE_RTSP_USERNAME` e `XPE_RTSP_PASSWORD` do arquivo de segredos) — **nunca**
+A URL RTSP embute as credenciais (`XPE_RTSP_USERNAME`/`XPE_RTSP_PASSWORD` do
+arquivo de segredos; a senha do XPE precisa de `@` → `%40` na URL) — **nunca**
 versionar a URL com a senha real. O `gen-go2rtc-config.sh` escreve o runtime em
 `secrets/dooria/go2rtc.yaml` (fora do Git) e falha rápido se a câmera estiver
 habilitada sem URL válida.

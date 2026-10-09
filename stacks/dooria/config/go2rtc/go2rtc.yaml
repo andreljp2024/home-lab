@@ -15,7 +15,7 @@
 #
 # Habilitar a camera da portaria:
 #   CAMERA_PORTARIA_ENABLED=true
-#   CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
+#   GO2RTC_CAMERA_PORTARIA_URL=rtsp://<user>:<senha>@<ip>:554/<caminho>
 # depois: scripts/gen-go2rtc-config.sh && docker compose up -d dooria-go2rtc
 # ==============================================================================
 

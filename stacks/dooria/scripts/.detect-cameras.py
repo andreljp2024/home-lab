@@ -369,7 +369,7 @@ def main():
                 break
         if hit:
             print(f"  OK: caminho RTSP valido: {hit}")
-            print(f"  CAMERA_PORTARIA_URL: rtsp://{xpe_ip}:554{hit} "
+            print(f"  GO2RTC_CAMERA_PORTARIA_URL: rtsp://{xpe_ip}:554{hit} "
                   f"(user={x_user}, senha em XPE_RTSP_PASSWORD)")
         else:
             print("  nenhum caminho candidato retornou 200 (credencial ou "

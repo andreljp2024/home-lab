@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: vídeo da portaria habilitado (RTSP do XPE resolvido)
+
+- **RTSP do XPE 3115 IP (`.98`)** resolvido com as credenciais reais
+  (`XPE_RTSP_USERNAME=admin` + `XPE_RTSP_PASSWORD`, em `secrets/dooria/app.env`,
+  fora do Git). O device **ignora o path**: qualquer path autenticado retorna o
+  mesmo SDP (**H.264 + PCMU/G.711**), então o caminho canônico é `/`.
+- **Nome canônico de env do upstream**: `GO2RTC_CAMERA_PORTARIA_URL` (o app lê
+  esse nome em `go2rtcConfigGenerator`/`productionValidator`); corrigido de
+  `CAMERA_PORTARIA_URL` no `app.env` e nos docs. `CAMERA_PORTARIA_ENABLED=true`.
+- `gen-go2rtc-config.sh` regerado; `dooria-go2rtc` recriado **healthy**;
+  validação fim-a-fim por `GET /api/frame.jpeg?src=camera_portaria` → **JPEG**
+  (auth + decode H.264 OK).
+- `preflight.sh`: FAIL deixa de incluir a câmera (agora só `CONDO_*`); segue
+  **22 OK, 1 WARN (SIP do XPE fechado), 1 FAIL (`CONDO_*`)**. 13/13 containers
+  `healthy`.
+- Nota: o app **não** grava `go2rtc.yaml` em runtime (`syncGo2rtcConfigFile` é
+  definido mas não chamado) — o YAML montado pelo gerador é a fonte única.
+
 ## [Alterado] — 2026-10-09 — DoorIA: totem confirmado (`.98` = XPE 3115 IP) e modelo/caminho RTSP na detecção
 
 - **Identificação definitiva**: o totem é o **XPE 3115 IP** em `192.168.18.98`
@@ -16,7 +34,7 @@ Mudanças mais recentes primeiro.
 - `detect-cameras.sh`/`.detect-cameras.py`: identifica o **modelo** via web
   (`/fcgi/do?id=1`) e marca hosts com `37777` como **NVR/DVR Dahua**; quando
   `XPE_RTSP_PASSWORD` está preenchida, resolve o **caminho RTSP** do interfone
-  (DESCRIBE Basic sobre candidatos) e imprime `CAMERA_PORTARIA_URL`.
+  (DESCRIBE Basic sobre candidatos) e imprime `GO2RTC_CAMERA_PORTARIA_URL`.
 - Docs: `docs/network/current-network.md` §CFTV, `stacks/dooria/README.md`
   §Câmeras/pendências e `GO-LIVE.md` Passo 2 atualizados (removida a ambiguidade
   `.98` vs `.99`).
