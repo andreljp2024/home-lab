@@ -618,9 +618,10 @@ realizado (validar presencialmente).
   Fluxbox, Encerrar sessão.
 - Homepage: reorganizado como centro de controle (§15/`SERVICES.md`):
   grupos Monitoramento (Uptime Kuma + widget `resources`), Infraestrutura
-  (Home Server, Traefik, Pi-hole), Automação (Home Assistant, ESPHome) e
-  Câmeras (LightNVR); widgets `resources` (CPU/RAM/uptime/disco via
-  `/proc`) e `datetime`.
+  (Home Server, Traefik, Pi-hole), Automação (Home Assistant, ESPHome),
+  Câmeras (LightNVR) e Portaria (DoorIA, widget `customapi` apontando para
+  `http://dooria-app:3000/api/v1/health`); widgets `resources`
+  (CPU/RAM/uptime/disco via `/proc`) e `datetime`.
 - Energia: suspensão/hibernação **desabilitadas** (alvos
   `sleep/suspend/hibernate/hybrid-sleep` mascarados; logind com tampa/idle
   ignorados em `/etc/systemd/logind.conf.d/10-homelab-console.conf`). A **tela

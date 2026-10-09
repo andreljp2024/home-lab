@@ -4,6 +4,20 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — Homepage: card do DoorIA no grupo "Portaria"
+
+- `config/management/homepage/services.yaml`: novo grupo **Portaria** com o
+  card **DoorIA** (`https://portaria.home.arpa`, ícone `mdi-doorbell-video`,
+  `server/container: dooria-app`) e widget `customapi` em
+  `http://dooria-app:3000/api/v1/health` (`status`, `database`). Homepage e
+  `dooria-app` compartilham a rede `proxy`, então o widget alcança o app.
+- `settings.yaml`: layout do grupo `Portaria` (row, 1 coluna,
+  `mdi-doorbell-video`). Backup em
+  `config/management/homepage/.bak/services.yaml.20261009-*`.
+- Validado: homepage reiniciada `healthy`; `/api/services` serve o grupo
+  **Portaria**/card **DoorIA**; sem erros de YAML no log.
+- Docs: `SERVICES.md` §Homepage e `HOME-SERVER.md` §30.
+
 ## [Corrigido] — 2026-10-09 — DoorIA: `restore-test.sh` com semântica correta (2 fases)
 
 - O teste comparava o dump armazenado com o banco **vivo**: como o banco é

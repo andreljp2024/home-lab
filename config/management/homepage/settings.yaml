@@ -37,3 +37,7 @@ layout:
     style: row
     columns: 1
     icon: mdi-cctv
+  Portaria:
+    style: row
+    columns: 1
+    icon: mdi-doorbell-video

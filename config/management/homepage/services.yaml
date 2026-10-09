@@ -59,3 +59,20 @@
         description: CFTV — 10 câmeras (9 no ar + 1 desativada)
         server: homelab
         container: lightnvr
+
+- Portaria:
+    - DoorIA:
+        icon: mdi-doorbell-video
+        href: https://portaria.home.arpa
+        description: Interfone/porteiro IP (XPE-3115) — homologação
+        server: homelab
+        container: dooria-app
+        widget:
+          type: customapi
+          url: http://dooria-app:3000/api/v1/health
+          refreshInterval: 15000
+          mappings:
+            - field: status
+              label: Status
+            - field: database
+              label: DB

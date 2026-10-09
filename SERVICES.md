@@ -44,10 +44,12 @@ Portainer, Cockpit (Etapa 16 §30).
 
 - Função: painel central (dashboard) do Home Lab — interface operacional.
   **NÃO** substitui os scripts de monitoramento/alertas (Etapas 18/20) nem
-  o Uptime Kuma (Etapa 28), conforme §15. Etapa 29: reorganizado em 4
-  grupos — **Monitoramento** (widget Uptime Kuma + widget `resources`),
+  o Uptime Kuma (Etapa 28), conforme §15. Etapa 29: reorganizado em grupos —
+  **Monitoramento** (widget Uptime Kuma + widget `resources`),
   **Infraestrutura** (Home Server, Traefik, Pi-hole), **Automação** (Home
-  Assistant, ESPHome) e **Câmeras** (LightNVR); widgets `resources`
+  Assistant, ESPHome), **Câmeras** (LightNVR) e **Portaria** (DoorIA; widget
+  `customapi` em `http://dooria-app:3000/api/v1/health` — homologação);
+  widgets `resources`
   (CPU/RAM/uptime/disco do host lidos de `/proc`) e `datetime`. Status dos
   containers vem da integração Docker; widget Kuma
   (`type: uptimekuma`, `url: http://uptime-kuma:3001`, `slug: homelab`).
