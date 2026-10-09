@@ -622,6 +622,12 @@ realizado (validar presencialmente).
   Câmeras (LightNVR) e Portaria (DoorIA, widget `customapi` apontando para
   `http://dooria-app:3000/api/v1/health`); widgets `resources`
   (CPU/RAM/uptime/disco via `/proc`) e `datetime`.
+- Resolução local: como o host não usa o Pi-hole, o navegador e o quiosque
+  resolvem os nomes `.home.arpa` servidos pelo Traefik por `/etc/hosts`
+  (`127.0.0.1`), incluindo `home`, `ha`, `esphome`, `nvr`, `pihole`, `uptime`,
+  **`portaria`** e `traefik.homelab.local` (`kiosk.home.arpa` à parte). Serviço
+  novo atrás do Traefik exige a entrada aqui, senão o quiosque abre em branco
+  (`2026-10-09`: faltava `portaria.home.arpa`; ver §32).
 - Energia: suspensão/hibernação **desabilitadas** (alvos
   `sleep/suspend/hibernate/hybrid-sleep` mascarados; logind com tampa/idle
   ignorados em `/etc/systemd/logind.conf.d/10-homelab-console.conf`). A **tela

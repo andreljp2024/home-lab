@@ -20,8 +20,15 @@ Documento consolidado da topologia **real** encontrada no ambiente (Etapa
 - Consultas locais, quando necessário no host, devem usar o filtro explícito
   `dig @192.168.18.254 <nome>.home.arpa`.
 - Nomes resolvidos para `192.168.18.254` (campo `dns.hosts` em `pihole.toml`):
-  `homelab`, `traefik`, `pihole`, `ha`, `nvr`, `esphome`, `home`, `uptime`
-  (`*.home.arpa`); além de `traefik.homelab.local` / `pihole.homelab.local`.
+  `homelab`, `traefik`, `pihole`, `ha`, `nvr`, `esphome`, `home`, `uptime`,
+  `portaria` (`*.home.arpa`); além de `traefik.homelab.local` /
+  `pihole.homelab.local`.
+- No **próprio host** (navegador e quiosque da TV), como ele não usa o Pi-hole,
+  estes nomes são resolvidos por `/etc/hosts` → `127.0.0.1` (linha única com
+  `home`, `ha`, `esphome`, `nvr`, `pihole`, `uptime`, **`portaria`** e
+  `traefik.homelab.local`; `kiosk.home.arpa` em linha própria). Ao adicionar um
+  serviço novo atrás do Traefik, inclua o nome aqui ou o quiosque abrirá em
+  branco (`2026-10-09`: faltava `portaria.home.arpa`).
 
 Mostra a resolução local com:
 

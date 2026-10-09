@@ -4,6 +4,25 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Correção] — 2026-10-09 — /etc/hosts sem `portaria.home.arpa` (card DoorIA abria em branco)
+
+- Sintoma: ao clicar no card **DoorIA** da Homepage no console/quiosque
+  (`kiosk.home.arpa`, TV), a página não abria. Causa: o host **não usa o
+  Pi-hole** para resolver `.home.arpa`; o navegador do host e o Chromium do
+  quiosque dependem de `/etc/hosts`, que listava `home`, `ha`, `esphome`,
+  `nvr`, `pihole`, `uptime` — mas **não** `portaria.home.arpa`. O nome não
+  resolvia (`ERR_NAME_NOT_RESOLVED`) → tela em branco.
+- Correção: incluído `portaria.home.arpa` na linha `127.0.0.1 ...` de
+  `/etc/hosts` (backup em `/root/dooria-hosts-20261009/hosts.bak`). Validação:
+  `getent hosts portaria.home.arpa` → `127.0.0.1` e
+  `curl -sk https://portaria.home.arpa/` → HTTP 200; renderização headless
+  mostra a tela de login do DoorIA.
+- Docs: `docs/network/current-network.md` (nomes do Pi-hole + resolução no
+  host), `HOME-SERVER.md` §30 (novo bullet de resolução local), `RECOVERY.md`
+  §8 (loop de diagnóstico inclui `portaria.home.arpa`).
+- Cabe ao operador adicionar toda URL nova atrás do Traefik ao `/etc/hosts`,
+  senão o quiosque abre em branco.
+
 ## [Adicionado] — 2026-10-09 — ADR-028: postura de firewall/exposição do DoorIA para produção
 
 - `ARCHITECTURE-DECISIONS.md`: **ADR-028** — produção **LAN-only, sem WAN**;

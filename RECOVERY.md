@@ -234,7 +234,7 @@ Pi-hole publica 53/tcp+udp no host. Teste local e via IP do servidor:
 ```bash
 dig +short @127.0.0.1 google.com
 dig +short @192.168.18.254 google.com
-for n in pihole.home.arpa traefik.home.arpa nvr.home.arpa ha.home.arpa esphome.home.arpa; do
+for n in pihole.home.arpa traefik.home.arpa nvr.home.arpa ha.home.arpa esphome.home.arpa portaria.home.arpa; do
   dig +short @192.168.18.254 "$n"; done
 ```
 
