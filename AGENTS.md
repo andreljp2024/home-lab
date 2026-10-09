@@ -162,8 +162,9 @@ nft list ruleset            # leitura; aplicar exige cuidado
 - **DoorIA** go-live: habilitar **SIP no XPE-3115-IP** (`.98`, porta 5060
   fechada hoje) e registrar o ramal `xpe3115`; preencher `CONDO_*` e
   `XPE_RTSP_PASSWORD` reais em `secrets/dooria/app.env`; testar áudio
-  bidirecional e DTMF `*07`/`*08`; só então `NODE_ENV=production` (+ migração
-  de firewall). Ver ADR-027 e `stacks/dooria/README.md`.
+  bidirecional e DTMF `*07`/`*08`; só então `NODE_ENV=production`. Exposição
+  **LAN-only, sem WAN** e ACL `acl-dooria-lan` já decididas no **ADR-028**
+  (firewall do host inalterado). Ver ADR-027, ADR-028 e `stacks/dooria/README.md`.
 - Descoberta ONVIF periódica **quebrada upstream** no LightNVR 0.42.9 — usar o
   botão da UI (`POST /api/onvif/discovery/discover`).
 
