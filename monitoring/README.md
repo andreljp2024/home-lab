@@ -75,16 +75,15 @@ positivos** (§28), com folga em relação ao comportamento medido.
 | Temperatura | ≥ 85 °C | ≥ 95 °C | 62 °C |
 | Load5 | > 1,5 × threads (6) | > 2,0 × threads (8) | ~2–4 |
 | Container crítico | reiniciou | parado/unhealthy/ausente | 9/9 base healthy¹ |
-| SMART | setores realocados/pendentes > 0 | health ≠ PASSED | PASSED |
+| Container homologação (DoorIA) | parado/unhealthy/ausente/reiniciou | — (só WARN) | 4/4 `dooria-*` healthy |
 
-¹ O `health-check.sh` monitora os **9 containers base** (`CONTAINERS_CRIT`). Os
-4 containers `dooria-*` (stack de homologação, ADR-027) **não** estão nessa lista
-enquanto o stack for homologação. A verificação do DoorIA é feita à parte pelos
-scripts do próprio stack: `stacks/dooria/scripts/smoke-test.sh` (17 checagens
-funcionais) e `stacks/dooria/scripts/preflight.sh` (prontidão de go-live). Não
-há timer para eles: rodar manualmente (ou após mudanças) é intencional — o
-`preflight` sobe um container efêmero e é melhor sob demanda. Incluir os
-`dooria-*` na rotina é decisão de go-live.
+¹ O `health-check.sh` monitora os **9 containers base** como **CRIT**
+(`CONTAINERS_CRIT`) e os **4 `dooria-*`** como **WARN** (`CONTAINERS_WARN`): o
+stack está em homologação (ADR-027), então uma falha dele **aparece no relatório
+sem paginar** os alertas. A checagem funcional do DoorIA continua à parte, sob
+demanda, pelos scripts do stack: `stacks/dooria/scripts/smoke-test.sh` (17
+checagens), `preflight.sh` (prontidão de go-live) e `restore-test.sh` (restaura o
+dump). Promover os `dooria-*` a **CRIT** é decisão de go-live.
 
 ## Alertas
 
@@ -247,7 +246,7 @@ systemctl enable  --now homelab-health.timer
 ## Ajustar thresholds / cooldown
 
 - Thresholds: constantes no topo de `health-check.sh` (`DISK_*`, `RAM_*`, `SWAP_WARN`,
-  `LOAD_*`, `TEMP_*`, `CONTAINERS_CRIT`).
+  `LOAD_*`, `TEMP_*`, `CONTAINERS_CRIT`, `CONTAINERS_WARN`).
 - Cooldown/lembrete: variaveis de ambiente `ALERT_COOLDOWN` / `ALERT_REMIND`.
   Para persistir, adicione `Environment=` em `homelab-health.service`.
 

@@ -4,6 +4,16 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — Monitoramento: DoorIA observado (WARN) no health-check
+
+- `monitoring/health-check.sh`: nova lista `CONTAINERS_WARN` com os 4
+  `dooria-*` — verificados como **WARN** (aparecem no relatório, **não**
+  paginam) enquanto o stack é homologação (ADR-027). Loop de containers
+  refatorado em `check_container SEV NAME`; `EXPECTED` agora conta base + DoorIA.
+- Validado: `health-check.sh` lista os 4 como `OK` (4/4 healthy) e os únicos
+  alertas seguem sendo o load5 CRIT pré-existente (LightNVR); `test-alerts.sh`
+  **8/8 PASS**. Docs: `monitoring/README.md`.
+
 ## [Endurecido] — 2026-10-09 — DoorIA: read_only, tmpfs e limites de CPU/processos
 
 - **`read_only: true`** em `dooria-postgres` (tmpfs `/run/postgresql`,`/tmp`),

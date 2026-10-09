@@ -37,6 +37,8 @@ LOAD_WARN_FACTOR=150                  # load5 > 1.5 x threads
 LOAD_CRIT_FACTOR=200                  # load5 > 2.0 x threads
 TEMP_WARN=85; TEMP_CRIT=95            # temperatura maxima (C)
 CONTAINERS_CRIT="traefik painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage uptime-kuma"
+# DoorIA em homologacao (ADR-027): monitorado, mas WARN (nao pagina) ate o go-live.
+CONTAINERS_WARN="dooria-postgres dooria-app dooria-asterisk dooria-go2rtc"
 # ---------------------------------------------------------------------------
 
 WORST=0
@@ -252,17 +254,18 @@ fi
   docker stats --no-stream --format '  {{.Name}}  CPU={{.CPUPerc}}  MEM={{.MemUsage}}' 2>/dev/null | sort
 } >> "$TMP"
 RESTART_TMP="$(mktemp)"
-for c in $CONTAINERS_CRIT; do
+check_container() { # SEV NAME
+  local sev="$1" c="$2" st restarting rc health prev
   st=$(docker inspect "$c" --format '{{.State.Status}}' 2>/dev/null)
-  if [ -z "$st" ]; then cond CRIT "container_$c" "container $c: AUSENTE"; continue; fi
+  if [ -z "$st" ]; then cond "$sev" "container_$c" "container $c: AUSENTE"; return; fi
   restarting=$(docker inspect "$c" --format '{{.State.Restarting}}' 2>/dev/null)
   rc=$(docker inspect "$c" --format '{{.RestartCount}}' 2>/dev/null)
   health=$(docker inspect "$c" --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' 2>/dev/null)
   echo "$c:$rc" >> "$RESTART_TMP"
   if [ "$st" != "running" ] || [ "$restarting" = "true" ]; then
-    cond CRIT "container_$c" "container $c: status=$st restarting=$restarting (parado/reiniciando)"
+    cond "$sev" "container_$c" "container $c: status=$st restarting=$restarting (parado/reiniciando)"
   elif [ "$health" = "unhealthy" ]; then
-    cond CRIT "container_$c" "container $c: unhealthy"
+    cond "$sev" "container_$c" "container $c: unhealthy"
   else
     prev=$(grep "^$c:" "$RESTART_FILE" 2>/dev/null | cut -d: -f2)
     if [ -n "$prev" ] && [ "$rc" -gt "$prev" ]; then
@@ -271,10 +274,12 @@ for c in $CONTAINERS_CRIT; do
       cond OK "container_$c" "container $c running health=$health restarts=$rc"
     fi
   fi
-done
+}
+for c in $CONTAINERS_CRIT; do check_container CRIT "$c"; done
+for c in $CONTAINERS_WARN; do check_container WARN "$c"; done
 mv "$RESTART_TMP" "$RESTART_FILE"
 RUNNING=$(docker ps -q 2>/dev/null | wc -l)
-EXPECTED=$(echo "$CONTAINERS_CRIT" | wc -w)
+EXPECTED=$(( $(echo "$CONTAINERS_CRIT" | wc -w) + $(echo "$CONTAINERS_WARN" | wc -w) ))
 if [ "$RUNNING" -gt $(( EXPECTED + 3 )) ]; then
   cond WARN container_count "quantidade anormal de containers em execucao ($RUNNING, esperado ~$EXPECTED)"
 fi
