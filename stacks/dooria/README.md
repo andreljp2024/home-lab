@@ -69,10 +69,14 @@ bash stacks/dooria/scripts/restore-test.sh  # prova que o último dump restaura
   portas publicadas, **validador de produção em dry-run** (`docker run`
   efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP) e firewall.
   Resultado atual: **21 OK, 1 WARN, 1 FAIL**.
-- **`restore-test.sh`** — restaura o dump mais recente num Postgres
-  **descartável** (mesma imagem, `--network none`, `docker rm -f` no fim) e
-  compara tabelas e contagem exata de linhas com a origem (somente leitura).
-  Resultado: **17 tabelas / contagens idênticas**. Rode após migrações de schema.
+- **`restore-test.sh`** — duas fases num Postgres **descartável** (mesma imagem,
+  `--network none`, `docker rm -f` no fim): **Fase 1** restaura o dump
+  **armazenado** mais recente e confere o esquema (tabelas + colunas/tipos);
+  contagem divergente é `INFO` (dump pode ser mais antigo que o banco vivo).
+  **Fase 2** tira um dump **fresco**, restaura no mesmo descartável e compara a
+  contagem **exata** de linhas com a origem (falha se divergir). Somente
+  leitura na origem. Resultado: esquema confere e round-trip exato. Rode após
+  migrações de schema.
 
 Único FAIL: o `productionValidator` (strict) reprova `CONDO_CNPJ` (exige 14
 dígitos válidos) e `CONDO_STATE` (sigla da UF), ainda `PENDENTE`. WARN: SIP do

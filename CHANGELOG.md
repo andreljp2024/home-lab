@@ -4,6 +4,18 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-09 — DoorIA: `restore-test.sh` com semântica correta (2 fases)
+
+- O teste comparava o dump armazenado com o banco **vivo**: como o banco é
+  escrito (ex.: `audit_logs`), divergia por **staleness** e dava falso FAIL.
+- Agora: **Fase 1** restaura o dump armazenado e compara o **esquema**
+  (tabelas + colunas/tipos); diferença de contagem vira `INFO`. **Fase 2**
+  faz um dump **fresco**, restaura e compara **contagem exata** com a origem —
+  divergência aí é FALHA real de fidelidade.
+- Revalidado: Fase 1 OK (213 colunas), Fase 2 OK (17 relações idênticas),
+  `rc=0`; casos negativos (dump corrompido / ausente / fase única) `rc != 0`;
+  nenhum container residual.
+
 ## [Adicionado] — 2026-10-09 — DoorIA: patch do delta do clone (`server.ts`) versionado
 
 - `stacks/dooria/patches/0001-homelab-serve-spa-static.patch` captura o único
