@@ -102,6 +102,13 @@ Os quatro containers usam `no-new-privileges:true` **e** `cap_drop: ALL`, com
 (`/etc/asterisk` pertence ao uid 1000 e os `.conf` são gerados em runtime);
 `dooria-app` e `dooria-go2rtc` → nenhuma. Nenhum container `privileged`/host-net.
 
+Além disso: `read_only: true` em `dooria-postgres` (tmpfs `/run/postgresql` +
+`/tmp`), `dooria-app` e `dooria-go2rtc` (tmpfs `/tmp`); limites de
+memória/CPU (`mem_limit`/`cpus`) e `pids_limit` nos quatro (mitiga fork-bomb num
+host já carregado). O `dooria-asterisk` **não** usa `read_only`: gera
+`pjsip.conf`/`manager.conf` em `/etc/asterisk` no start (os estáticos são
+bind-mount `:ro`). Logs limitados a 10 MB × 3 pelo `daemon.json` global.
+
 ## Pendências para go-live (intervenção física)
 
 1. **XPE 3115 IP** (`192.168.18.98`): habilitar SIP (porta 5060 hoje fechada) e

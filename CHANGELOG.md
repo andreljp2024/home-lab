@@ -4,6 +4,19 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Endurecido] — 2026-10-09 — DoorIA: read_only, tmpfs e limites de CPU/processos
+
+- **`read_only: true`** em `dooria-postgres` (tmpfs `/run/postgresql`,`/tmp`),
+  `dooria-app` e `dooria-go2rtc` (tmpfs `/tmp`). O `dooria-asterisk` fica de
+  fora: gera `pjsip.conf`/`manager.conf` em `/etc/asterisk` no start.
+- **`pids_limit`** (256/128) e **`cpus`** (1.0/0.5) nos quatro (mitiga fork-bomb
+  e saturação de CPU num host já carregado). Logs já limitados pelo
+  `daemon.json` global (10 MB × 3).
+- Validado: `docker compose config` OK, 4/4 `healthy`, `/health/ready`
+  (`postgresql/asterisk/ami/configuration` ok) e smoke test **17/17**. Backup do
+  compose em `/root/dooria-hardening2-20261009/`. Docs: stack README §Segurança,
+  `SECURITY.md`, ADR-027.
+
 ## [Adicionado] — 2026-10-09 — DoorIA: teste de restauração do dump (backup testado)
 
 - **`stacks/dooria/scripts/restore-test.sh`**: restaura o dump mais recente num

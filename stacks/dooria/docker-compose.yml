@@ -32,6 +32,10 @@ services:
       - FOWNER
       - SETGID
       - SETUID
+    read_only: true
+    tmpfs:
+      - /run/postgresql:size=16m
+      - /tmp:size=32m
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-dooria_db}"
       POSTGRES_USER: "${POSTGRES_USER:-dooria}"
@@ -47,6 +51,8 @@ services:
       retries: 6
       start_period: 20s
     mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     networks:
       - dooria-net
 
@@ -62,6 +68,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
     depends_on:
       dooria-postgres:
         condition: service_healthy
@@ -88,6 +97,8 @@ services:
       traefik.http.services.dooria.loadbalancer.server.port: "3000"
       traefik.http.routers.dooria.middlewares: "secure-headers@file,default-headers@file"
     mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
 
   dooria-asterisk:
     image: andrius/asterisk:20-alpine@sha256:6a016b132caf4c7c4ece59b8e6a6b0fc5564e0a3ebc7a86ea0564be06eab878a
@@ -127,6 +138,8 @@ services:
       retries: 5
       start_period: 20s
     mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 256
     networks:
       - dooria-net
 
@@ -139,6 +152,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
     env_file:
       - /opt/docker/secrets/dooria/app.env
     volumes:
@@ -155,6 +171,8 @@ services:
       retries: 5
       start_period: 15s
     mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
     networks:
       - dooria-net
 
