@@ -90,6 +90,10 @@ systemctl status lightnvr-db-snapshot.timer   # diario 05:29 (antes do restic 05
 # e so aborta se nao conseguir; NAO existe unit lightnvr.service — restaurar o db usa
 # 'docker stop lightnvr': ver docs/stages/031.5-lightnvr-db-backup.md §7.
 
+# Snapshot + teste de restauracao do banco do DoorIA (ADR-027)
+systemctl status dooria-db-snapshot.timer    # diario 05:33 (antes do restic 05:37)
+/opt/docker/stacks/dooria/scripts/restore-test.sh   # restaura o ultimo dump num Postgres descartavel e compara
+
 # Units systemd versionadas (Etapa 31.1) -> systemd/ (sem secrets)
 diff -q /etc/systemd/system/backup-restic.service systemd/backup-restic.service   # sincronia host <-> repo
 diff -q /etc/systemd/system/backup-restic.timer  systemd/backup-restic.timer

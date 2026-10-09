@@ -133,6 +133,8 @@ firewall se for necessário permitir outra sub-rede (exigiria ADR; **não** expo
 4. `POST /api/v1/gates/<id>/trigger` e `/xpe/trigger-relay` → `202`.
 5. Vídeo (se habilitado): stream no painel via go2rtc (WebRTC/MSE na LAN).
 6. `preflight.sh` e `smoke-test.sh` sem FAIL; `SECURITY.md` coerente.
+7. Backup restaurável: `bash scripts/restore-test.sh` → OK (tabelas e contagens
+   idênticas); confirmar que o dump diário está no restic (`05:33` → `05:37`).
 
 ## Rollback
 

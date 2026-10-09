@@ -101,6 +101,10 @@ tar -tzf home-server-<stamp>.tar.gz | head        # lista o conteúdo
 Teste real de restauração (arquivo pequeno e container ESPHome) está
 registrado em `/opt/reports/etapa-17-backup-recuperacao.txt`.
 
+Para o banco do **DoorIA**, a restauração do dump é verificada de forma
+automatizada por `stacks/dooria/scripts/restore-test.sh` (Postgres descartável;
+compara tabelas e contagens) — ver `stacks/dooria/README.md`.
+
 ## Plano de evolução
 
 As pendências (mídia externa, cópia off-site, gravações do LightNVR,

@@ -52,12 +52,13 @@ curl -sk --resolve portaria.home.arpa:443:127.0.0.1 https://portaria.home.arpa/a
 
 ## Diagnóstico automatizado
 
-Dois scripts em `stacks/dooria/scripts/` (ambos leem só `secrets/dooria/app.env`,
+Três scripts em `stacks/dooria/scripts/` (todos leem só `secrets/dooria/app.env`,
 não imprimem segredos e retornam `!= 0` se houver falha):
 
 ```bash
-bash stacks/dooria/scripts/smoke-test.sh   # 17 checagens funcionais (modo simulado)
-bash stacks/dooria/scripts/preflight.sh    # prontidão para go-live
+bash stacks/dooria/scripts/smoke-test.sh    # 17 checagens funcionais (modo simulado)
+bash stacks/dooria/scripts/preflight.sh     # prontidão para go-live
+bash stacks/dooria/scripts/restore-test.sh  # prova que o último dump restaura
 ```
 
 - **`smoke-test.sh`** — login `super_admin`, 11 GETs autenticados, DTMF válido
@@ -68,6 +69,10 @@ bash stacks/dooria/scripts/preflight.sh    # prontidão para go-live
   portas publicadas, **validador de produção em dry-run** (`docker run`
   efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP) e firewall.
   Resultado atual: **21 OK, 1 WARN, 1 FAIL**.
+- **`restore-test.sh`** — restaura o dump mais recente num Postgres
+  **descartável** (mesma imagem, `--network none`, `docker rm -f` no fim) e
+  compara tabelas e contagem exata de linhas com a origem (somente leitura).
+  Resultado: **17 tabelas / contagens idênticas**. Rode após migrações de schema.
 
 Único FAIL: o `productionValidator` (strict) reprova `CONDO_CNPJ` (exige 14
 dígitos válidos) e `CONDO_STATE` (sigla da UF), ainda `PENDENTE`. WARN: SIP do
@@ -119,6 +124,7 @@ Diagrama e units em `systemd/README.md`.
 ```bash
 systemctl start dooria-db-snapshot.service        # gera agora
 ls -l /var/backups/dooria/                         # dooria-<ts>.dump
+bash stacks/dooria/scripts/restore-test.sh         # prova que o dump restaura
 
 # restore (ex.: para um banco vazio dooria_db):
 docker exec -i dooria-postgres pg_restore -U dooria -d dooria_db --clean --if-exists \

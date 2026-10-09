@@ -4,6 +4,21 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: teste de restauração do dump (backup testado)
+
+- **`stacks/dooria/scripts/restore-test.sh`**: restaura o dump mais recente num
+  Postgres **descartável** (mesma imagem do `dooria-postgres`, `--network none`,
+  auth `trust`, sem senha persistida), com `pg_restore --exit-on-error
+  --no-owner --no-acl`; compara **tabelas** (`public`) e **contagem exata de
+  linhas** com a origem (somente leitura). Derruba o descartável sempre (trap) e
+  retorna `!= 0` em qualquer divergência. `wait` robusto (query real + retry em
+  erro de startup do entrypoint). Variáveis `DRT_*` para teste.
+- **Resultado**: dump atual restaura — **17 tabelas / contagens idênticas**.
+  Casos negativos validados (dump corrompido e ausência de dump → `rc != 0`;
+  nenhum container residual).
+- **Docs**: `stacks/dooria/README.md` (§Diagnóstico, §Backup), `GO-LIVE.md`
+  (aceitação, passo 7), `backups/README.md`, `README-DOCUMENTATION.md`.
+
 ## [Adicionado] — 2026-10-09 — DoorIA: backup consistente do Postgres (pg_dump + restic)
 
 - **Problema**: o novo Postgres do DoorIA só era copiado como data dir ativo
