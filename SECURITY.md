@@ -38,6 +38,8 @@ neste documento.
   necessário para o porteiro SIP: `5060/udp`, `10000-10100/udp` (RTP),
   `8089/tcp` (WSS) e `8555/tcp+udp` (go2rtc). AMI `5038` e o Postgres são
   internos. **SIP sem TLS** (aceito em LAN durante a homologação; ADR-027).
+  Produção: **LAN-only, sem WAN** — ver ADR-028 (firewall inalterado; ACL no
+  Asterisk proposto).
 
 ## SSH
 
@@ -169,7 +171,7 @@ Resultado real da varredura de `.md` e relatórios `.txt`:
 | — | Credencial RTSP exposta em relatórios | Médio | Re-auditoria A1 rev.2 (2026-10-07): 12 vivas → 0 redigidas; **rotação pendente (M4)** |
 | — | Credencial do Homepage salva no perfil do quiosque | Baixo | Aceito (console físico; sem senha em scripts) |
 | — | Console X sem display manager (`allowed_users=anybody`) | Baixo | Aceito (acesso físico) |
-| — | DoorIA: 5 portas SIP/RTP/WSS/WebRTC expostas na LAN, SIP sem TLS | Baixo | Aceito em homologação (LAN; ADR-027) |
+| — | DoorIA: 5 portas SIP/RTP/WSS/WebRTC expostas na LAN, SIP sem TLS | Baixo | Aceito em homologação (LAN; ADR-027); produção LAN-only (ADR-028) |
 | — | DoorIA: `cap_drop: ALL` ausente nos `dooria-*` | Baixo | RESOLVIDO (`cap_drop: ALL` + `cap_add` mínimas; 4/4 healthy; 2026-10-09) |
 | — | DoorIA: rootfs gravável / sem limite de processos | Baixo | RESOLVIDO (`read_only` + tmpfs em 3/4; não-root em app/go2rtc; `pids_limit`/`cpus` nos 4; 2026-10-09) |
 

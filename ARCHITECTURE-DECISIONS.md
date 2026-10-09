@@ -635,6 +635,59 @@ Descartada · Adiada.
 - Aceita pelo usuário (2026-10-09). Detalhes em `stacks/dooria/README.md` e
   `/opt/reports/dooria-0{1,2}-*.md`.
 
+## ADR-028 — Exposição e firewall do DoorIA em produção (LAN-only, sem WAN)
+
+- Contexto: ao promover o DoorIA (ADR-027) de homologação para produção
+  (`NODE_ENV=production`, `HARDWARE_MODE=real`) é preciso definir a
+  **postura de exposição**. O stack publica no host 5 portas —
+  `5060/udp` (SIP/UDP), `10000-10100/udp` (RTP), `8089/tcp` (WSS/WebSocket) e
+  `8555/tcp+udp` (WebRTC do go2rtc) — e o totem XPE (`192.168.18.98`) está na
+  **mesma LAN** `192.168.18.0/24`. As regras do repositório proíbem exposição
+  à WAN (`AGENTS.md`), e ADR-008/ADR-010 fixam INPUT `drop` e ausência de VPN.
+- Decisão: manter a produção **LAN-only** e **não expor o DoorIA à WAN**:
+  1. **Sem mudança no firewall do host** para o cenário atual (totem na LAN).
+     O `DOCKER-USER` versionado (`scripts/firewall.sh`) já faz `RETURN` para
+     `192.168.18.0/24` e `DROP` de conexões `NEW` vindas da NIC física
+     (`enp6s0`); logo as 5 portas alcançam **somente a LAN**, e o tráfego
+     container→fora segue por `RETURN`. INPUT permanece `drop`.
+  2. **Sem NAT/port-forward** no roteador para qualquer porta do DoorIA.
+  3. **Não fixar SIP/RTP por IP de origem** no firewall (ex.: só `.98`):
+     os ramais softphone `101/102/201` podem estar em qualquer host da LAN, e
+     a segregação por identidade é feita **na aplicação** (auth SIP), não por
+     IP. Pinar no firewall quebraria softphones legítimos.
+  4. **Defense-in-depth no Asterisk** (config do stack, não firewall do host):
+     adicionar `identify`/`acl` ao `pjsip.conf` gerado pelo
+     `asterisk-entrypoint.sh` (`deny=0.0.0.0/0.0.0.0`; `permit` das redes
+     `192.168.18.0/24` e `172.28.0.0/24`) para rejeitar registro/INVITE de
+     fora da LAN **mesmo** que uma porta venha a ser exposta. O AMI (5038)
+     já é restrito a `127.0.0.1` + sub-rede Docker. **Proposto** (exige
+     alterar o entrypoint e revalidar com `smoke-test.sh`).
+  5. **Acesso remoto** (moradores/guarita fora da LAN), se um dia for
+     requisito, **somente via VPN** — nunca publicar `5060/udp`, RTP,
+     `8089/tcp` ou `8555` na WAN. Exigiria novo ADR (hoje ADR-010 adia a VPN);
+     com VPN, ajustar `external_media_address`/candidates do WebRTC para o IP
+     alcançável pela VPN.
+  6. **Go-live**: promover `dooria-*` de **WARN → CRIT** no
+     `monitoring/health-check.sh` e incluir a verificação de firewall abaixo
+     no `stacks/dooria/GO-LIVE.md`.
+- Consequências: nenhuma porta nova é aberta e nenhuma regra do host muda no
+  go-live LAN-only; a superfície externa continua **zero**. O item 4 reduz a
+  exposição **dentro** da LAN (um host comprometido não fala SIP com o
+  Asterisk). Em contrapartida, acesso remoto de moradores fica **indisponível**
+  até existir VPN — limitação aceita por ora.
+- Verificação (go-live): `iptables -S INPUT | grep '^-P'` → `-P INPUT DROP`;
+  `iptables -S DOCKER-USER` → `RETURN` LAN, `DROP` `NEW`, `RETURN`; de **fora**
+  da LAN (ex.: hotspot) `nc -vzu <ip-público> 5060` e `8555` devem dar
+  timeout/recusa; na LAN `docker exec dooria-asterisk asterisk -rx 'pjsip show
+  transports'` lista os transports ativos.
+- Rollback: nenhuma regra de firewall é adicionada por este ADR. Se o item 4
+  for aplicado e causar regressão, reverter o `asterisk-entrypoint.sh` do Git e
+  recriar o container; o host continua íntegro por `scripts/firewall.sh apply`
+  (idempotente) ou `scripts/firewall.sh rollback`.
+- **Proposta — aguardando autorização (2026-10-09)**; não altera o firewall
+  nem o entrypoint do Asterisk até aceitação. Detalhes operacionais no
+  `stacks/dooria/GO-LIVE.md` §Passo 5.
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).

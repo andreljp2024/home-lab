@@ -117,11 +117,32 @@ relé físico.
 
 ## Passo 5: firewall
 
-Na configuração atual o `DOCKER-USER` faz `RETURN` para `192.168.18.0/24` e
-descarta o resto: as portas do DoorIA (SIP/RTP/WSS/WebRTC) são alcançáveis
-**somente da LAN** — não há mudança necessária para uso local. Só revisar o
-firewall se for necessário permitir outra sub-rede (exigiria ADR; **não** expor
-à WAN).
+Postura de produção definida no **ADR-028** (`ARCHITECTURE-DECISIONS.md`):
+**LAN-only, sem exposição à WAN**. Na configuração atual o `DOCKER-USER` faz
+`RETURN` para `192.168.18.0/24` e descarta o resto (`NEW` vinda da NIC): as
+portas do DoorIA (SIP/RTP/WSS/WebRTC) são alcançáveis **somente da LAN** — não
+há mudança de firewall necessária para uso local, e **não** se faz NAT/forward
+na WAN. Expor outra sub-rede ou a WAN exigiria novo ADR.
+
+Verificação no go-live (ver ADR-028):
+
+```bash
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+iptables -S INPUT | grep '^-P'      # -P INPUT DROP
+iptables -S DOCKER-USER             # RETURN LAN + DROP NEW + RETURN
+# de FORA da LAN (ex.: hotspot): nada deve responder
+nc -vzu <ip-publico> 5060 ; nc -vzu <ip-publico> 8555   # timeout/recusa
+# na LAN: transports ativos
+docker exec dooria-asterisk asterisk -rx 'pjsip show transports'
+```
+
+**Defense-in-depth (proposto no ADR-028, item 4):** ACL no próprio Asterisk
+(`identify`/`acl` no `pjsip.conf` gerado — `deny 0.0.0.0/0`, `permit` da LAN),
+para rejeitar registro/INVITE externo mesmo que uma porta fosse exposta. Não
+aplicado até autorização.
+
+**Promover a CRIT:** no go-live, mover os `dooria-*` de `CONTAINERS_WARN` para
+`CONTAINERS_CRIT` em `monitoring/health-check.sh`.
 
 ## Passo 6: aceitação (fim a fim)
 

@@ -4,6 +4,18 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — ADR-028: postura de firewall/exposição do DoorIA para produção
+
+- `ARCHITECTURE-DECISIONS.md`: **ADR-028** — produção **LAN-only, sem WAN**;
+  firewall do host inalterado (o `DOCKER-USER` já restringe à LAN); sem
+  NAT/forward; sem pin de SIP/RTP por IP; **ACL no Asterisk** (`identify`/`acl`
+  do `pjsip.conf`) como defense-in-depth (proposto); acesso remoto só via VPN
+  (ADR futuro); go-live promove `dooria-*` de WARN→CRIT. **Proposta —
+  aguardando autorização**; nenhuma regra/entrypoint alterado.
+- `stacks/dooria/GO-LIVE.md` §Passo 5: verificação de firewall (de fora da LAN
+  nada responde) + ACL proposta + promoção a CRIT.
+- `SECURITY.md`: seção DoorIA e matriz de riscos apontam para o ADR-028.
+
 ## [Adicionado] — 2026-10-09 — Homepage: card do DoorIA no grupo "Portaria"
 
 - `config/management/homepage/services.yaml`: novo grupo **Portaria** com o
