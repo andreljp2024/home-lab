@@ -153,5 +153,8 @@ Nenhum dispositivo ESP32/ESP8266 real (NÃO IMPLEMENTADO). Busca mDNS = 0.
 | `/etc/cron.d/backup-mosquitto` | diário 04:23 | Backup Mosquitto |
 | `/etc/cron.d/backup-esphome` | diário 04:33 | Backup ESPHome |
 | `/etc/cron.d/backup-uptime-kuma` | diário 04:43 | Backup Uptime Kuma |
+| `lightnvr-db-snapshot.timer` | diário 05:29 | Snapshot consistente do `lightnvr.db` |
+| `dooria-db-snapshot.timer` | diário 05:33 | Snapshot consistente do Postgres do DoorIA |
+| `backup-restic.timer` | diário 05:37 | Backup local cifrado (restic) |
 
 `/opt/scripts/backup-home-server.sh` existe mas **NÃO está agendado**.

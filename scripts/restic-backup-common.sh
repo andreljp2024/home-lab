@@ -23,12 +23,15 @@ RET_MONTHLY=3      # manter 3 backups mensais
 
 # --- fontes (categorias B: criticas e nao reproduziveis pelo Git) -----------
 # /var/backups/lightnvr = snapshots consistentes do LightNVR (Etapa 31.5);
-# o lightnvr.db ATIVO nao e fonte (excluido abaixo; validacoes 31.6/31.7).
+# /var/backups/dooria   = snapshots consistentes do Postgres do DoorIA
+#                         (stacks/dooria/scripts/db-snapshot.sh);
+# os bancos ATIVOS nao sao fonte (excluidos abaixo).
 RESTIC_SOURCES=(
   /opt/docker
   /opt/scripts
   /opt/reports
   /var/backups/lightnvr
+  /var/backups/dooria
   /etc/cron.d
   /etc/systemd/system/homelab-health.timer
   /etc/systemd/system/homelab-health.service
@@ -42,6 +45,8 @@ RESTIC_SOURCES=(
 # --- exclusoes --------------------------------------------------------------
 #   database/ do lightnvr        - banco ATIVO em voo NAO e fonte; a fonte e
 #                                  o snapshot consistente em /var/backups/lightnvr
+#   dooria/postgres/ do DoorIA   - data dir do Postgres ATIVO "em voo"; a fonte
+#                                  e o dump consistente em /var/backups/dooria
 #   lightnvr/var-log             - logs do NVR (descartaveis)
 #   kuma error.log               - 146 MiB+, log regeneravel
 #   *.bak-* / *.backups          - copias internas do propio lightnvr.db (160MiB)
@@ -55,6 +60,7 @@ RESTIC_EXCLUDES=(
   '/opt/docker/data/lightnvr/var-log/'
   '/opt/docker/data/lightnvr/var-lib/lightnvr/www/'
   '/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/'
+  '/opt/docker/data/dooria/postgres/'
   '/opt/docker/data/management/uptime-kuma/error.log'
   '*.bak-*'
   '*.backups'

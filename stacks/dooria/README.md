@@ -107,6 +107,24 @@ Os quatro containers usam `no-new-privileges:true` **e** `cap_drop: ALL`, com
    DTMF `*07`/`*08` (abertura via relé — só após confirmar hardware/relé).
 4. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.
 
+## Backup e restauração do banco
+
+O data dir do Postgres (`/opt/docker/data/dooria/postgres/`) **não** é copiado
+"em voo" (fica excluído dos backups). A fonte é o dump lógico consistente de
+`scripts/db-snapshot.sh` (`pg_dump -Fc`, validado com `PGDMP`+`pg_restore -l`),
+gravado em `/var/backups/dooria/` (retenção local 3), agendado pelo
+`dooria-db-snapshot.timer` (05:33) e consumido pelo `backup-restic` (05:37).
+Diagrama e units em `systemd/README.md`.
+
+```bash
+systemctl start dooria-db-snapshot.service        # gera agora
+ls -l /var/backups/dooria/                         # dooria-<ts>.dump
+
+# restore (ex.: para um banco vazio dooria_db):
+docker exec -i dooria-postgres pg_restore -U dooria -d dooria_db --clean --if-exists \
+  < /var/backups/dooria/dooria-<ts>.dump
+```
+
 ## Reversão
 
 ```bash

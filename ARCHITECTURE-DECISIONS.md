@@ -609,6 +609,10 @@ Descartada · Adiada.
      credenciais do XPE e roda `productionValidator`.
   5. DNS `portaria.home.arpa` no Pi-hole e `local_net`/`external_*` corretos
      (`192.168.18.0/24` + `172.28.0.0/24`; `192.168.18.254`).
+  6. **Backup consistente do banco**: o data dir do Postgres **não** é copiado
+     "em voo" (excluído do restic); a fonte é o dump `pg_dump -Fc`
+     (`stacks/dooria/scripts/db-snapshot.sh`), em `/var/backups/dooria`, via
+     `dooria-db-snapshot.timer` (05:33).
 - Consequência: nenhuma mudança em serviços existentes (4 containers novos,
   13/13 `healthy`); o host modesto recebe ~90 MiB RAM / ~1% CPU. Em
   contrapartida, **5 portas ficam expostas à LAN** (SIP/RTP/WSS/WebRTC). Os

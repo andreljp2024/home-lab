@@ -735,9 +735,14 @@ nomes fixos).
   `xpe3115` (`192.168.18.98` → `192.168.18.254:5060`). Ramais de teste 101/102/201.
   `local_net = 192.168.18.0/24` + `172.28.0.0/24`; `external_* =
   192.168.18.254`.
-- Documentação do stack: `stacks/dooria/README.md`; auditoria e implementação
+- Documentação do stack: `stacks/dooria/README.md`; runbook de go-live em
+  `stacks/dooria/GO-LIVE.md`; auditoria e implementação
   em `/opt/reports/dooria-01-auditoria-fase1-3.md` e
   `/opt/reports/dooria-02-implementacao.md`.
+- **Backup:** o data dir do Postgres não é copiado "em voo"; a fonte é o dump
+  `pg_dump -Fc` de `stacks/dooria/scripts/db-snapshot.sh` em `/var/backups/dooria`
+  (`dooria-db-snapshot.timer`, 05:33), incluído no `backup-restic`. Restaura com
+  `pg_restore` (ver `stacks/dooria/README.md`).
 - **Pendências (bloqueiam o go-live):** (1) habilitar SIP no XPE e registrar o
   ramal; (2) preencher `CONDO_*` e `XPE_RTSP_PASSWORD` reais no segredo;
   (3) testar chamada totem→ramal, áudio bidirecional e DTMF `*07`/`*08`;

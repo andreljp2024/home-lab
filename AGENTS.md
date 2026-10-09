@@ -118,10 +118,11 @@ nft list ruleset            # leitura; aplicar exige cuidado
   `README-DOCUMENTATION.md` (índice) coerente. Nunca incluir segredos.
 - Timers: `homelab-health.timer` (5 min), `lightnvr-storage-guard.timer`,
   `lightnvr-db-snapshot.timer` (diário 05:29 — snapshot consistente do
-  `lightnvr.db`, Etapa 31.5) e `backup-restic.timer` (diário 05:37, backup
-  regional cifrado; ver `docs/stages/031-backup-offsite.md`). Etapa 31.6: os
-  timers de snapshot e restic são independentes — o backup **self-heal** cobre
-  snapshot ausente/velho.
+  `lightnvr.db`, Etapa 31.5), `dooria-db-snapshot.timer` (diário 05:33 — dump
+  `pg_dump -Fc` do Postgres do DoorIA, ADR-027) e `backup-restic.timer` (diário
+  05:37, backup regional cifrado; ver `docs/stages/031-backup-offsite.md`).
+  Etapa 31.6: os timers de snapshot e restic são independentes — o backup
+  **self-heal** cobre snapshot ausente/velho.
 - O Docker só sobe **após** o mount do HDD do NVR (drop-in
   `/etc/systemd/system/docker.service.d/10-lightnvr-mount.conf`, apenas `After=`);
   **não** trocar por `RequiresMountsFor` (faria o Docker inteiro falhar sem o HDD).

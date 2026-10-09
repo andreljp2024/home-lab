@@ -4,6 +4,26 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: backup consistente do Postgres (pg_dump + restic)
+
+- **Problema**: o novo Postgres do DoorIA só era copiado como data dir ativo
+  (torn-read risk) — sem snapshot consistente.
+- **`stacks/dooria/scripts/db-snapshot.sh`**: dump lógico `pg_dump -Fc` via
+  socket local do container `dooria-postgres`, validado (magic `PGDMP` +
+  `pg_restore -l`), `chmod 600`, publicação atômica, retenção local 3 e stamp de
+  sucesso (`…/monitoring/state/dooria-db-snapshot-last`). Falha → `exit != 0`
+  sem stamp. Variáveis `DDS_*` para testes.
+- **systemd**: `dooria-db-snapshot.service`/`.timer` (diário **05:33**, entre o
+  LightNVR 05:29 e o restic 05:37), versionadas em `systemd/` e **instaladas**
+  (`/var/backups/dooria` 700 + log pré-criados por causa do sandbox).
+- **restic**: `/var/backups/dooria` adicionado às fontes e
+  `/opt/docker/data/dooria/postgres/` às exclusões
+  (`scripts/restic-backup-common.sh`). Validado com `restic backup --dry-run`:
+  o dump entra e o data dir ativo fica de fora.
+- **Docs**: `systemd/README.md`, `backups/README.md`, `INVENTORY.md` (timers),
+  `AGENTS.md`, `HOME-SERVER.md` §32, ADR-027, `stacks/dooria/README.md`
+  (backup/restore).
+
 ## [Adicionado/Endurecido] — 2026-10-09 — DoorIA: hardening dos containers + runbook de go-live
 
 - **Hardening**: os 4 containers `dooria-*` passam a aplicar `cap_drop: ALL`
