@@ -338,7 +338,7 @@ done
 {
   echo; echo "## SERVICOS (HTTP via Traefik)"
 } >> "$TMP"
-http_check() { # nome host path esperado
+http_check() { # nome host path esperado [nivel: CRIT|WARN]
   local nome="$1" host="$2" path="${3:-/}" chk="$4"
   local code
   code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 \
@@ -346,7 +346,7 @@ http_check() { # nome host path esperado
   printf '  %-9s %-22s -> %s\n' "$nome" "$host" "${code:-000}" >> "$TMP"
   case "$chk" in
     *"$code"*) cond OK "service_$nome" "$nome responde ($code)";;
-    *)         cond CRIT "service_$nome" "$nome indisponivel (HTTP $code)";;
+    *)         cond "${5:-CRIT}" "service_$nome" "$nome indisponivel (HTTP $code)";;
   esac
 }
 TCODE=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 \
@@ -359,6 +359,7 @@ http_check esphome esphome.home.arpa / 200401
 http_check uptime  uptime.home.arpa  / 200302
 http_check home    home.home.arpa    / 200401
 http_check pihole  pihole.home.arpa  / 403302
+http_check portaria portaria.home.arpa / 200 WARN
 if [ "$(docker inspect mosquitto --format '{{.State.Health.Status}}' 2>/dev/null)" = "healthy" ]; then
   echo "  mosquitto healthcheck -> healthy" >> "$TMP"; cond OK service_mqtt "MQTT (mosquitto) healthy"
 else

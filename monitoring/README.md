@@ -51,8 +51,9 @@ Seções do relatório: `HOST`, `CPU`, `RAM`, `SWAP`, `SSD (/)`,
   contagem de restarts (aumento desde a última verificação gera aviso).
 - **Rede/DNS**: rota default, gateway, HTTPS externo; DNS do Pi-hole (`127.0.0.1` e
   `192.168.18.254`), nomes locais `*.home.arpa` (`homelab ha nvr pihole traefik
-  esphome home uptime`) e aliases `traefik.homelab.local` / `pihole.homelab.local`.
-- **Serviços**: HTTP via Traefik (Traefik, HA, NVR, ESPHome, Homepage, Pi-hole) e
+  esphome home uptime portaria`) e aliases `traefik.homelab.local` / `pihole.homelab.local`.
+- **Serviços**: HTTP via Traefik (Traefik, HA, NVR, ESPHome, Homepage, Pi-hole e
+  Portaria/DoorIA — este em nível WARN durante a homologação) e
   healthcheck do MQTT; unidade systemd em falha.
 - **SMART**: `smartctl -H`/`-A` pelos caminhos **by-id** (a letra `/dev/sdX` muda
   entre boots): SSD de sistema (`ata-KEEPDATA_SSD_120GB_…`) e HD USB do NVR
@@ -181,7 +182,7 @@ Reutiliza a Etapa 18: o `health-check.sh` passa a emitir condicoes estruturadas
 | `dns_pihole` | CRIT | DNS interno falha | 15 min | local |
 | `dns_local_<nome>` | WARN | home.arpa nao resolve | 15 min | local |
 | `dns_local_alias_<nome>` | WARN | homelab.local nao resolve | 15 min | local |
-| `service_<nome>` | CRIT | HTTP fora do esperado | 15 min | local |
+| `service_<nome>` | CRIT/WARN | HTTP fora do esperado (Portaria/DoorIA em WARN na homologação) | 15 min | local |
 | `service_mqtt` | CRIT | unhealthy | 15 min | local |
 | `systemd_failed` | WARN | >= 1 unidade falha | 15 min | local |
 | `smart_<dev>_health` | CRIT | health != PASSED | 15 min | local |

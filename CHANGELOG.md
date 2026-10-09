@@ -4,6 +4,17 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — Monitoração HTTP do painel DoorIA
+
+- `monitoring/health-check.sh`: `http_check` agora aceita nível opcional
+  (CRIT por padrão) e foi incluída a checagem
+  `http_check portaria portaria.home.arpa / 200 WARN` — o painel passa a ser
+  verificado via Traefik no `health-check` de 5 min (WARN durante homologação,
+  como os containers `dooria-*`). Validado: `portaria -> 200` em
+  `/opt/reports/health-current.txt`.
+- `monitoring/README.md`: lista de nomes/serviços e tabela de alertas atualizadas
+  (`service_portaria`; `service_<nome>` CRIT/WARN).
+
 ## [Adicionado] — 2026-10-09 — DoorIA: ACL de rede no Asterisk (ADR-028, defense-in-depth)
 
 - `stacks/dooria/config/asterisk/asterisk-entrypoint.sh`: gera a seção
