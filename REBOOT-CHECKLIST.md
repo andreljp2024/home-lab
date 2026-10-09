@@ -11,7 +11,7 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 - [ ] `docker ps` — confirmar 13/13 containers `healthy` (9 base + 4 DoorIA).
 - [ ] `findmnt /opt/lightnvr-recordings` — confirmar HDD por UUID montado.
 - [ ] `tail -n 20 /opt/docker/data/monitoring/logs/alerts.log` — ver pendências.
-- [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard'`.
+- [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard|db-snapshot|backup-restic'`.
 - [ ] Anotar `boot_id`: `cat /proc/sys/kernel/random/boot_id`.
 - [ ] Opcional: backup manual do geral: `/opt/scripts/backup-home-server.sh`.
 
@@ -29,10 +29,11 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 - [ ] `systemctl status homelab-firewall --no-pager` — ativo.
 - [ ] `dig @192.168.18.254 ha.home.arpa +short` — resolver.
 - [ ] `curl -kI https://ha.home.arpa` / `https://nvr.home.arpa` /
-      `https://pihole.home.arpa` / `https://esphome.home.arpa` (401 é OK).
+      `https://pihole.home.arpa` / `https://esphome.home.arpa` (401 é OK);
+      `https://portaria.home.arpa` → 200/302 (DoorIA, sem auth).
 - [ ] `tail -n 30 /opt/docker/data/monitoring/logs/alerts.log` —
       esperar `[RECOVERED]`/estado normal; conferir aviso `system_reboot`.
-- [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard'` — ativos.
+- [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard|db-snapshot|backup-restic'` — ativos.
 - [ ] Verificação rápida de gravação nova em `/opt/lightnvr-recordings`.
 - [ ] (Se usar o console físico) a `tty1` faz **autologin** do `andreljp` e a
       sessão gráfica inicia sozinha (`startx` → Fluxbox → Chromium/
