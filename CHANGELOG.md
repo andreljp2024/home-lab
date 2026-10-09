@@ -4,6 +4,15 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: patch do delta do clone (`server.ts`) versionado
+
+- `stacks/dooria/patches/0001-homelab-serve-spa-static.patch` captura o único
+  delta local do clone `/opt/dooria` (commit pinado `68c155a`) — flags
+  `SERVE_SPA=static` e `VITE_ALLOWED_HOSTS`. Antes, o delta existia só no clone
+  (fora do Git); agora é **reproduzível** num re-clone.
+- Validado: `git apply --check` aplica limpo sobre `68c155a` (worktree
+  descartável). Instruções de aplicação em `stacks/dooria/README.md`.
+
 ## [Endurecido] — 2026-10-09 — DoorIA: app e go2rtc como usuário não-root
 
 - `dooria-app` → `user: 1000:1000` (`node`); `dooria-go2rtc` → `user:

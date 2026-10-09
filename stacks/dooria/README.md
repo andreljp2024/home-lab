@@ -92,7 +92,20 @@ permitir o host do proxy:
 - `SERVE_SPA=static` → usa `express.static(dist)` + fallback `index.html`.
 - `VITE_ALLOWED_HOSTS` → lista de hosts aceitos pelo Vite (quando em dev).
 
-Ao re-clonar `/opt/dooria`, reaplicar o delta.
+O delta é **1 arquivo** e está versionado como patch:
+`stacks/dooria/patches/0001-homelab-serve-spa-static.patch`. O build context é o
+clone pinado `/opt/dooria` (commit `68c155a`). Ao **re-clonar** `/opt/dooria`:
+
+```bash
+cd /opt/dooria
+git checkout 68c155a            # pin exato do build
+git apply --check /opt/docker/stacks/dooria/patches/0001-homelab-serve-spa-static.patch \
+  && git apply /opt/docker/stacks/dooria/patches/0001-homelab-serve-spa-static.patch
+cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compose up -d dooria-app
+```
+
+> Para regenerar o patch após novos ajustes:
+> `cd /opt/dooria && git diff server.ts > /opt/docker/stacks/dooria/patches/0001-homelab-serve-spa-static.patch`
 
 ## Segurança
 
