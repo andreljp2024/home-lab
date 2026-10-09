@@ -4,6 +4,43 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA (Enlace-DoorIA) integrado ao Home Lab (stack isolada, homologação)
+
+- **Contexto**: integração do DoorIA (`github.com/sevillacond/DoorIA`, commit
+  `68c155a`) ao Home Lab, seguindo `/tmp/dooria01.txt`. Auditoria read-only em
+  `/opt/reports/dooria-01-auditoria-fase1-3.md`.
+- **Branch**: `feat/dooria-integration` (não mergeada na `main`).
+- **Stack**: `stacks/dooria/` — 4 containers (`dooria-postgres`, `dooria-app`,
+  `dooria-asterisk`, `dooria-go2rtc`), rede dedicada `dooria-net` `172.28.0.0/24`
+  + rede `proxy`. Painel exposto **só** via Traefik em `https://portaria.home.arpa`
+  (sem `ports` no app). Imagens fixadas por digest.
+- **Sem `network_mode: host`**: Asterisk em bridge publica apenas `5060/udp`,
+  faixa RTP `10000-10100/udp` e `8089/tcp` (WSS); go2rtc publica `8555/tcp+udp`.
+  AMI 5038 restrito à rede `dooria-net`. `local_net` corrigido para
+  `192.168.18.0/24`; `external_media_address=192.168.18.254`.
+- **Segredos fora do Git**: `secrets/dooria/app.env` (600, `secrets/` ignorado).
+  `pjsip.conf`/`manager.conf` são gerados em runtime pelo entrypoint (as senhas
+  hardcodadas do upstream **não** foram trazidas). Nada versionado.
+- **Mudança local no source** (`/opt/dooria`): `server.ts` ganhou
+  `SERVE_SPA=static` (serve o build `dist/` sem depender do Vite dev server) e
+  `VITE_ALLOWED_HOSTS` (host do proxy). Alternativa a rodar em modo produção,
+  que exigiria dados reais de condomínio inexistentes hoje.
+- **DNS**: `portaria.home.arpa` adicionado em `pihole.toml` (`[dns] hosts`) e
+  espelhado em `data/pihole/dnsmasq/99-local.conf`.
+- **Perfil**: `NODE_ENV=development`, `DEPLOY_TARGET=homolog`,
+  `HARDWARE_MODE=simulated`. **Não** é go-live de produção.
+- **Validação**: 13/13 containers `healthy`; `/api/v1/health/ready` →
+  `postgresql=ok, asterisk=ok, ami=ok`; login `super_admin` OK (interno e via
+  Traefik); rotas existentes (nvr/ha/traefik/homepage/uptime) intactas. Footprint
+  do DoorIA ~90 MiB RAM e ~1% CPU (a carga CRIT do host é do LightNVR).
+- **Pendências (exigem intervenção física/autorização)**: habilitar SIP no XPE
+  3115 IP (`.98`, porta 5060 fechada), preencher `CONDO_*` e `XPE_RTSP_PASSWORD`
+  reais, e testar chamada do totem + áudio bidirecional + DTMF `*07`/`*08`.
+- **Backup/rollback**: `pihole.toml` salvo em `/root/dooria-20261009/`;
+  reversão = `docker compose -f stacks/dooria/docker-compose.yml down` +
+  remover `portaria.home.arpa` + `git checkout main`.
+- **Docs**: `stacks/dooria/README.md`, `/opt/reports/dooria-01-auditoria-fase1-3.md`.
+
 ## [Corrigido] — 2026-10-08 — LightNVR: áudio desativado nas câmeras (intermitência em cam-08/09/10)
 
 - **Sintoma**: câmeras voltaram a ficar intermitentes no LightNVR.

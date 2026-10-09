@@ -1,0 +1,17 @@
+# ==============================================================================
+# DoorIA (Home Lab) - go2rtc em rede bridge (sem host network).
+# Cameras sao habilitadas preenchendo CAMERA_PORTARIA_URL em secrets/dooria/app.env.
+# ==============================================================================
+api:
+  listen: ":1984"
+  origin: ""
+
+webrtc:
+  listen: ":8555/tcp"
+  candidates:
+    - "${EXTERNAL_ADDRESS}:8555"
+
+rtsp:
+  listen: ":8554"
+
+streams: {}

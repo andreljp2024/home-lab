@@ -1,0 +1,89 @@
+# DoorIA (Enlace-DoorIA) no Home Lab
+
+Stack isolada do DoorIA: portaria autônoma (SIP/Asterisk + painel web + go2rtc),
+integrada ao Home Lab sem `network_mode: host` e sem alterar stacks existentes.
+
+- Fonte do build: `/opt/dooria` (clone pinado, commit `68c155a`).
+- Branch: `feat/dooria-integration`.
+- Auditoria: `/opt/reports/dooria-01-auditoria-fase1-3.md`.
+
+## Serviços
+
+| Container | Imagem (digest) | Rede | Portas no host | Papel |
+|---|---|---|---|---|
+| `dooria-postgres` | `postgres:16-alpine` | dooria-net | — | Banco (17 tabelas) |
+| `dooria-app` | `dooria-app:homolog` (build) | dooria-net + proxy | — (Traefik) | Painel/API Node na 3000 |
+| `dooria-asterisk` | `andrius/asterisk:20-alpine` | dooria-net | `5060/udp`, `10000-10100/udp`, `8089/tcp` | SIP/PJSIP + AMI 5038 |
+| `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` | dooria-net | `8555/tcp+udp` | RTSP→WebRTC |
+
+- Painel: `https://portaria.home.arpa` (Traefik + TLS interno; DNS no Pi-hole).
+- Rede `dooria-net` = `172.28.0.0/24` (sem conflito com `proxy`/`automation`).
+
+## Segredos
+
+Todos em `/opt/docker/secrets/dooria/app.env` (modo 600, `secrets/` ignorado no
+Git). O Compose lê esse arquivo via `.env` (symlink) e como `env_file`.
+`pjsip.conf`/`manager.conf` são gerados no start — **nunca** versionados.
+
+Campos **pendentes** (dado real do local):
+`CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...`, `XPE_RTSP_PASSWORD`.
+
+## Operação
+
+```bash
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+cd /opt/docker/stacks/dooria
+
+docker compose up -d          # sobe tudo
+docker compose ps             # status/health
+docker compose logs -f dooria-app
+
+# rebuild do app após mudar /opt/dooria
+docker compose build dooria-app && docker compose up -d dooria-app
+```
+
+Validar:
+
+```bash
+docker exec dooria-app wget -qO- http://127.0.0.1:3000/api/v1/health/ready
+docker exec dooria-asterisk asterisk -rx 'pjsip show endpoints'
+curl -sk --resolve portaria.home.arpa:443:127.0.0.1 https://portaria.home.arpa/api/v1/health
+```
+
+## Perfil atual: HOMOLOGAÇÃO
+
+`NODE_ENV=development`, `DEPLOY_TARGET=homolog`, `HARDWARE_MODE=simulated`.
+**Não** é go-live. O modo produção do DoorIA exige `CONDO_*` reais e falha no
+bootstrap sem eles (`productionValidator`).
+
+### Delta local em `/opt/dooria/server.ts`
+
+Para servir o build `dist/` sem o Vite dev server (o runner só tem `dist/`) e
+permitir o host do proxy:
+
+- `SERVE_SPA=static` → usa `express.static(dist)` + fallback `index.html`.
+- `VITE_ALLOWED_HOSTS` → lista de hosts aceitos pelo Vite (quando em dev).
+
+Ao re-clonar `/opt/dooria`, reaplicar o delta.
+
+## Pendências para go-live (intervenção física)
+
+1. **XPE 3115 IP** (`192.168.18.98`): habilitar SIP (porta 5060 hoje fechada) e
+   registrar o ramal `xpe3115` apontando para `192.168.18.254:5060` (UDP) com a
+   senha em `XPE_SIP_SECRET`.
+2. Preencher `CONDO_*` (identidade real) e as credenciais RTSP do XPE.
+3. Testar: registro SIP do totem; chamada totem→ramal; áudio bidirecional;
+   DTMF `*07`/`*08` (abertura via relé — só após confirmar hardware/relé).
+4. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.
+
+## Reversão
+
+```bash
+cd /opt/docker
+docker compose -f stacks/dooria/docker-compose.yml down -v   # -v remove o volume do banco
+# remover portaria.home.arpa de data/pihole/dnsmasq/99-local.conf e
+# data/pihole/config/pihole.toml, depois recarregar o DNS
+git checkout main
+```
+
+`docker compose down` (sem `-v`) preserva o banco. Nenhum stack existente é afetado.
