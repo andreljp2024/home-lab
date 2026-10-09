@@ -23,6 +23,15 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      # Necessarios ao entrypoint oficial do Postgres (chown/gosu na init/start)
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-dooria_db}"
       POSTGRES_USER: "${POSTGRES_USER:-dooria}"
@@ -51,6 +60,8 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       dooria-postgres:
         condition: service_healthy
@@ -85,6 +96,13 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      # /etc/asterisk pertence ao uid 1000 (asterisk); o entrypoint gera os
+      # .conf como root e o binario precisa ler/grav. Sem este cap o drop de
+      # ALL impede a escrita/leitura (ver ADR-027).
+      - DAC_OVERRIDE
     entrypoint: ["/bin/sh", "/opt/dooria/asterisk-entrypoint.sh"]
     env_file:
       - /opt/docker/secrets/dooria/app.env
@@ -119,6 +137,8 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     env_file:
       - /opt/docker/secrets/dooria/app.env
     volumes:

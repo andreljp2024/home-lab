@@ -63,6 +63,8 @@ atualizado ao criar/remover documentos.
 | `monitoring/README.md` | Monitoramento, indicadores e limites |
 | `stacks/lightnvr/README.md` | LightNVR (câmeras, retenção, HD) |
 | `stacks/dooria/README.md` | DoorIA — porteiro/interfone IP (SIP/Asterisk, go2rtc; homologação) |
+| `stacks/dooria/GO-LIVE.md` | DoorIA — runbook de go-live (SIP do XPE, `CONDO_*`, produção, aceitação) |
+| `stacks/dooria/scripts/` | DoorIA — `smoke-test.sh` (17 checagens) e `preflight.sh` (prontidão de go-live) |
 | `docs/services/inventory.md` | Inventário consolidado dos containers |
 | `docs/services/traefik.md` | Traefik (TLS, middlewares, painel, kiosk) |
 | `docs/services/homepage.md` | Homepage (painel central, kiosk) |

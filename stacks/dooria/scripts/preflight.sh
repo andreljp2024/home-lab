@@ -84,10 +84,11 @@ done
 echo "== 6. Validador de producao (dry-run) =="
 if docker image inspect "$IMAGE" >/dev/null 2>&1; then
   vname="dooria-preflight-$$"
-  docker run -d --name "$vname" --network dooria-net --env-file "$ENVF" \
-    -e NODE_ENV=production -e DEPLOY_TARGET=guarita "$IMAGE" >/dev/null 2>&1
-  sleep 8
-  vlog=$(docker logs "$vname" 2>&1 || true)
+  # --network none + entrypoint sobrescrito: roda SO o validador (que dispara na
+  # avaliacao do modulo, antes de tocar o banco). Nunca altera dados nem sobe servico.
+  vlog=$(timeout 25 docker run --rm --name "$vname" --network none --env-file "$ENVF" \
+      -e NODE_ENV=production -e DEPLOY_TARGET=guarita \
+      --entrypoint node "$IMAGE" dist/server.cjs 2>&1 || true)
   docker rm -f "$vname" >/dev/null 2>&1 || true
   if printf '%s\n' "$vlog" | grep -q 'FATAL STARTUP ERROR'; then
     _fail "config de producao invalida - pendencias:"

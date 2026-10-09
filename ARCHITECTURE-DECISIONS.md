@@ -611,10 +611,14 @@ Descartada · Adiada.
      (`192.168.18.0/24` + `172.28.0.0/24`; `192.168.18.254`).
 - Consequência: nenhuma mudança em serviços existentes (4 containers novos,
   13/13 `healthy`); o host modesto recebe ~90 MiB RAM / ~1% CPU. Em
-  contrapartida, **5 portas ficam expostas à LAN** (SIP/RTP/WSS/WebRTC) e o
-  `cap_drop: ALL` **ainda não** foi aplicado aos containers `dooria-*`
-  (pendência). O go-live depende de **configuração física** do XPE (habilitar
-  SIP) e da migração do firewall — não feita por este ADR.
+  contrapartida, **5 portas ficam expostas à LAN** (SIP/RTP/WSS/WebRTC). Os
+  containers `dooria-*` aplicam `no-new-privileges:true` **e** `cap_drop: ALL`
+  com `cap_add` mínimas testadas (Postgres `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/
+  `SETGID`/`SETUID`; Asterisk `DAC_OVERRIDE`; app e go2rtc nenhuma) — validado
+  com 4/4 `healthy` e smoke test 17/17 (2026-10-09; ver `SECURITY.md`). O
+  diagnóstico é reprodutível por `stacks/dooria/scripts/smoke-test.sh` e
+  `scripts/preflight.sh`. O go-live depende de **configuração física** do XPE
+  (habilitar SIP) e da migração do firewall — não feita por este ADR.
 - Rollback: `docker compose -f stacks/dooria/docker-compose.yml down`, remover
   o DNS `portaria.home.arpa` e voltar a branch `main`. Nada é compartilhado
   com os demais stacks.

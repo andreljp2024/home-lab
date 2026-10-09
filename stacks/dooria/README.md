@@ -89,6 +89,14 @@ permitir o host do proxy:
 
 Ao re-clonar `/opt/dooria`, reaplicar o delta.
 
+## Segurança
+
+Os quatro containers usam `no-new-privileges:true` **e** `cap_drop: ALL`, com
+`cap_add` mínimas testadas: `dooria-postgres` → `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/
+`SETGID`/`SETUID` (entrypoint oficial); `dooria-asterisk` → `DAC_OVERRIDE`
+(`/etc/asterisk` pertence ao uid 1000 e os `.conf` são gerados em runtime);
+`dooria-app` e `dooria-go2rtc` → nenhuma. Nenhum container `privileged`/host-net.
+
 ## Pendências para go-live (intervenção física)
 
 1. **XPE 3115 IP** (`192.168.18.98`): habilitar SIP (porta 5060 hoje fechada) e

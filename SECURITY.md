@@ -57,9 +57,13 @@ neste documento.
   Traefik `NET_BIND_SERVICE`; Pi-hole `NET_ADMIN`/`NET_BIND_SERVICE`/
   `SETFCAP` (+ `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID` para o
   entrypoint); Home Assistant `NET_RAW` (ping/descoberta).
-- **Exceção (2026-10-09):** os 4 containers `dooria-*` usam
-  `no-new-privileges:true` mas **ainda não** aplicam `cap_drop: ALL` —
-  pendência de hardening para o go-live (ADR-027).
+- **DoorIA (2026-10-09):** os 4 containers `dooria-*` aplicam
+  `no-new-privileges:true` **e** `cap_drop: ALL`, com `cap_add` mínimas
+  testadas: `dooria-postgres` → `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID`
+  (entrypoint oficial chown/gosu); `dooria-asterisk` → `DAC_OVERRIDE`
+  (`/etc/asterisk` é do uid 1000 e os `.conf` são gerados em runtime);
+  `dooria-app` e `dooria-go2rtc` → nenhuma. Validado com `docker ps` 4/4
+  `healthy` + smoke test 17/17 (ADR-027).
 - Socket Docker montado **read-only** e **somente** no Traefik e no
   Homepage (não montar em outros; o Uptime Kuma **não** recebe o socket —
   §9).
@@ -161,7 +165,7 @@ Resultado real da varredura de `.md` e relatórios `.txt`:
 | — | Credencial do Homepage salva no perfil do quiosque | Baixo | Aceito (console físico; sem senha em scripts) |
 | — | Console X sem display manager (`allowed_users=anybody`) | Baixo | Aceito (acesso físico) |
 | — | DoorIA: 5 portas SIP/RTP/WSS/WebRTC expostas na LAN, SIP sem TLS | Baixo | Aceito em homologação (LAN; ADR-027) |
-| — | DoorIA: `cap_drop: ALL` ausente nos `dooria-*` | Baixo | Pendente (go-live; ADR-027) |
+| — | DoorIA: `cap_drop: ALL` ausente nos `dooria-*` | Baixo | RESOLVIDO (`cap_drop: ALL` + `cap_add` mínimas; 4/4 healthy; 2026-10-09) |
 
 ## Rotina de verificação
 

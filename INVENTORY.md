@@ -65,9 +65,9 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 > `stacks/dooria/`, perfil **homologação**). Detalhes em §32 de
 > `HOME-SERVER.md`, ADR-027 e `stacks/dooria/README.md`.
 
-> **Hardening:** todos usam `no-new-privileges:true`; os 9 anteriores usam
-> também `cap_drop: ALL` com `cap_add` mínimas. Os `dooria-*` ainda **não**
-> aplicam `cap_drop: ALL` — pendência para o go-live.
+> **Hardening:** todos os 13 usam `no-new-privileges:true` e `cap_drop: ALL`
+> com `cap_add` mínimas por serviço (DoorIA desde 2026-10-09; ver ADR-027 e
+> `SECURITY.md`).
 
 > Os IPs de container são atribuídos **dinamicamente** pelo Docker e mudam
 > quando um container é recriado (ordem de criação). Serviços e monitores

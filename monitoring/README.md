@@ -79,8 +79,12 @@ positivos** (§28), com folga em relação ao comportamento medido.
 
 ¹ O `health-check.sh` monitora os **9 containers base** (`CONTAINERS_CRIT`). Os
 4 containers `dooria-*` (stack de homologação, ADR-027) **não** estão nessa lista
-enquanto o stack for homologação — a verificação do DoorIA é manual
-(`/api/v1/health/ready`). Incluí-los na rotina é decisão de go-live.
+enquanto o stack for homologação. A verificação do DoorIA é feita à parte pelos
+scripts do próprio stack: `stacks/dooria/scripts/smoke-test.sh` (17 checagens
+funcionais) e `stacks/dooria/scripts/preflight.sh` (prontidão de go-live). Não
+há timer para eles: rodar manualmente (ou após mudanças) é intencional — o
+`preflight` sobe um container efêmero e é melhor sob demanda. Incluir os
+`dooria-*` na rotina é decisão de go-live.
 
 ## Alertas
 

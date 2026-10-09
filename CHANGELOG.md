@@ -4,6 +4,31 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado/Endurecido] — 2026-10-09 — DoorIA: hardening dos containers + runbook de go-live
+
+- **Hardening**: os 4 containers `dooria-*` passam a aplicar `cap_drop: ALL`
+  (além de `no-new-privileges:true`), com `cap_add` mínimas **testadas**:
+  `dooria-postgres` → `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID`
+  (entrypoint oficial chown/gosu); `dooria-asterisk` → `DAC_OVERRIDE`
+  (`/etc/asterisk` é do uid 1000 e os `.conf` são gerados em runtime);
+  `dooria-app` e `dooria-go2rtc` → nenhuma. Validado: 4/4 `healthy`, restart do
+  Postgres OK e `smoke-test.sh` 17/17. Backup do compose em
+  `/root/dooria-capdrop-20261009/`.
+- **Runbook**: `stacks/dooria/GO-LIVE.md` — passo a passo (habilitar SIP no
+  XPE-3115-IP e registrar `xpe3115`; preencher `CONDO_*`/`XPE_RTSP_PASSWORD`;
+  dry-run do validador; `NODE_ENV=production`/`HARDWARE_MODE=real`; firewall;
+  aceitação fim a fim; rollback).
+- **Diagnóstico**: `preflight.sh` passa a rodar o validador de produção de forma
+  isolada (`--network none` + entrypoint sobrescrito) — nunca sobe serviço nem
+  toca o banco; `smoke-test.sh` com `--http1.1`/`Connection: close` (evita falso
+  `000`). Resultado: **21 OK, 1 WARN (SIP do XPE fechado), 1 FAIL** (`CONDO_CNPJ`/
+  `CONDO_STATE`).
+- **Docs**: `SECURITY.md` (DoorIA endurecido), `INVENTORY.md`, `ARCHITECTURE-DECISIONS.md`
+  (ADR-027), `stacks/dooria/README.md` (seção Segurança), `README-DOCUMENTATION.md`
+  (índice: `GO-LIVE.md` + `scripts/`) e `monitoring/README.md` (verificação do
+  DoorIA é manual; **sem timer** de propósito — o `preflight` sobe container
+  efêmero sob demanda).
+
 ## [Adicionado] — 2026-10-09 — DoorIA: scripts de smoke test e preflight (homologação)
 
 - **Contexto**: análise sênior do stack DoorIA na branch
