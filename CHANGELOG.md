@@ -4,6 +4,28 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: player de vídeo WebRTC real no painel (fim-a-fim validado)
+
+- **Rota de sinalização** `POST /api/v1/cameras/:id/webrtc` no backend
+  (proxy autenticado offer→answer ao go2rtc interno, com `PolicyEngine`;
+  mídia UDP direta navegador→`:8555`) + **`WebRtcLivePlayer.tsx` real**
+  (negociação via `apiFetch`, `video` nativo, fallback ao gerador sintético).
+  Delta versionado em `patches/0002-homelab-webrtc-live-player.patch`.
+- **`CameraDevice.streamId`** (+ `camera_devices.webrtc_stream_id`) mapeia a
+  câmera ao `src` do go2rtc; seed de homologação `cam-totem-xpe` inserido
+  (`camera_portaria`, `is_xpe_integrated=true`) — tabela vazia lista `[]`.
+- **Correções raiz encontradas no caminho**: gerador go2rtc emitia
+  `ffmpeg:<stream>#...` **autorreferente** (travava `AddConsumer` com `EOF`;
+  entrada agora é a URL RTSP) e o backend fazia `.trim()` no SDP (o pion
+  exige o **CRLF final** — normalizado para RFC 8866 no proxy).
+- **E2E Chromium headless** (`https://portaria.home.arpa`): HTTP 200,
+  `connected`, track de vídeo **640×480 `readyState=4`** com pacotes de
+  áudio/vídeo fluindo. `preflight`: **22 OK, 1 WARN, 1 FAIL**; 13/13 healthy.
+- Nota operacional: sem acesso ao Docker Hub nesta janela, a imagem
+  `dooria-app:homolog` foi remontada **offline** sobre a anterior (mesmas
+  deps de produção, só `dist/`+`db/` novos); `docker compose build` canônico
+  continua válido (ver README §Delta local).
+
 ## [Adicionado] — 2026-10-09 — DoorIA: vídeo da portaria habilitado (RTSP do XPE resolvido)
 
 - **RTSP do XPE 3115 IP (`.98`)** resolvido com as credenciais reais

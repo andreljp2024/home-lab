@@ -100,9 +100,11 @@ host-side:
   `LOCAL_SERVER_IP` (fallback `EXTERNAL_ADDRESS`), `rtsp` interno em
   `127.0.0.1:8554`, e **apenas** câmeras habilitadas com URL RTSP válida viram
   stream (**fail-fast** — habilitada sem URL aborta sem gerar config parcial).
-  `camera_portaria` recebe áudio Opus via `ffmpeg:...#audio=opus`.
-  O arquivo rastreado `config/go2rtc/go2rtc.yaml` é apenas **template de
-  referência**.
+  `camera_portaria` recebe áudio Opus via `ffmpeg:<URL-RTSP>#video=copy#audio=opus`
+  (entrada = URL RTSP direta; a forma antiga `ffmpeg:<stream>#...`
+  autorreferente travava o `AddConsumer` do go2rtc com `EOF` — corrigido em
+  2026-10-09). O arquivo rastreado `config/go2rtc/go2rtc.yaml` é apenas
+  **template de referência**.
 - **`scripts/detect-cameras.sh`** — varre a LAN (`LOCAL_NET`) por servidores
   RTSP/ONVIF/HTTP e faz *fingerprint* **sem credenciais** (OPTIONS RTSP, WS-
   Discovery, HTTP GET), cruzando com as câmeras do `app.env`. Gera
@@ -155,28 +157,53 @@ automaticamente pelo detector assim que `XPE_RTSP_PASSWORD` for preenchida.
 **Não** é go-live. O modo produção do DoorIA exige `CONDO_*` reais e falha no
 bootstrap sem eles (`productionValidator`).
 
-### Delta local em `/opt/dooria/server.ts`
+### Delta local em `/opt/dooria` (frontend + `server.ts`)
 
-Para servir o build `dist/` sem o Vite dev server (o runner só tem `dist/`) e
-permitir o host do proxy:
+Para servir o build `dist/` sem o Vite dev server (o runner só tem `dist/`),
+permitir o host do proxy e expor vídeo WebRTC real no painel:
 
 - `SERVE_SPA=static` → usa `express.static(dist)` + fallback `index.html`.
 - `VITE_ALLOWED_HOSTS` → lista de hosts aceitos pelo Vite (quando em dev).
+- **`POST /api/v1/cameras/:id/webrtc`** (novo) → proxy autenticado de sinalização
+  SDP (offer→answer) para o go2rtc interno, com o mesmo `PolicyEngine` do
+  stream; a mídia UDP vai direto navegador→`:8555`. O SDP é normalizado para
+  CRLF com terminador final (RFC 8866) — sem isso o pion retorna `EOF`.
+- **`WebRtcLivePlayer.tsx`** → WebRTC real (negociação via `apiFetch` + `video`
+  nativo), com fallback para o gerador sintético se a negociação falhar; selo
+  de status reflete `connecting/connected/reconnecting`, câmera do dispositivo
+  e simulação.
+- `CameraDevice.streamId` (+ `camera_devices.webrtc_stream_id`) → mapeia a
+  câmera ao `src` do go2rtc (`camera_portaria`, ...), com fallback por
+  papel/local.
 
-O delta é **1 arquivo** e está versionado como patch:
-`stacks/dooria/patches/0001-homelab-serve-spa-static.patch`. O build context é o
-clone pinado `/opt/dooria` (commit `68c155a`). Ao **re-clonar** `/opt/dooria`:
+O delta está versionado como patches (aplicar **nesta ordem**):
+`stacks/dooria/patches/0001-homelab-serve-spa-static.patch` (SPA estático) e
+`stacks/dooria/patches/0002-homelab-webrtc-live-player.patch` (player WebRTC
+real + rota de sinalização + `streamId`). O build context é o clone pinado
+`/opt/dooria` (commit `68c155a`). Ao **re-clonar** `/opt/dooria`:
 
 ```bash
 cd /opt/dooria
 git checkout 68c155a            # pin exato do build
-git apply --check /opt/docker/stacks/dooria/patches/0001-homelab-serve-spa-static.patch \
-  && git apply /opt/docker/stacks/dooria/patches/0001-homelab-serve-spa-static.patch
+for p in /opt/docker/stacks/dooria/patches/000*.patch; do
+  git apply --check "$p" && git apply "$p"
+done
 cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compose up -d dooria-app
 ```
 
-> Para regenerar o patch após novos ajustes:
-> `cd /opt/dooria && git diff server.ts > /opt/docker/stacks/dooria/patches/0001-homelab-serve-spa-static.patch`
+> Para regenerar o patch 0002 após novos ajustes:
+> `cd /opt/dooria && git diff -- server.ts src/types.ts src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
+>
+> Sem rede para o Docker Hub, a imagem pode ser remontada offline sobre a
+> anterior (mesmas deps, só troca `dist/`+`db/`); o build canônico acima
+> continua válido quando houver rede.
+
+**Seed de homologação:** com `camera_devices` vazia a API lista `[]` (o
+fallback do `DatabaseRepository` só atua em erro de banco). Para o painel
+exibir a portaria, inserir 1 linha (`cam-totem-xpe`, `webrtc_stream_id=
+camera_portaria`, `is_xpe_integrated=true`, RTSP `rtsp://192.168.18.98:554/`).
+Validado fim-a-fim em 2026-10-09 via Chromium headless: offer→answer HTTP 200,
+`connected`, track de vídeo 640×480 `readyState=4` com pacotes fluindo.
 
 ## Segurança
 

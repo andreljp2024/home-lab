@@ -1,0 +1,390 @@
+diff --git a/server.ts b/server.ts
+index 08d5aff..a7e5ba8 100644
+--- a/server.ts
++++ b/server.ts
+@@ -286,6 +286,23 @@ function getXpeRuntimeConfig(condo?: CondominiumConfig | null): XpeConfig {
+   };
+ }
+ 
++/**
++ * Resolve a id do stream no go2rtc para uma câmera do DoorIA.
++ * A tabela `camera_devices.webrtc_stream_id` (ou o alias de env gerado pelo
++ * `gen-go2rtc-config.sh`) é a fonte preferida; fallback por papel/local.
++ */
++function resolveGo2rtcStreamId(cam: { id: string; name: string; location: string; isXpeIntegrated?: boolean; streamId?: string }): string {
++  if (cam.streamId && cam.streamId.trim()) {
++    return cam.streamId.trim();
++  }
++  const hay = `${cam.id} ${cam.location} ${cam.name}`.toLowerCase();
++  if (hay.includes('garagem')) return 'camera_garagem';
++  if (hay.includes('hall')) return 'camera_hall';
++  if (hay.includes('gourmet')) return 'camera_gourmet';
++  if (hay.includes('portaria') || hay.includes('totem') || hay.includes('xpe') || cam.isXpeIntegrated) return 'camera_portaria';
++  return cam.id;
++}
++
+ // Orquestrador de IA MaIA
+ let aiClient: GoogleGenAI | null = null;
+ if (process.env.GEMINI_API_KEY) {
+@@ -887,7 +904,7 @@ async function startServer() {
+       res.json({
+         success: true,
+         cameraId: cam.id,
+-        webrtcUrl: `/api/v1/webrtc?src=${cam.id}`,
++        webrtcUrl: `/api/v1/cameras/${cam.id}/webrtc`,
+         streamProtocol: 'webrtc',
+         streamEndpoint: `/api/v1/stream/${cam.id}`,
+         status: cam.status,
+@@ -897,6 +914,96 @@ async function startServer() {
+     }
+   });
+ 
++  // WebRTC: negociação SDP (offer -> answer) via go2rtc, sem expor o go2rtc na LAN.
++  // A mídia UDP flui direto do navegador para a porta publicada 8555 (candidato
++  // ICE = LOCAL_SERVER_IP:8555 do go2rtc). Aplicar o mesmo PolicyEngine do stream.
++  app.post(['/api/v1/cameras/:id/webrtc'], requireAuth, async (req, res) => {
++    const user = (req as any).user as UserSession;
++    const { id } = req.params;
++    try {
++      const allCameras = await DatabaseRepository.getCameras();
++      const cam = allCameras.find((c) => c.id === id);
++
++      if (!cam) {
++        return res.status(404).json({ error: 'Câmera não encontrada no sistema.' });
++      }
++
++      const policy = PolicyEngine.evaluate({
++        actor: { id: user.id, role: user.role, unitNumber: user.unitNumber },
++        action: 'ACESSAR_CAMERA',
++        resource: {
++          target: cam.id,
++          cameraLocation: cam.location,
++          isXpeIntegrated: cam.isXpeIntegrated,
++        },
++        context: {
++          callActive: !!activeCall,
++          activeCallTargetUnit: activeCall?.targetUnitNumber,
++        },
++      });
++
++      if (!policy.allowed) {
++        return res.status(403).json({
++          error: policy.reason || 'Acesso à câmera negado pela política de segurança e privacidade.',
++          policyCode: policy.policyCode,
++        });
++      }
++
++      const rawSdp = (req.body && typeof req.body.sdp === 'string' ? req.body.sdp : '').trim();
++      if (!rawSdp) {
++        return res.status(400).json({ error: 'SDP offer ausente no corpo da requisição.' });
++      }
++      // Normaliza quebras de linha para CRLF e garante o CRLF final (RFC 8866):
++      // o parser SDP do go2rtc/pion retorna EOF quando a oferta não termina
++      // com quebra de linha, e o .trim() acima a removeria.
++      const offerSdp = rawSdp.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n') + '\r\n';
++
++      const src = resolveGo2rtcStreamId(cam);
++      const go2rtcBase = (process.env.GO2RTC_API_URL || 'http://dooria-go2rtc:1984').replace(/\/+$/, '');
++
++      let r: Response;
++      try {
++        r = await fetch(`${go2rtcBase}/api/webrtc?src=${encodeURIComponent(src)}`, {
++          method: 'POST',
++          headers: { 'Content-Type': 'application/json' },
++          body: JSON.stringify({ type: 'offer', sdp: offerSdp }),
++          signal: AbortSignal.timeout(8000),
++        });
++      } catch (err: any) {
++        console.warn(`[WebRTC] go2rtc indisponível para ${src}:`, err?.message || err);
++        return res.status(502).json({
++          error: 'Gateway de vídeo (go2rtc) inacessível.',
++          streamId: src,
++        });
++      }
++
++      if (!r.ok) {
++        const errBody = await r.text().catch(() => '');
++        return res.status(502).json({
++          error: `go2rtc recusou a negociação (HTTP ${r.status}).`,
++          streamId: src,
++          detail: errBody.slice(0, 300),
++        });
++      }
++
++      const ct = r.headers.get('content-type') || '';
++      let answerSdp = '';
++      if (ct.includes('application/json')) {
++        const j = await r.json().catch(() => null);
++        answerSdp = (j && typeof j.sdp === 'string' ? j.sdp : j && j.value && j.value.sdp ? j.value.sdp : '') || '';
++      } else {
++        answerSdp = await r.text();
++      }
++      if (!answerSdp.trim()) {
++        return res.status(502).json({ error: 'Resposta vazia do go2rtc.', streamId: src });
++      }
++
++      res.json({ success: true, cameraId: cam.id, streamId: src, type: 'answer', sdp: answerSdp });
++    } catch (err: any) {
++      handleDbError(err, res);
++    }
++  });
++
+   // ============================================================================
+   // 6. MÓDULO FINANCEIRO (ENLACE PAY & PAYMENT PROVIDER)
+   // ============================================================================
+@@ -2090,13 +2197,21 @@ async function startServer() {
+   // ============================================================================
+   // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
+   // ============================================================================
+-  if (process.env.NODE_ENV !== 'production') {
++  // Home Lab: SERVE_SPA=static permite servir o build (dist/) mesmo em
++  // NODE_ENV=development (evita o Vite dev server e mantem o bootstrap leniente).
++  const useViteDevServer = process.env.NODE_ENV !== 'production' && process.env.SERVE_SPA !== 'static';
++  if (useViteDevServer) {
+     const isHmrDisabled = process.env.DISABLE_HMR === 'true';
+     const vite = await createViteServer({
+       server: {
+         middlewareMode: true,
+         hmr: isHmrDisabled ? false : undefined,
+         watch: isHmrDisabled ? null : undefined,
++        // Home Lab: permite o Hostname do proxy reverso no modo dev.
++        allowedHosts: (process.env.VITE_ALLOWED_HOSTS || 'localhost,127.0.0.1')
++          .split(',')
++          .map((h) => h.trim())
++          .filter(Boolean),
+       },
+       appType: 'spa',
+     });
+diff --git a/src/components/WebRtcLivePlayer.tsx b/src/components/WebRtcLivePlayer.tsx
+index 69a1e3a..cdf7755 100644
+--- a/src/components/WebRtcLivePlayer.tsx
++++ b/src/components/WebRtcLivePlayer.tsx
+@@ -15,6 +15,7 @@ import {
+   AlertCircle
+ } from 'lucide-react';
+ import type { CameraDevice } from '../types.ts';
++import { apiFetch } from '../utils/authClient.ts';
+ 
+ export interface ResolutionInfo {
+   width: number;
+@@ -65,10 +66,10 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+   }, [onResolutionChange]);
+ 
+   // Estados do Player
+-  const [sourceType, setSourceType] = useState<'webrtc_stream' | 'pwa_device_camera' | 'live_generator'>('live_generator');
++  const [sourceType, setSourceType] = useState<'webrtc_stream' | 'pwa_device_camera' | 'live_generator'>('webrtc_stream');
+   const [isDeviceCameraActive, setIsDeviceCameraActive] = useState(false);
+   const [deviceFacingMode, setDeviceFacingMode] = useState<'user' | 'environment'>('environment');
+-  const [connectionState, setConnectionState] = useState<'connecting' | 'connected' | 'reconnecting'>('connected');
++  const [connectionState, setConnectionState] = useState<'connecting' | 'connected' | 'reconnecting'>('connecting');
+   const [activeProfile, setActiveProfile] = useState<'main' | 'sub'>('main'); // main: 1080p, sub: 720p
+ 
+   // Informações de Detecção Ativa de Resolução
+@@ -130,9 +131,10 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+   }, []);
+ 
+   // 2. Loop de Renderização do Sinal de Vídeo em Tempo Real e ao Vivo
+-  // Gera um stream contínuo com timestamp em milissegundos e movimento dinâmico
++  // Fallback sintético (gerador) usado apenas quando o WebRTC real não negocia.
+   useEffect(() => {
+     if (isDeviceCameraActive) return; // Se a câmera real do dispositivo estiver ligada, não roda o gerador
++    if (sourceType !== 'live_generator') return; // Vídeo real (webrtc_stream) tem prioridade
+ 
+     const canvas = canvasRef.current;
+     if (!canvas) return;
+@@ -269,7 +271,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+         cancelAnimationFrame(animFrameRef.current);
+       }
+     };
+-  }, [camera, isDeviceCameraActive, activeProfile]);
++  }, [camera, isDeviceCameraActive, sourceType, activeProfile]);
+ 
+   // 3. Detecção Ativa da Resolução Real da Mídia
+   const updateResolutionFromVideo = useCallback(() => {
+@@ -305,6 +307,96 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+     onResolutionChangeRef.current?.(resInfo);
+   }, [activeProfile, sourceType]);
+ 
++  // 2b. WebRTC REAL (go2rtc): negociação SDP via backend (/api/v1/cameras/:id/webrtc)
++  // e mídia direto do navegador para a porta publicada 8555 (sem transcodificação).
++  // Em falha, cai no gerador sintético (item 2) via sourceType = 'live_generator'.
++  useEffect(() => {
++    if (isDeviceCameraActive || sourceType !== 'webrtc_stream') return;
++    const video = videoRef.current;
++    if (!video) return;
++    let pc: RTCPeerConnection | null = null;
++    let cancelled = false;
++
++    const startRealStream = async () => {
++      setConnectionState('connecting');
++      pc = new RTCPeerConnection({ iceServers: [] });
++
++      pc.ontrack = (event) => {
++        if (video && event.streams[0] && video.srcObject !== event.streams[0]) {
++          video.srcObject = event.streams[0];
++          video.play().catch(() => {});
++        }
++      };
++
++      pc.onconnectionstatechange = () => {
++        if (!pc) return;
++        if (pc.connectionState === 'connected') {
++          setConnectionState('connected');
++        } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
++          setConnectionState('reconnecting');
++        }
++      };
++
++      pc.addTransceiver('video', { direction: 'recvonly' });
++      pc.addTransceiver('audio', { direction: 'recvonly' });
++
++      const offer = await pc.createOffer();
++      await pc.setLocalDescription(offer);
++
++      // Rede LAN-only: aguarda a coleta dos candidatos host antes do POST.
++      if (pc.iceGatheringState !== 'complete') {
++        await new Promise<void>((resolve) => {
++          const timeout = setTimeout(resolve, 2500);
++          const check = () => {
++            if (pc && pc.iceGatheringState === 'complete') {
++              clearTimeout(timeout);
++              pc.removeEventListener('icegatheringstatechange', check);
++              resolve();
++            }
++          };
++          pc.addEventListener('icegatheringstatechange', check);
++        });
++      }
++
++      const resp = await apiFetch(`/api/v1/cameras/${encodeURIComponent(camera.id)}/webrtc`, {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ sdp: pc.localDescription?.sdp || offer.sdp }),
++      });
++      if (!resp.ok) {
++        const err = await resp.json().catch(() => null);
++        throw new Error(err?.error || `Falha na negociação WebRTC (HTTP ${resp.status})`);
++      }
++      const data = await resp.json();
++      if (cancelled) return;
++
++      await pc.setRemoteDescription({ type: 'answer', sdp: data.sdp });
++      setTimeout(() => updateResolutionFromVideo(), 400);
++      video.play().catch(() => {});
++    };
++
++    startRealStream().catch((err) => {
++      console.warn('[WebRtcLivePlayer] Vídeo real indisponível; usando gerador sintético:', err?.message || err);
++      if (!cancelled) setSourceType('live_generator');
++    });
++
++    return () => {
++      cancelled = true;
++      if (video && video.srcObject instanceof MediaStream) {
++        try {
++          video.srcObject.getTracks().forEach((t) => t.stop());
++        } catch { /* ignore */ }
++      }
++      if (video) video.srcObject = null;
++      if (pc) {
++        try {
++          pc.close();
++        } catch { /* ignore */ }
++        pc = null;
++      }
++    };
++  }, [camera.id, isDeviceCameraActive, sourceType, updateResolutionFromVideo]);
++
+   // Event listener no VideoElement para capturar metadata nativo
+   useEffect(() => {
+     const video = videoRef.current;
+@@ -343,7 +435,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+         videoRef.current.srcObject = null;
+       }
+       setIsDeviceCameraActive(false);
+-      setSourceType('live_generator');
++      setSourceType('webrtc_stream');
+       return;
+     }
+ 
+@@ -434,9 +526,37 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+       {/* Top Left: Indicador de Transmissão Ao Vivo com Detecção de Resolução */}
+       <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none">
+         {/* Status AO VIVO WebRTC */}
+-        <span className="text-[10px] font-mono text-emerald-300 bg-black/85 px-2.5 py-1 rounded-lg border border-emerald-800/60 backdrop-blur-md flex items-center gap-1.5 shadow">
+-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+-          AO VIVO • WebRTC
++        <span
++          className={`text-[10px] font-mono px-2.5 py-1 rounded-lg border backdrop-blur-md flex items-center gap-1.5 shadow ${
++            sourceType === 'pwa_device_camera'
++              ? 'text-cyan-300 bg-black/85 border-cyan-800/60'
++              : sourceType === 'live_generator'
++              ? 'text-slate-300 bg-black/85 border-slate-700/60'
++              : connectionState === 'connected'
++              ? 'text-emerald-300 bg-black/85 border-emerald-800/60'
++              : 'text-amber-300 bg-black/85 border-amber-800/60'
++          }`}
++        >
++          <span
++            className={`w-2 h-2 rounded-full ${
++              sourceType === 'pwa_device_camera'
++                ? 'bg-cyan-400'
++                : sourceType === 'live_generator'
++                ? 'bg-slate-400'
++                : connectionState === 'connected'
++                ? 'bg-emerald-400 animate-ping'
++                : 'bg-amber-400 animate-pulse'
++            }`}
++          ></span>
++          {sourceType === 'pwa_device_camera'
++            ? 'AO VIVO • Câmera'
++            : sourceType === 'live_generator'
++            ? 'SINAL • Simulação'
++            : connectionState === 'connected'
++            ? 'AO VIVO • WebRTC'
++            : connectionState === 'connecting'
++            ? 'CONECTANDO • WebRTC'
++            : 'RECONECTANDO • WebRTC'}
+         </span>
+ 
+         {/* Badge de Detecção Ativa de Resolução */}
+diff --git a/src/services/DatabaseRepository.ts b/src/services/DatabaseRepository.ts
+index 6727ee1..23cead0 100644
+--- a/src/services/DatabaseRepository.ts
++++ b/src/services/DatabaseRepository.ts
+@@ -222,6 +222,7 @@ export class DatabaseRepository {
+         profile: (c.profile as any) || 'ONVIF_Profile_T',
+         rtspUrl: c.streamUrl,
+         webrtcStreamUrl: `/api/v1/cameras/${c.id}/stream`,
++        streamId: c.webrtcStreamId || undefined,
+         resolution: c.resolution || '1080p @ 30fps',
+         status: (c.status as any) || 'online',
+         isXpeIntegrated: c.isXpeIntegrated ?? false,
+@@ -241,6 +242,7 @@ export class DatabaseRepository {
+           profile: 'ONVIF_Profile_T',
+           rtspUrl: 'rtsp://192.168.1.150:554/live/ch0',
+           webrtcStreamUrl: '/api/v1/cameras/cam-totem-xpe/stream',
++          streamId: 'camera_portaria',
+           resolution: '1080p @ 30fps (Low-Latency sub-50ms)',
+           status: 'online',
+           isXpeIntegrated: true,
+@@ -255,6 +257,7 @@ export class DatabaseRepository {
+           profile: 'ONVIF_Profile_T',
+           rtspUrl: 'rtsp://192.168.1.151:554/live/ch0',
+           webrtcStreamUrl: '/api/v1/cameras/cam-garagem-entrada/stream',
++          streamId: 'camera_garagem',
+           resolution: '1080p @ 30fps',
+           status: 'online',
+           isXpeIntegrated: false,
+diff --git a/src/types.ts b/src/types.ts
+index 1248d9c..1118798 100644
+--- a/src/types.ts
++++ b/src/types.ts
+@@ -119,6 +119,7 @@ export interface CameraDevice {
+   profile: 'ONVIF_Profile_T' | 'ONVIF_Profile_S';
+   rtspUrl: string;
+   webrtcStreamUrl: string;
++  streamId?: string;
+   resolution: string;
+   status: 'online' | 'offline';
+   isXpeIntegrated?: boolean;

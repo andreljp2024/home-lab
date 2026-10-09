@@ -96,7 +96,9 @@ def main():
         key = f"camera_{cid}"
         block = [f"  # {name}", f"  {key}:", f'    - "{url}"']
         if opus:
-            block.append(f'    - "ffmpeg:{key}#video=copy#audio=opus"')
+            # Entrada = URL RTSP direta (NUNCA o nome da propria stream:
+            # "ffmpeg:<stream>#..." autorreferente trava o AddConsumer com EOF).
+            block.append(f'    - "ffmpeg:{url}#video=copy#audio=opus"')
         streams.append("\n".join(block))
     streams_yaml = "\n\n".join(streams)
     if not streams_yaml:
