@@ -71,6 +71,53 @@ chk "POST /xpe/trigger-relay" 202 "$c"
 c=$(curl "${RESOLVE[@]}" -o /dev/null -w '%{http_code}' "$BASE/api/v1/units")
 chk "GET /units sem auth -> 401" 401 "$c"
 
+# --- Asterisk: endurecimento de rede por ACL (ADR-028, defense-in-depth) ---
+# A ACL so aceita registro/INVITE da LAN e da rede interna da stack; fontes
+# externas sao descartadas antes da autenticacao.
+if docker inspect dooria-asterisk >/dev/null 2>&1; then
+  for e in 101 102 201 totem-xpe; do
+    acl=$(docker exec dooria-asterisk asterisk -rx "pjsip show endpoint $e" 2>/dev/null \
+          | awk -F: '/^ acl /{gsub(/ /,"",$2);print $2}')
+    chk "Asterisk ACL no endpoint $e" "acl-dooria-lan" "$acl"
+  done
+
+  # Teste funcional (precisa de python3): OPTIONS de origem permitida
+  # (rede da stack -> gateway 172.28.0.1) deve ser atendido (401 = auth).
+  if command -v python3 >/dev/null 2>&1; then
+    aip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' dooria-asterisk)
+    sip_opt() { python3 - "$1" "$2" <<'PY'
+import socket, sys
+ip, tag = sys.argv[1], sys.argv[2]
+msg=("OPTIONS sip:192.168.18.254 SIP/2.0\r\n"
+ f"Via: SIP/2.0/UDP 0.0.0.0:5099;branch=z9hG4bK-{tag};rport\r\nMax-Forwards: 70\r\n"
+ f"From: <sip:t@localhost>;tag={tag}\r\nTo: <sip:192.168.18.254>\r\n"
+ f"Call-ID: {tag}@local\r\nCSeq: 1 OPTIONS\r\nContact: <sip:t@0.0.0.0:5099>\r\n"
+ "Content-Length: 0\r\n\r\n")
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(4)
+s.sendto(msg.encode(),(ip,5060))
+try: print(s.recvfrom(4096)[0].decode(errors="replace").split("\r\n")[0])
+except Exception: print("")
+PY
+    }
+    perm=$(sip_opt "$aip" smokeok)
+    case "$perm" in SIP/2.0*) chk "SIP OPTIONS de origem permitida responde" ok ok ;;
+      *) chk "SIP OPTIONS de origem permitida responde" ok "(sem resposta)" ;; esac
+
+    # Origem NAO permitida (rede proxy 172.18.x): deve ser descartada. Só roda
+    # se houver uma imagem local para o container efêmero; caso contrário, pula.
+    if docker image inspect alpine:3.20 >/dev/null 2>&1; then
+      denied=$(docker run --rm --network proxy alpine:3.20 sh -c "
+printf 'OPTIONS sip:192.168.18.254 SIP/2.0\r\nVia: SIP/2.0/UDP 172.18.0.99:5099;branch=z9hG4bK-d;rport\r\nMax-Forwards: 70\r\nFrom: <sip:x@proxy>;tag=d\r\nTo: <sip:192.168.18.254>\r\nCall-ID: d@local\r\nCSeq: 1 OPTIONS\r\nContact: <sip:x@172.18.0.99:5099>\r\nContent-Length: 0\r\n\r\n' | nc -u -w3 $aip 5060 | head -1" 2>/dev/null)
+      if [ -z "$denied" ]; then chk "SIP de origem nao permitida e descartado" silencio silencio
+      else chk "SIP de origem nao permitida e descartado" silencio "(respondeu)"; fi
+    else
+      echo "  SKIP SIP origem nao permitida (imagem alpine:3.20 ausente)"
+    fi
+  fi
+else
+  echo "  SKIP checks do Asterisk (container ausente)"
+fi
+
 echo
 echo "RESULTADO: $pass OK, $fail FAIL"
 [ "$fail" -eq 0 ]

@@ -4,6 +4,22 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-09 — DoorIA: ACL de rede no Asterisk (ADR-028, defense-in-depth)
+
+- `stacks/dooria/config/asterisk/asterisk-entrypoint.sh`: gera a seção
+  `[acl-dooria-lan]` no `pjsip.conf` (`deny=0.0.0.0/0.0.0.0` + `permit` de
+  `127.0.0.1`, `192.168.18.0/24` e `172.28.0.0/24`) e a referencia em
+  `endpoint-template` (ramais 101/102/201) e `totem-xpe`. Registro/INVITE de
+  fora dessas redes é descartado **antes** da autenticação, mesmo que uma porta
+  seja exposta. Firewall do host **inalterado**.
+- Validado: `dooria-asterisk` recriado (`healthy`); `pjsip show endpoint` mostra
+  `acl: acl-dooria-lan` nos 4 endpoints; origem permitida → `401`; origem na
+  rede `proxy` (172.18.x) → sem resposta. `smoke-test.sh` agora com checks de
+  ACL/SIP: **23/23 OK**.
+- Docs: **ADR-028** (status → Aceita; item 4 implementado),
+  `stacks/dooria/GO-LIVE.md` §5, `stacks/dooria/README.md` §Segurança,
+  `SECURITY.md`, `HOME-SERVER.md` §32, relatório `dooria-02`.
+
 ## [Correção] — 2026-10-09 — /etc/hosts sem `portaria.home.arpa` (card DoorIA abria em branco)
 
 - Sintoma: ao clicar no card **DoorIA** da Homepage no console/quiosque

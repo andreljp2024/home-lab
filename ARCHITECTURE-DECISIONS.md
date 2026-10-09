@@ -656,12 +656,15 @@ Descartada · Adiada.
      a segregação por identidade é feita **na aplicação** (auth SIP), não por
      IP. Pinar no firewall quebraria softphones legítimos.
   4. **Defense-in-depth no Asterisk** (config do stack, não firewall do host):
-     adicionar `identify`/`acl` ao `pjsip.conf` gerado pelo
-     `asterisk-entrypoint.sh` (`deny=0.0.0.0/0.0.0.0`; `permit` das redes
-     `192.168.18.0/24` e `172.28.0.0/24`) para rejeitar registro/INVITE de
-     fora da LAN **mesmo** que uma porta venha a ser exposta. O AMI (5038)
-     já é restrito a `127.0.0.1` + sub-rede Docker. **Proposto** (exige
-     alterar o entrypoint e revalidar com `smoke-test.sh`).
+     ACL de rede no `pjsip.conf` gerado pelo `asterisk-entrypoint.sh`
+     (`[acl-dooria-lan]`: `deny=0.0.0.0/0.0.0.0` + `permit` de `127.0.0.1`,
+     `192.168.18.0/24` e `172.28.0.0/24`), referenciada por
+     `endpoint-template` (101/102/201) e `totem-xpe`, para rejeitar
+     registro/INVITE de fora da LAN **mesmo** que uma porta venha a ser
+     exposta. O AMI (5038) já é restrito a `127.0.0.1` + sub-rede Docker.
+     **Implementado (2026-10-09)** e validado: origem permitida responde
+     (`401` em OPTIONS), origem fora do permitido é descartada antes da
+     autenticação; `smoke-test.sh` com 23/23.
   5. **Acesso remoto** (moradores/guarita fora da LAN), se um dia for
      requisito, **somente via VPN** — nunca publicar `5060/udp`, RTP,
      `8089/tcp` ou `8555` na WAN. Exigiria novo ADR (hoje ADR-010 adia a VPN);
@@ -680,13 +683,14 @@ Descartada · Adiada.
   da LAN (ex.: hotspot) `nc -vzu <ip-público> 5060` e `8555` devem dar
   timeout/recusa; na LAN `docker exec dooria-asterisk asterisk -rx 'pjsip show
   transports'` lista os transports ativos.
-- Rollback: nenhuma regra de firewall é adicionada por este ADR. Se o item 4
-  for aplicado e causar regressão, reverter o `asterisk-entrypoint.sh` do Git e
-  recriar o container; o host continua íntegro por `scripts/firewall.sh apply`
-  (idempotente) ou `scripts/firewall.sh rollback`.
-- **Proposta — aguardando autorização (2026-10-09)**; não altera o firewall
-  nem o entrypoint do Asterisk até aceitação. Detalhes operacionais no
-  `stacks/dooria/GO-LIVE.md` §Passo 5.
+- Rollback: item 4 revertível pelo Git (reverter
+  `asterisk-entrypoint.sh` e recriar o container `dooria-asterisk`); nenhuma
+  regra de firewall do host é adicionada por este ADR, que permanece íntegro
+  por `scripts/firewall.sh apply` (idempotente) ou `scripts/firewall.sh
+  rollback`.
+- **Aceita (2026-10-09)**. Item 4 (ACL no Asterisk) implementado e validado
+  (`smoke-test.sh` 23/23); firewall do host inalterado. Detalhes operacionais
+  no `stacks/dooria/GO-LIVE.md` §Passo 5.
 
 ## Pendências estruturais herdadas
 

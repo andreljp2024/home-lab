@@ -57,6 +57,17 @@ type=transport
 protocol=wss
 bind=0.0.0.0:8089
 
+; ACL de rede (defense-in-depth, ADR-028): rejeita registro/INVITE de fora da
+; LAN e da rede interna da stack, mesmo que uma porta venha a ser exposta.
+; A semantica do res_pjsip e "o ultimo match vence": o deny cobre o resto e os
+; permits especificos liberam as origens legitimas (totem, ramais da LAN).
+[acl-dooria-lan]
+type=acl
+deny=0.0.0.0/0.0.0.0
+permit=127.0.0.1/255.255.255.255
+permit=${LOCAL_NET:-192.168.18.0/24}
+permit=${DOCKER_LOCAL_NET:-172.28.0.0/24}
+
 [endpoint-template](!)
 type=endpoint
 context=dooria-intercom
@@ -65,6 +76,7 @@ allow=alaw
 allow=ulaw
 dtmf_mode=rfc4733
 direct_media=no
+acl=acl-dooria-lan
 
 [aor-totem-xpe]
 type=aor
@@ -86,6 +98,7 @@ allow=h264
 dtmf_mode=rfc4733
 aors=aor-totem-xpe
 auth=auth-totem-xpe
+acl=acl-dooria-lan
 
 $(for u in 101 102 201; do
   case "$u" in

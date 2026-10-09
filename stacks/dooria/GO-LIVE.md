@@ -136,10 +136,13 @@ nc -vzu <ip-publico> 5060 ; nc -vzu <ip-publico> 8555   # timeout/recusa
 docker exec dooria-asterisk asterisk -rx 'pjsip show transports'
 ```
 
-**Defense-in-depth (proposto no ADR-028, item 4):** ACL no próprio Asterisk
-(`identify`/`acl` no `pjsip.conf` gerado — `deny 0.0.0.0/0`, `permit` da LAN),
-para rejeitar registro/INVITE externo mesmo que uma porta fosse exposta. Não
-aplicado até autorização.
+**Defense-in-depth (ADR-028, item 4 — implementado em 2026-10-09):** ACL de
+rede no próprio Asterisk (`[acl-dooria-lan]` no `pjsip.conf` gerado:
+`deny 0.0.0.0/0`, `permit` de `127.0.0.1`, `192.168.18.0/24` e
+`172.28.0.0/24`, aplicada aos endpoints 101/102/201 e `totem-xpe`), para
+rejeitar registro/INVITE externo **mesmo** que uma porta fosse exposta. A
+origem permitida recebe `401` (desafio de auth); a não permitida é descartada
+antes da autenticação. Coberto por `smoke-test.sh` (23/23).
 
 **Promover a CRIT:** no go-live, mover os `dooria-*` de `CONTAINERS_WARN` para
 `CONTAINERS_CRIT` em `monitoring/health-check.sh`.

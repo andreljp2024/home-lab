@@ -742,6 +742,10 @@ nomes fixos).
   `xpe3115` (`192.168.18.98` → `192.168.18.254:5060`). Ramais de teste 101/102/201.
   `local_net = 192.168.18.0/24` + `172.28.0.0/24`; `external_* =
   192.168.18.254`.
+- Segurança de rede: **LAN-only, sem WAN** e ACL de rede no Asterisk
+  (`[acl-dooria-lan]`), que descarta registro/INVITE de fora da LAN e da rede
+  interna da stack antes da autenticação. Decisão em **ADR-028**; firewall do
+  host inalterado. Validado por `smoke-test.sh` (23/23).
 - Documentação do stack: `stacks/dooria/README.md`; runbook de go-live em
   `stacks/dooria/GO-LIVE.md`; auditoria e implementação
   em `/opt/reports/dooria-01-auditoria-fase1-3.md` e
