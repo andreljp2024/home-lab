@@ -58,7 +58,7 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
 | cam-07-192.168.18.12 | .12 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
 | cam-08-192.168.18.22 | .22 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
 | cam-09-192.168.18.26 | .26 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-10-192.168.18.10 | .10 | 1920x1080 | h264 | 21 | ~2,9 Mbps | sim | ? | ativo |
+| cam-10-192.168.18.10 | .10 | 1920x1080 | h264 | 21 | ~2,9 Mbps | sim | não | ativo |
 
 - Gravando: **10 câmeras** simultâneas (1080p, H.264, contínuo) —
   `cam-01..09` Hikvision (`.13 .14 .15 .17 .18 .19 .12 .22 .26`) + `cam-10`
@@ -77,9 +77,11 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
 - **Estabilidade / SVC / áudio (2026-10-08)**: `SVC` desabilitado nos canais
   **101 e 102** de cam-01 (`.13`), cam-05 (`.18`) e cam-08 (`.22`) — as três
   `DS-2CD2142FWD-IS`, as únicas com SVC ativo; `SmartCodec` desabilitado na
-  cam-08 (exigiu **reboot**). `record_audio` da cam-01 → **0** (a câmera não tem
-  áudio ativo), eliminando o `codecs not matched ... audio:ANY` do go2rtc.
-  Rollback: `/root/cameras-svc-20261008/`. A cam-04 (`.17`) não tinha anomalia
+  cam-08 (exigiu **reboot**). `record_audio` → **0** em **todas** as 10 câmeras
+  (nenhuma tem áudio real); com `record_audio=1` (cam-08/09/10) o go2rtc
+  mantinha uma fonte ffmpeg de áudio que falhava em loop
+  (`codecs not matched ... audio:ANY`) e instabilizava essas streams.
+  Rollback: `/root/cameras-svc-20261008/`; áudio: `/root/lightnvr-audio-20261008/`. A cam-04 (`.17`) não tinha anomalia
   de config (idêntica à boa cam-03/`.15`) — intermitência não reproduzida em
   monitor de 100 s.
 

@@ -207,7 +207,7 @@ aberta.
 
 | Stream | IP | Resolução | Codec | FPS | Grava | Áudio | Estado |
 |--------|----|-----------|-------|-----|-------|-------|--------|
-| cam-01 | 192.168.18.13 | 1920x1080 | h264 | 15 | sim | sim | ATIVO |
+| cam-01 | 192.168.18.13 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
 | cam-02 | 192.168.18.14 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
 | cam-03 | 192.168.18.15 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
 | cam-04 | 192.168.18.17 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
@@ -260,9 +260,12 @@ aberta.
   (`discovery_enabled = true`) falha no 0.42.9 — usar o botão. Resultados
   ficam em `onvif_discovery_inventory` (10 dispositivos vistos na LAN).
 - Codec: H.264 Main, yuvj420p, 1080p (15 fps nas Hikvision; ~21 fps na Axis).
-  **Não há transcode de vídeo.** `record_audio` está ativo em cam-08/cam-09/
-  cam-10 (a cam-01 foi zerada em 2026-10-08), mas as câmeras não expõem faixa
-  de áudio (`<Audio>` ausente ou `enabled=false`) — o áudio não é gravado.
+  **Não há transcode de vídeo.** `record_audio = 0` em **todas** as 10 câmeras
+  (2026-10-08): nenhuma expõe faixa de áudio real (`<Audio>` ausente ou
+  desabilitado). Com `record_audio=1` (estava em cam-08/09/10) o go2rtc
+  adicionava uma fonte `ffmpeg ...#audio=aac#audio=opus` que falhava em loop
+  (`codecs not matched: video:H264 => audio:ANY`) e **deixava essas streams
+  instáveis**; o áudio, de todo modo, nunca era gravado.
 - Bitrate: ~4 Mbps/câmera (1080p30) → **~16 GB/h ≈ 380–400 GB/dia** (2026-10-06).
   Após o ajuste de 2026-10-08 (15 fps / 2 Mbps nas Hikvision): **~2 Mbps/câmera ≈
   ~8 GB/h ≈ ~190 GB/dia** para 10 câmeras contínuas. O valor antigo

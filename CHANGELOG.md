@@ -4,6 +4,27 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-08 — LightNVR: áudio desativado nas câmeras (intermitência em cam-08/09/10)
+
+- **Sintoma**: câmeras voltaram a ficar intermitentes no LightNVR.
+- **Diagnóstico**: `streams.record_audio=1` em **cam-08 (`.22`), cam-09 (`.26`) e
+  cam-10 (`.10`)** — mas **nenhuma** câmera tem áudio real. Isso fazia o go2rtc
+  criar uma fonte ffmpeg de áudio (`#audio=aac#audio=opus`) que falhava em loop:
+  `codecs not matched: video:H264 => audio:ANY`, deixando **essas 3 streams**
+  instáveis. As outras 7 (`record_audio=0`) não emitiam o erro; a cam-01 já
+  havia sido corrigida isoladamente em 2026-10-08, mas não as demais.
+- **Evidência**: último `codecs not matched` por câmera — cam-01 `19:03`,
+  cam-08 `20:36`, cam-09 `20:19`, cam-10 `20:03` (antes do restart).
+- **Correção**: `UPDATE streams SET record_audio=0` (ids 9, 10, 11) +
+  `docker stop/start lightnvr` (regenera o `go2rtc.yaml` **sem** fontes de áudio).
+- **Validação**: após o restart (20:56) — **zero** `codecs not matched`; 10/10
+  streams com vídeo; 10/10 gravando; 9/9 containers `healthy`. Contribuição
+  secundária: `load5` elevado (kiosk/go2rtc) agrava timeouts na rotação de
+  segmento, mas os segmentos se recuperam via retry.
+- **Backup/rollback**: `/root/lightnvr-audio-20261008/` (DB, `go2rtc.yaml`,
+  `lightnvr.ini`).
+- **Docs**: `HOME-SERVER.md` §10.
+
 ## [Documentado] — 2026-10-08 — interfone Intelbras XPE-3115-IP (.98): inventário (sem integração)
 
 - **Contexto**: equipamento adicional na LAN — o interfone/porteiro
