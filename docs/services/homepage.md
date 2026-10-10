@@ -32,26 +32,25 @@ allowlist de origem).
   decifrar o `Login Data`). Ver `configs/traefik/dynamic/kiosk.yml`.
   **NÃO usar no celular**: de fora do host devolve 403 de propósito.
 
-## Celular na mesma rede ("não foi possível encontrar o endereço")
+## Celular na mesma rede (sem trocar DNS no aparelho)
 
-- Causa (confirmada 2026-10-10): o celular usa o DNS automático do roteador
-  (`192.168.18.1`), que responde **NXDOMAIN** para `*.home.arpa`. Só o
-  Pi-hole (`192.168.18.254`) resolve esses nomes (`host-record` em
-  `data/pihole/dnsmasq/99-local.conf`). Sem DNS não há conexão — nada chega
-  ao Traefik (logs sem origem mobile). Firewall e rotas estão corretos.
-- Correção imediata (no celular, por rede Wi-Fi): DNS manual/estático =
-  `192.168.18.254` (Android: Wi-Fi → rede → Privacidade/DNS; iOS: Wi-Fi →
-  ⓘ → Configurar DNS → Manual). Desative "DNS privado" (DoT) ou ele
-  contorna o Pi-hole. Depois abra `https://home.home.arpa` e entre com o
-  basicAuth (usuário em `homepage-auth.htpasswd`, senha em
-  `secrets/traefik/homepage_pass.txt`).
-- Correção definitiva (manual, uma vez no RouterOS): encaminhamento
-  condicional `home.arpa → 192.168.18.254` (ex.: `/ip dns static add
-  name=home.home.arpa address=192.168.18.254` ou `forward-to` do domínio),
-  para todos os aparelhos sem tocar em cada um.
-- Validado 2026-10-10 simulando o celular (DNS Pi-hole + UA Android):
-  `home.home.arpa` → 401 sem auth e **200** com auth; `kiosk.home.arpa` da
-  LAN → 403 (proposital).
+- Endereço direto: **`http://192.168.18.254:8082`** (funciona mesmo com DNS
+  do roteador/externo, ex. `94.140.14.14`, que dá NXDOMAIN para
+  `*.home.arpa`). O navegador pede o login (basicAuth, mesma credencial do
+  acesso por nome) e entra. Validado 2026-10-10 com UA Android: 401 sem auth,
+  **200** com auth, página renderizando.
+- Como funciona: entrypoint `homelan` (:8082) no Traefik + rota
+  `Host(192.168.18.254)` com basicAuth (`configs/traefik/dynamic/homelan.yml`).
+  Sem redirect HTTPS/HSTS de propósito (https por IP é inviável com
+  `sniStrict` + sem cert público p/ IP). Compromisso: HTTP em LAN confiável
+  (WPA), login obrigatório; o acesso primário segue `https://home.home.arpa`.
+- Proteção: **LAN-only** (DOCKER-USER dá DROP fora de `192.168.18.0/24`) e
+  `HOMEPAGE_ALLOWED_HOSTS` inclui o IP com e sem porta (o Homepage valida o
+  Host com a porta: `192.168.18.254:8082`).
+- Alternativa (com DNS): apontar o Wi-Fi do celular para `192.168.18.254`
+  (Pi-hole) e usar `https://home.home.arpa`; definitivo via encaminhamento
+  condicional `home.arpa → .254` no RouterOS (manual).
+- `kiosk.home.arpa` no celular dá 403 de propósito (só o próprio host).
 
 ## Grupos atuais (services.yaml)
 

@@ -19,6 +19,16 @@ entryPoints:
           permanent: true
   websecure:
     address: ":443"
+  homelan:
+    address: ":8082"
+
+  # Acesso direto por IP na LAN (sem DNS): http://192.168.18.254:8082.
+  # Celulares com DNS do roteador/externo não resolvem *.home.arpa (NXDOMAIN);
+  # esta porta dispensa nome. Sem redirect para https e sem HSTS de propósito
+  # (https por IP literal é inviável: sniStrict exige SNI conhecido e não há
+  # certificado público para IP privado). Proteção: basicAuth + LAN-only via
+  # DOCKER-USER (qualquer origem fora de 192.168.18.0/24 é DROP). Ver
+  # configs/traefik/dynamic/homelan.yml.
 
 api:
   dashboard: true

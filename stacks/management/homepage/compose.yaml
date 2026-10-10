@@ -37,7 +37,10 @@ services:
       # §12: restringe os Host headers aceitos (anti host header injection).
       # kiosk.home.arpa entra aqui porque o quiosque é servido por esse nome
       # (rota local, sem basicAuth — ver configs/traefik/dynamic/kiosk.yml).
-      HOMEPAGE_ALLOWED_HOSTS: home.home.arpa,kiosk.home.arpa
+      # 192.168.18.254 entra aqui pelo acesso direto por IP na LAN sem DNS
+      # (http://192.168.18.254:8082 — ver configs/traefik/dynamic/homelan.yml).
+      # Homepage valida o Host COM a porta, por isso as duas formas.
+      HOMEPAGE_ALLOWED_HOSTS: home.home.arpa,kiosk.home.arpa,192.168.18.254,192.168.18.254:8082
       # Sem arquivo de log em disco: o json-file já cobre o container.
       LOG_TARGETS: stdout
 

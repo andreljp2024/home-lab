@@ -1,0 +1,38 @@
+# Acesso direto à Homepage por IP na LAN, sem depender de DNS.
+#
+# POR QUE ISTO EXISTE
+# Aparelhos com DNS do roteador ou externo (ex.: celular com DNS alternativo
+# 94.140.14.14) recebem NXDOMAIN para *.home.arpa — só o Pi-hole (.254)
+# resolve esses nomes. Exigir troca de DNS em cada aparelho não escala.
+# Esta rota responde em http://192.168.18.254:8082, que não precisa de nome.
+#
+# PROTEÇÃO (em camadas, sem WAN):
+#   - basicAuth (homepage-auth@file), mesma credencial do acesso por nome;
+#   - LAN-only pelo firewall do host (DOCKER-USER: DROP para origem fora de
+#     192.168.18.0/24) — a porta 8082 é publicada, mas inalcançável de fora;
+#   - sem redirect para https e sem HSTS de propósito: https por IP literal é
+#     inviável (sniStrict=true exige SNI conhecido; sem cert público p/ IP).
+#     Compromisso documentado: tráfego HTTP em LAN confiável (WPA), com login
+#     obrigatório. O acesso primário continua sendo https://home.home.arpa.
+#
+# ATENÇÃO (herdada de dashboard.yml/kiosk.yml): o file provider é template Go
+# e aborta TODOS os arquivos se um só falhar no parse — sem chaves duplas
+# neste arquivo. Depois de editar, confira o log do traefik.
+
+http:
+  middlewares:
+    # Cabeçalhos de endurecimento SEM sslRedirect/HSTS (só fazem sentido com TLS).
+    lan-plain-headers:
+      headers:
+        frameDeny: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        customFrameOptionsValue: "SAMEORIGIN"
+
+  routers:
+    homepage-lan-ip:
+      rule: Host(`192.168.18.254`)
+      entryPoints: [homelan]
+      service: homepage@docker
+      priority: 200
+      middlewares: [homepage-auth@file, lan-plain-headers@file]

@@ -14,6 +14,9 @@ services:
     ports:
       - "80:80/tcp"
       - "443:443/tcp"
+      # Acesso direto por IP na LAN sem DNS (http://192.168.18.254:8082).
+      # LAN-only via DOCKER-USER; ver configs/traefik/dynamic/homelan.yml.
+      - "8082:8082/tcp"
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro

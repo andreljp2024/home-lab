@@ -4,17 +4,15 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
-## [Corrigido] — 2026-10-10 — Homepage: celular na LAN ("não foi possível encontrar o endereço")
+## [Adicionado] — 2026-10-10 — Homepage: acesso direto por IP na LAN (sem DNS)
 
-- Causa: celular com DNS automático do roteador (`.1`) recebe NXDOMAIN para
-  `*.home.arpa`; só o Pi-hole (`.254`) resolve. Firewall/rotas/TLS íntegros
-  (nenhum hit mobile no Traefik = cliente nunca conectou).
-- Correção: DNS manual `192.168.18.254` no Wi-Fi do celular (desligar DNS
-  privado/DoT) e abrir `https://home.home.arpa` com o basicAuth; definitivo
-  via encaminhamento condicional `home.arpa → .254` no RouterOS (manual).
-  `kiosk.home.arpa` no celular dá 403 de propósito (só host).
-- Validado simulando o celular (UA Android + DNS Pi-hole): 401 sem auth,
-  **200** com auth. Doc `docs/services/homepage.md` atualizado.
+- Novo: `http://192.168.18.254:8082` (entrypoint `homelan` + rota
+  `Host(192.168.18.254)` com basicAuth). Celulares com DNS do roteador/externo
+  (ex. `94.140.14.14`, NXDOMAIN p/ `*.home.arpa`) entram sem trocar nada no
+  aparelho. LAN-only via DOCKER-USER; sem HTTPS por IP (sniStrict + sem cert
+  público — compromisso documentado, primário segue `https://home.home.arpa`).
+  `HOMEPAGE_ALLOWED_HOSTS` inclui o IP com/sem porta. Validado com UA Android:
+  401 sem auth, **200** com auth. Health 13/13 OK.
 
 ## [Corrigido] — 2026-10-10 — DoorIA: auditoria WebRTC com Chromium realtime + rebuild
 
