@@ -277,6 +277,43 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Métricas docker: cor por série e nível (custom.css)                  */
+  /* ------------------------------------------------------------------ */
+  /* Lê as células `div.service-container > div` (valor + rótulo), marca a
+     série (cpu/mem/rx/tx, prefixos PT+EN) e, para CPU (única em % absoluta),
+     o nível por threshold estilo Grafana + largura da barra. Idempotente;
+     roda a cada 8s para acompanhar o refresh dos widgets. */
+  function colorirStats() {
+    try {
+      var cells = document.querySelectorAll("div.service-container > div");
+      cells.forEach(function (cell) {
+        var lab = cell.querySelector(".font-bold");
+        var labTxt = ((lab && lab.textContent) || "").toUpperCase()
+          .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        var key = labTxt.indexOf("CPU") === 0 ? "cpu"
+          : labTxt.indexOf("MEM") === 0 ? "mem"
+          : labTxt.indexOf("RECE") === 0 ? "rx"
+          : labTxt.indexOf("TRANSM") === 0 ? "tx" : "";
+        if (key) {
+          cell.setAttribute("data-hp-metrica", key);
+        } else {
+          cell.removeAttribute("data-hp-metrica");
+        }
+        var val = cell.querySelector(".font-thin");
+        var m = val ? (val.textContent || "").match(/([\d]+(?:[.,]\d+)?)\s*%/) : null;
+        if (key === "cpu" && m) {
+          var pct = Math.max(0, Math.min(100, parseFloat(m[1].replace(",", "."))));
+          cell.setAttribute("data-hp-nivel", pct >= 80 ? "critico" : pct >= 50 ? "alerta" : "ok");
+          cell.style.setProperty("--hp-bar", pct + "%");
+        } else {
+          cell.removeAttribute("data-hp-nivel");
+          cell.style.removeProperty("--hp-bar");
+        }
+      });
+    } catch (e) {}
+  }
+
+  /* ------------------------------------------------------------------ */
 
   function init() {
     // aplica a escolha salva o quanto antes (minimiza o "flash" de tema)
@@ -294,6 +331,8 @@
     montarToggleTema();
     vigiarTema();
     vigiarGrupos();
+    colorirStats();
+    try { setInterval(colorirStats, 8000); } catch (e) {}
   }
 
   if (document.readyState === "loading") {

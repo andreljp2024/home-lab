@@ -327,6 +327,49 @@ html.light #hp-rot-menu .hp-rot-opt:hover {
 }
 
 /* ==========================================================================
+   Métricas docker: cor por série + nível (marcados via custom.js)
+   --------------------------------------------------------------------------
+   Rótulos por série (paleta categórica Grafana); valor do CPU por threshold
+   (única métrica em % absoluta) + barra proporcional sob o valor.
+   ========================================================================== */
+div.service-container > div[data-hp-metrica="cpu"] > div.font-bold { color: #5794f2; }
+div.service-container > div[data-hp-metrica="mem"] > div.font-bold { color: #b877d9; }
+div.service-container > div[data-hp-metrica="rx"] > div.font-bold { color: #73bf69; }
+div.service-container > div[data-hp-metrica="tx"] > div.font-bold { color: #ff9830; }
+
+div.service-container > div[data-hp-nivel="ok"] > div.font-thin { color: #73bf69; }
+div.service-container > div[data-hp-nivel="alerta"] > div.font-thin { color: #ff9830; }
+div.service-container > div[data-hp-nivel="critico"] > div.font-thin { color: #f2495c; }
+
+div.service-container > div[data-hp-nivel] { position: relative; }
+
+div.service-container > div[data-hp-nivel]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(128 128 128 / 0.22);
+}
+
+div.service-container > div[data-hp-nivel]::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 2px;
+  width: var(--hp-bar, 0%);
+  max-width: calc(100% - 16px);
+}
+
+div.service-container > div[data-hp-nivel="ok"]::before { background: #73bf69; }
+div.service-container > div[data-hp-nivel="alerta"]::before { background: #ff9830; }
+div.service-container > div[data-hp-nivel="critico"]::before { background: #f2495c; }
+
+/* ==========================================================================
    Layout denso: caber na mesma tela
    --------------------------------------------------------------------------
    - Telas largas (>=1280px): Câmeras e Portaria (1 card cada) dividem a
