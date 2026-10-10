@@ -47,13 +47,19 @@ docker exec dooria-asterisk asterisk -rx 'pjsip show contacts' | grep xpe3115
 # esperado: 1 contato "Avail" apontando para 192.168.18.98:5060
 ```
 
+> Snapshot 2026-10-09 (lado Asterisk pronto, aguardando o XPE): endpoints
+> `101/102/201/totem-xpe` carregados, todos `Unavailable`, `pjsip show
+> contacts` → `No objects found`. Web do XPE **não** expõe API estilo Dahua
+> (`configManager.cgi` → 404); só `fcgi/do` com sessão — habilitação do SIP
+> é manual pela UI web, sem atalho por API.
+
 ## Passo 2: credenciais e dados reais (segredos)
 
 Editar `/opt/docker/secrets/dooria/app.env` (nunca versionar):
 
 | Variável | Ação |
 |----------|------|
-| `XPE_RTSP_PASSWORD` | trocar `PENDENTE` pela senha real do XPE |
+| `XPE_RTSP_PASSWORD` | ✅ preenchida (2026-10-09; RTSP validado fim-a-fim) |
 | `CONDO_NAME`/`TRADING_NAME` | razão social / nome fantasia |
 | `CONDO_CNPJ` | **14 dígitos válidos** (obrigatório no strict) |
 | `CONDO_ADDRESS`/`NUMBER`/`DISTRICT`/`CITY` | endereço |
