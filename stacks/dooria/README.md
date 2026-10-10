@@ -180,11 +180,14 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   colidia com os títulos das páginas; a 1920px continua visível e sem
   sobreposição (verificado em screenshots).
 - **Responsivo (2026-10-09, 360/390/768/1024/1280/1366px, overflowX=0 em
-  tudo)**: header com `min-w-0`+truncate, breadcrumb só ≥`sm`, h1 só ≥`sm`,
+  tudo)**: header com `min-w-0`+truncate, breadcrumb/h1 só ≥`sm`,
   labels dos botões só ≥1150px (ícones abaixo disso), gaps/paddings
   reduzidos no mobile. Medido via Chromium headless
   (`ui-responsive.js`); page-level `scrollWidth` == viewport em todas as
   larguras × 3 telas, sem erros.
+- **Tema escuro (2026-10-09)**: Painel, Câmeras (vídeo ao vivo), Moradores e
+  Portaria verificados em `dark` — contraste íntegro, sem erros; toggle
+  exibe o rótulo correto (`Claro`/`Escuro`).
 
 O delta está versionado como patches (aplicar **nesta ordem**):
 `stacks/dooria/patches/0001-homelab-serve-spa-static.patch` (SPA estático) e
