@@ -44,6 +44,13 @@ allowlist de origem).
   Sem redirect HTTPS/HSTS de propósito (https por IP é inviável com
   `sniStrict` + sem cert público p/ IP). Compromisso: HTTP em LAN confiável
   (WPA), login obrigatório; o acesso primário segue `https://home.home.arpa`.
+- Widgets validados visualmente (2026-10-10, Chromium headless 1366×900 na
+  rota kiosk): docker stats em todos os cartões (CPU/Mem/RX/TX coloridos),
+  Uptime Kuma (6 no ar, 100%), DoorIA (STATUS ok, DB connected), zero erros.
+  Nota de teste: screenshots headless com credencial embutida na URL exibem
+  "Erro da API" porque o Chromium não propaga esse auth para os `fetch`
+  internos — artefato do harness, não do produto (navegador real após login
+  e kiosk rendem íntegros).
 - Proteção: **LAN-only** (DOCKER-USER dá DROP fora de `192.168.18.0/24`) e
   `HOMEPAGE_ALLOWED_HOSTS` inclui o IP com e sem porta (o Homepage valida o
   Host com a porta: `192.168.18.254:8082`).
