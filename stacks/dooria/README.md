@@ -175,6 +175,10 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
 - `CameraDevice.streamId` (+ `camera_devices.webrtc_stream_id`) → mapeia a
   câmera ao `src` do go2rtc (`camera_portaria`, ...), com fallback por
   papel/local.
+- Cluster de status do header (Asterisk/Local-First/LAN/XPE) visível só a
+  partir de 1500px (`min-[1500px]`): em 1280–1500px ele estourava o `h-16` e
+  colidia com os títulos das páginas; a 1920px continua visível e sem
+  sobreposição (verificado em screenshots).
 
 O delta está versionado como patches (aplicar **nesta ordem**):
 `stacks/dooria/patches/0001-homelab-serve-spa-static.patch` (SPA estático) e

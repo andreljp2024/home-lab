@@ -271,9 +271,18 @@ index e13e092..f4f6c20 100644
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({
 diff --git a/src/components/Header.tsx b/src/components/Header.tsx
-index 6189293..4720b3e 100644
+index 6189293..c7360a3 100644
 --- a/src/components/Header.tsx
 +++ b/src/components/Header.tsx
+@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
+           </div>
+ 
+           {/* Status Asterisk & Local-First (Central/Direita) */}
+-          <div className="hidden xl:flex items-center gap-3 bg-[#f5f8ff] dark:bg-slate-950 px-3.5 py-1.5 rounded-xl border border-[#dde5f0] dark:border-slate-800 text-xs font-mono">
++          <div className="hidden min-[1500px]:flex items-center gap-3 bg-[#f5f8ff] dark:bg-slate-950 px-3.5 py-1.5 rounded-xl border border-[#dde5f0] dark:border-slate-800 text-xs font-mono">
+             <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold" title="PBX Asterisk puro em execução local na portaria">
+               <span className="w-2 h-2 rounded-full bg-[#18c7a8] dark:bg-emerald-500 animate-pulse"></span>
+               <span>Asterisk 20 PJSIP: Online</span>
 @@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
              <span className="text-slate-300 dark:text-slate-700">|</span>
              <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-medium" title="Totem IP frontal de controle de acesso e interfonia">
