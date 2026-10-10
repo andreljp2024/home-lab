@@ -11,6 +11,9 @@ Mudanças mais recentes primeiro.
   ghcr.io — registry do Docker Hub segue bloqueado).
 - `#hp-rot-toggle` ("Rotação") cobria cards no mobile → ícone 38×38 abaixo
   de 768px (`custom.css`); overflow 0 em 390/768/1366, sem erros.
+- **Layout denso**: `Câmeras`+`Portaria` lado a lado em ≥1280px; compactação
+  em altura ≤800px (títulos, stats, sem descrições/rodapé). **Overflow 0 em
+  1920×1080 e 1366×768** (era ~410px); mobile ~45% mais compacto.
   Doc `docs/services/homepage.md` sincronizado (digest, grupo Portaria).
 - Observação em aberto: idioma do shell variou PT/EN entre execuções
   headless (mesma imagem+config); a reconfirmar num browser real pt-BR.

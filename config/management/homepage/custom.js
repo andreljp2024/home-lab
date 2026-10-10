@@ -188,6 +188,95 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Marcação dos grupos p/ layout responsivo (custom.css)                */
+  /* ------------------------------------------------------------------ */
+  /* Identifica as seções de grupo pelo h2 e marca com data-hp-group, mas
+     SOMENTE quando a seção é filha direta do contêiner flex-wrap dos grupos
+     (evita encolher blocos aninhados por engano). Roda via observer porque
+     os grupos renderizam após o fetch inicial. */
+  function marcarGrupos() {
+    try {
+      var h2s = document.querySelectorAll("h2.service-group-name");
+      if (!h2s.length) return false;
+      var ok = 0;
+      h2s.forEach(function (h) {
+        var nome = (h.textContent || "").trim().toLowerCase()
+          .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        // Sobe até o filho direto do contêiner dos grupos: o ancestral cujo
+        // pai contém 2+ títulos de grupo (evita taguear wrappers internos).
+        var el = h, section = null;
+        for (var i = 0; i < 6 && el; i++) {
+          el = el.parentElement;
+          if (!el || el === document.body) break;
+          var par = el.parentElement;
+          if (!par) break;
+          var sibs = par.querySelectorAll("h2.service-group-name");
+          if (sibs.length > 1 && el.querySelector("li.service")) {
+            var cs = window.getComputedStyle(par);
+            if (cs.display.indexOf("flex") === 0) {
+              section = el;
+            }
+            break;
+          }
+        }
+        if (section && !section.hasAttribute("data-hp-group")) {
+          section.setAttribute("data-hp-group", nome);
+          // Marca o contêiner pai uma vez (p/ o CSS aparar margens).
+          try {
+            if (!section.parentElement.hasAttribute("data-hp-groups")) {
+              section.parentElement.setAttribute("data-hp-groups", "");
+            }
+          } catch (e) {}
+          ok++;
+        }
+      });
+      return ok > 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function vigiarGrupos() {
+    marcarRodape();
+    if (marcarGrupos()) return;
+    try {
+      var obs = new MutationObserver(function () {
+        marcarRodape();
+        if (marcarGrupos() && obs) {
+          try { obs.disconnect(); } catch (e) {}
+        }
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      setTimeout(function () { try { obs.disconnect(); } catch (e) {} }, 15000);
+    } catch (e) {}
+  }
+
+  /* Rodapé informativo (versão): só ocupa espaço vertical; marcado para o
+     CSS recolher em telas baixas. Idem para a linha de data do topo. */
+  function marcarRodape() {
+    try {
+      var sc = document.querySelector(".w-full.h-full.overflow-auto");
+      if (!sc || !sc.firstElementChild) return;
+      var kids = sc.firstElementChild.children;
+      if (!kids.length) return;
+      var last = kids[kids.length - 1];
+      if (last && last.tagName === "DIV" && !last.querySelector("h2")) {
+        last.setAttribute("data-hp-footer", "");
+      }
+      // Linha de data ("9 de outubro de 2026 às ..."): elemento de texto
+      // sem filhos cujo conteúdo casa com o padrão de data por extenso.
+      var all = sc.firstElementChild.querySelectorAll("div,span,p");
+      for (var i = 0; i < all.length; i++) {
+        var t = (all[i].textContent || "").trim();
+        if (all[i].children.length === 0 && /^\d{1,2} de [a-zç]+ de \d{4}/i.test(t)) {
+          all[i].setAttribute("data-hp-date", "");
+          break;
+        }
+      }
+    } catch (e) {}
+  }
+
+  /* ------------------------------------------------------------------ */
 
   function init() {
     // aplica a escolha salva o quanto antes (minimiza o "flash" de tema)
@@ -204,6 +293,7 @@
     montarRotacao();
     montarToggleTema();
     vigiarTema();
+    vigiarGrupos();
   }
 
   if (document.readyState === "loading") {

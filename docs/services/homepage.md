@@ -57,6 +57,13 @@ allowlist de origem).
 - Responsivo 2026-10-09 (Chromium headless 390/768/1366, overflow 0, sem
   erros): botão flutuante `#hp-rot-toggle` ("Rotação") cobria cards no
   mobile → vira ícone 38×38 abaixo de 768px (`custom.css`).
+- Layout denso 2026-10-09 (cabe na mesma tela, sem rolagem):
+  `Câmeras` + `Portaria` (1 card cada) dividem a fileira em ≥1280px
+  (seções marcadas via `custom.js` → `data-hp-group`); em altura ≤800px
+  compacta títulos, esconde descrições dos cards, aperta stats, recolhe
+  rodapé e limita ícones a 28px. Medido: **overflow 0 em 1920×1080 e
+  1366×768**; mobile 390 fica ~45% mais compacto (rola moderado).
+  Todo o conteúdo funcional é preservado (nada é removido, só reespaçado).
 - Idioma 2026-10-09: `settings.yaml` tem `language: pt-BR` e os rótulos de
   config saem em PT, mas os textos do shell variaram entre PT e EN conforme
   o cliente nos testes headless (mesma imagem+config; mecanismo upstream

@@ -221,6 +221,8 @@ html.dark .bg-rose-500\/25 {
   right: 20px;
   opacity: 0.75;
   cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid var(--hp-border, rgb(0 255 65 / 0.35));
 }
 
 #hp-rot-toggle:hover {
@@ -344,5 +346,101 @@ html.light #hp-rot-menu .hp-rot-opt:hover {
   #hp-rot-toggle::after {
     content: "⟳";
     font-size: 19px;
+  }
+}
+
+/* ==========================================================================
+   Layout denso: caber na mesma tela
+   --------------------------------------------------------------------------
+   - Telas largas (>=1280px): Câmeras e Portaria (1 card cada) dividem a
+     mesma fileira. As seções são marcadas via custom.js (data-hp-group);
+     sem a marcação, nada muda.
+   - Telas baixas (altura <=800px): compacta títulos, esconde descrições
+     dos cards e aperta as células de stats. Conteúdo funcional intacto.
+   ========================================================================== */
+@media (min-width: 1280px) {
+  [data-hp-group="cameras"],
+  [data-hp-group="portaria"] {
+    flex: 1 1 38%;
+    min-width: 0;
+  }
+}
+
+@media (max-height: 800px) {
+  .service-group-name {
+    font-size: 1rem;
+  }
+
+  body {
+    line-height: 1.25;
+  }
+
+  [data-hp-groups] {
+    margin-top: 4px;
+    margin-bottom: 4px;
+  }
+
+  .service-description-text,
+  .service-description {
+    display: none;
+  }
+
+  div.service-container > div {
+    margin: 2px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  div.service-container .font-bold.text-xs.uppercase {
+    font-size: 0.6rem;
+  }
+
+  /* Respiro vertical dos cards: mb-2 -> ~mb-1 (4 fileiras economizam ~16px). */
+  li.service > div:first-child {
+    margin-bottom: 0.25rem;
+  }
+
+  /* Rodapé só informativo (versão): recolhe em telas baixas. */
+  [data-hp-footer] {
+    display: none;
+  }
+
+  /* Ícones dos cards: limita a 28px (só encolhe, nunca estica). */
+  li.service img,
+  li.service svg {
+    max-width: 28px;
+    max-height: 28px;
+  }
+}
+
+@media (max-width: 767px) {
+  .service-group-name {
+    font-size: 1.1rem;
+  }
+
+  /* Mesma densidade das telas baixas: o mobile precisa ainda mais. */
+  .service-description-text,
+  .service-description {
+    display: none;
+  }
+
+  div.service-container > div {
+    margin: 2px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+
+  div.service-container .font-bold.text-xs.uppercase {
+    font-size: 0.6rem;
+  }
+
+  li.service img,
+  li.service svg {
+    max-width: 28px;
+    max-height: 28px;
+  }
+
+  [data-hp-footer] {
+    display: none;
   }
 }
