@@ -4,6 +4,18 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-09 — DoorIA: smoke test de interações (Testar RTSP com auth + IP do totem)
+
+- Smoke test headless de 8 interações (modais Totem/QR/WebPhone, drawer MaIA,
+  sub-abas, scan de rede, Testar RTSP, calculadora): **0 console errors,
+  0 page errors, 0 respostas 4xx** após as correções.
+- `POST /api/v1/discovery/test-stream` retornava **422 no XPE real** (DESCRIBE
+  sem credenciais) → a rota injeta `XPE_RTSP_USERNAME/PASSWORD` do ambiente
+  quando o IP é o `XPE_IP` (creds nunca vão ao frontend). Agora retorna
+  `REAL_HARDWARE/STREAM_VALIDATED/H.264/18ms`.
+- Modal do totem exibia `IP 192.168.1.150` fixo → prop `xpeIp` desde
+  `systemStatus` (`.98`). Patch 0002 regenerado (11 arquivos).
+
 ## [Corrigido] — 2026-10-09 — DoorIA: auditoria visual (dados reais no lugar de placeholders dev)
 
 - Auditoria em Chromium headless (desktop 1366×768 + mobile 390×844, token

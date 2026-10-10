@@ -1,5 +1,5 @@
 diff --git a/server.ts b/server.ts
-index 08d5aff..c1a1a5a 100644
+index 08d5aff..7e56a73 100644
 --- a/server.ts
 +++ b/server.ts
 @@ -286,6 +286,23 @@ function getXpeRuntimeConfig(condo?: CondominiumConfig | null): XpeConfig {
@@ -141,7 +141,22 @@ index 08d5aff..c1a1a5a 100644
        },
        database: {
          engine: 'PostgreSQL 16 LTS',
-@@ -2090,13 +2197,21 @@ async function startServer() {
+@@ -1605,6 +1712,14 @@ async function startServer() {
+       ip: targetIp,
+       rtspPort: Number(rtspPort) || 554,
+       onvifPort: Number(onvifPort) || 80,
++      // Dispositivo conhecido (XPE da portaria): usa as credenciais do
++      // ambiente no backend (nunca expostas ao frontend) para o DESCRIBE.
++      username: targetIp === (process.env.XPE_IP || '').trim() && process.env.XPE_IP
++        ? (process.env.XPE_RTSP_USERNAME || 'admin')
++        : undefined,
++      password: targetIp === (process.env.XPE_IP || '').trim() && process.env.XPE_IP
++        ? process.env.XPE_RTSP_PASSWORD
++        : undefined,
+       isStrict: isStrictProduction,
+       allowDemo: allowDemoCameras,
+       timeoutMs: 2500,
+@@ -2090,13 +2205,21 @@ async function startServer() {
    // ============================================================================
    // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
    // ============================================================================
@@ -165,7 +180,7 @@ index 08d5aff..c1a1a5a 100644
        appType: 'spa',
      });
 diff --git a/src/App.tsx b/src/App.tsx
-index 1d8b86b..6fe0fd5 100644
+index 1d8b86b..860198f 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
 @@ -427,6 +427,7 @@ export default function App() {
@@ -176,6 +191,14 @@ index 1d8b86b..6fe0fd5 100644
        />
  
        {/* ÁREA PRINCIPAL COM HEADER E CONTEÚDO */}
+@@ -580,6 +581,7 @@ export default function App() {
+         units={units}
+         onStartCall={handleStartXpeCall}
+         isCallInProgress={!!activeCall}
++        xpeIp={systemStatus?.xpe3115?.ip}
+       />
+ 
+       <QrVirtualIntercomModal
 diff --git a/src/components/AdminTopologyView.tsx b/src/components/AdminTopologyView.tsx
 index fcc71f0..fd6df15 100644
 --- a/src/components/AdminTopologyView.tsx
@@ -582,6 +605,35 @@ index 69a1e3a..cdf7755 100644
          </span>
  
          {/* Badge de Detecção Ativa de Resolução */}
+diff --git a/src/components/XpeIntercomSimulator.tsx b/src/components/XpeIntercomSimulator.tsx
+index d632de9..e3ef5a8 100644
+--- a/src/components/XpeIntercomSimulator.tsx
++++ b/src/components/XpeIntercomSimulator.tsx
+@@ -24,6 +24,7 @@ interface XpeIntercomSimulatorProps {
+   units: Unit[];
+   onStartCall: (unitNumber: string, purpose: CallPurpose) => void;
+   isCallInProgress: boolean;
++  xpeIp?: string;
+ }
+ 
+ export const XpeIntercomSimulator: React.FC<XpeIntercomSimulatorProps> = ({
+@@ -32,6 +33,7 @@ export const XpeIntercomSimulator: React.FC<XpeIntercomSimulatorProps> = ({
+   units,
+   onStartCall,
+   isCallInProgress,
++  xpeIp,
+ }) => {
+   const [step, setStep] = useState<'standby' | 'selecionar_unidade' | 'classificar_finalidade' | 'discando'>('standby');
+   const [selectedUnit, setSelectedUnit] = useState<string>('101');
+@@ -104,7 +106,7 @@ export const XpeIntercomSimulator: React.FC<XpeIntercomSimulatorProps> = ({
+               <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                 Totem Físico Intelbras XPE-3115-IP
+                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">
+-                  IP 192.168.1.150
++                  IP {xpeIp ?? '192.168.1.150'}
+                 </span>
+               </h3>
+               <p className="text-xs text-slate-400">Calçada / Acesso Social Externo</p>
 diff --git a/src/services/DatabaseRepository.ts b/src/services/DatabaseRepository.ts
 index 6727ee1..23cead0 100644
 --- a/src/services/DatabaseRepository.ts
