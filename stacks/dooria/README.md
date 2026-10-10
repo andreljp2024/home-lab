@@ -205,7 +205,7 @@ cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compos
 ```
 
 > Para regenerar o patch 0002 após novos ajustes:
-> `cd /opt/dooria && git diff -- server.ts src/types.ts src/App.tsx src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx src/components/Header.tsx src/components/Sidebar.tsx src/components/AdminTopologyView.tsx src/components/CameraDiscoveryModule.tsx src/components/UnitManagementModule.tsx src/components/XpeIntercomSimulator.tsx src/components/PWAInstallButton.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
+> `cd /opt/dooria && git diff -- server.ts src/types.ts src/App.tsx src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx src/components/Header.tsx src/components/Sidebar.tsx src/components/AdminTopologyView.tsx src/components/CameraDiscoveryModule.tsx src/components/UnitManagementModule.tsx src/components/XpeIntercomSimulator.tsx src/components/PWAInstallButton.tsx src/components/DeviceManagementModule.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
 >
 > Sem rede para o Docker Hub, a imagem pode ser remontada offline sobre a
 > anterior (mesmas deps, só troca `dist/`+`db/`); o build canônico acima

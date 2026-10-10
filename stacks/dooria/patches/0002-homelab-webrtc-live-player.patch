@@ -293,6 +293,45 @@ index e13e092..f4f6c20 100644
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({
+diff --git a/src/components/DeviceManagementModule.tsx b/src/components/DeviceManagementModule.tsx
+index b90b0b5..a7a368b 100644
+--- a/src/components/DeviceManagementModule.tsx
++++ b/src/components/DeviceManagementModule.tsx
+@@ -1,10 +1,12 @@
+ import React, { useState, useEffect } from 'react';
+ import { Settings, Plus, Camera, Radio, Wifi, Edit, Trash2, ShieldCheck, Database, HardDrive, RefreshCcw, X, Phone, Radar, Sliders, Zap } from 'lucide-react';
+ import type { CameraDevice, IoTDevice } from '../types.ts';
++import { apiFetch } from '../utils/authClient.ts';
+ import { CameraDiscoveryModule } from './CameraDiscoveryModule.tsx';
+ import { XpeIntegrationWizardModal } from './XpeIntegrationWizardModal.tsx';
+ 
+ export const DeviceManagementModule: React.FC = () => {
++  const [xpeIp, setXpeIp] = useState<string>('192.168.1.150');
+   const [cameras, setCameras] = useState<CameraDevice[]>([]);
+   const [iotDevices, setIotDevices] = useState<IoTDevice[]>([]);
+   const [loading, setLoading] = useState(true);
+@@ -37,6 +39,12 @@ export const DeviceManagementModule: React.FC = () => {
+ 
+   useEffect(() => {
+     fetchData();
++    apiFetch('/api/v1/xpe/config')
++      .then((r) => (r.ok ? r.json() : null))
++      .then((d) => {
++        if (d && typeof d.ip === 'string' && d.ip) setXpeIp(d.ip);
++      })
++      .catch(() => {});
+   }, []);
+ 
+   const handleDeleteCamera = async (id: string) => {
+@@ -245,7 +253,7 @@ export const DeviceManagementModule: React.FC = () => {
+               </div>
+               <div className="grid grid-cols-2 gap-2 text-[11px] text-[#5a6a85] dark:text-slate-400 mb-3">
+                 <div><strong className="text-[#0d1b35] dark:text-white">Modelo:</strong> Intelbras XPE 3115-IP</div>
+-                <div><strong className="text-[#0d1b35] dark:text-white">IP LAN:</strong> 192.168.1.150</div>
++                <div><strong className="text-[#0d1b35] dark:text-white">IP LAN:</strong> {xpeIp}</div>
+                 <div><strong className="text-[#0d1b35] dark:text-white">Ramal SIP:</strong> 8000</div>
+                 <div><strong className="text-[#0d1b35] dark:text-white">Codec:</strong> G.711U / H.264</div>
+               </div>
 diff --git a/src/components/Header.tsx b/src/components/Header.tsx
 index 6189293..51a23c1 100644
 --- a/src/components/Header.tsx

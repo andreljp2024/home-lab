@@ -4,6 +4,15 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-09 — DoorIA: varredura de consistência (fetch global + último IP fixo)
+
+- Varredura dos 29 `fetch('/api…')` crus: **sem defeito** — `main.tsx` instala
+  `installFetchInterceptor()`, que injeta o Bearer em toda chamada `/api/`.
+  Padrão mantido (sem churn).
+- Cartão do totem em Dispositivos exibia `IP LAN 192.168.1.150` fixo → busca
+  `xpeIp` em `/api/v1/xpe/config` (verificado `.98`, 0 erros). Patch 0002
+  regenerado (13 arquivos).
+
 ## [Corrigido] — 2026-10-09 — DoorIA: responsividade (overflow zero em 360–1366px)
 
 - Auditoria em 6 larguras media `overflowX` por tela: header estourava a
