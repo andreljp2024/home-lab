@@ -214,7 +214,10 @@ vem vazia. Validado fim-a-fim em 2026-10-09 via Chromium headless: offer→answe
 **Auditoria visual (2026-10-09, Chromium headless 1366×768 + 390×844):**
 login limpo; admin (Painel Central, Portaria, Câmeras com **vídeo IR real
 ao vivo**, Financeiro, Moradores, Dispositivos, Engenharia) sem erros de
-console e sem respostas 4xx com token real. Corrigidos após a auditoria:
+console e sem respostas 4xx com token real. Segunda rodada: Portaria &
+Acessos, Áreas Comuns, Dados do Condomínio (PENDENTE esperado — `CONDO_*`
+aberto) e Ajuda — todas íntegras, com empty-states corretos e zero erros.
+Corrigidos após a auditoria:
 IP do XPE no header, `ipRange` do `system/status` (`LOCAL_NET`), badge de
 câmeras (era `4 ao vivo` fixo), `fetch` sem auth em Moradores/Discovery
 (+ estado vazio) e subnet do Discovery (era `192.168.1.0/24`). Cosmeticamente
