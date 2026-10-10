@@ -4,6 +4,14 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Alterado] — 2026-10-10 — Homepage: tema estilo Grafana no modo escuro
+
+- Fim do neon "matrix": fundo `#111217`, painéis `#1e1e24`, texto neutro,
+  acento azul `#5794f2`, status `#73bf69/#ff9830/#f2495c`, sem brilho,
+  scanlines ou monoespaçada (Inter/sistema). `blockHighlights` no
+  `settings.yaml` acompanham.   Claro mantido. Verificado dark/light/mobile,
+  overflow 0, sem erros.
+
 ## [Alterado] — 2026-10-09 — Homepage: pin por digest + botão Rotação no mobile
 
 - v2.4.0 **é a release mais recente** do upstream (nada a atualizar);

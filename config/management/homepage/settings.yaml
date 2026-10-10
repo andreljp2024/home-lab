@@ -17,9 +17,9 @@ quicklaunch:
   hideVisitURL: true
 blockHighlights:
   levels:
-    good: "bg-emerald-500/20 text-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300"
-    warn: "bg-amber-500/20 text-amber-300 dark:bg-amber-500/15 dark:text-amber-300"
-    danger: "bg-rose-500/25 text-rose-200 dark:bg-rose-500/20 dark:text-rose-200"
+    good: "bg-[#73bf69]/15 text-[#73bf69] dark:bg-[#73bf69]/15 dark:text-[#73bf69]"
+    warn: "bg-[#ff9830]/15 text-[#ff9830] dark:bg-[#ff9830]/15 dark:text-[#ff9830]"
+    danger: "bg-[#f2495c]/15 text-[#f2495c] dark:bg-[#f2495c]/15 dark:text-[#f2495c]"
 layout:
   Monitoramento:
     style: row
