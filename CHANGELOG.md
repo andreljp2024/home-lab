@@ -4,6 +4,13 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Verificado] — 2026-10-09 — DoorIA: backup restaura (restore-test OK) + PWA
+
+- `restore-test.sh`: Fase 1 OK (dump armazenado restaura, esquema confere —
+  213 colunas) e Fase 2 OK (round-trip fresco com contagem exata em 17
+  relações). Somente leitura na origem; Postgres descartável removido.
+- PWA: `manifest.webmanifest` servido com nome/ícones/tema corretos.
+
 ## [Corrigido] — 2026-10-09 — DoorIA: varredura de consistência (fetch global + último IP fixo)
 
 - Varredura dos 29 `fetch('/api…')` crus: **sem defeito** — `main.tsx` instala
