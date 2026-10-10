@@ -30,6 +30,28 @@ allowlist de origem).
 - `kiosk.home.arpa` → **sem** basicAuth: allowlist de origem (só host).
   Motivo: Chromium em kiosk não responde ao desafio 401 (sem keyring para
   decifrar o `Login Data`). Ver `configs/traefik/dynamic/kiosk.yml`.
+  **NÃO usar no celular**: de fora do host devolve 403 de propósito.
+
+## Celular na mesma rede ("não foi possível encontrar o endereço")
+
+- Causa (confirmada 2026-10-10): o celular usa o DNS automático do roteador
+  (`192.168.18.1`), que responde **NXDOMAIN** para `*.home.arpa`. Só o
+  Pi-hole (`192.168.18.254`) resolve esses nomes (`host-record` em
+  `data/pihole/dnsmasq/99-local.conf`). Sem DNS não há conexão — nada chega
+  ao Traefik (logs sem origem mobile). Firewall e rotas estão corretos.
+- Correção imediata (no celular, por rede Wi-Fi): DNS manual/estático =
+  `192.168.18.254` (Android: Wi-Fi → rede → Privacidade/DNS; iOS: Wi-Fi →
+  ⓘ → Configurar DNS → Manual). Desative "DNS privado" (DoT) ou ele
+  contorna o Pi-hole. Depois abra `https://home.home.arpa` e entre com o
+  basicAuth (usuário em `homepage-auth.htpasswd`, senha em
+  `secrets/traefik/homepage_pass.txt`).
+- Correção definitiva (manual, uma vez no RouterOS): encaminhamento
+  condicional `home.arpa → 192.168.18.254` (ex.: `/ip dns static add
+  name=home.home.arpa address=192.168.18.254` ou `forward-to` do domínio),
+  para todos os aparelhos sem tocar em cada um.
+- Validado 2026-10-10 simulando o celular (DNS Pi-hole + UA Android):
+  `home.home.arpa` → 401 sem auth e **200** com auth; `kiosk.home.arpa` da
+  LAN → 403 (proposital).
 
 ## Grupos atuais (services.yaml)
 

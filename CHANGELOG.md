@@ -4,6 +4,18 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-10 — Homepage: celular na LAN ("não foi possível encontrar o endereço")
+
+- Causa: celular com DNS automático do roteador (`.1`) recebe NXDOMAIN para
+  `*.home.arpa`; só o Pi-hole (`.254`) resolve. Firewall/rotas/TLS íntegros
+  (nenhum hit mobile no Traefik = cliente nunca conectou).
+- Correção: DNS manual `192.168.18.254` no Wi-Fi do celular (desligar DNS
+  privado/DoT) e abrir `https://home.home.arpa` com o basicAuth; definitivo
+  via encaminhamento condicional `home.arpa → .254` no RouterOS (manual).
+  `kiosk.home.arpa` no celular dá 403 de propósito (só host).
+- Validado simulando o celular (UA Android + DNS Pi-hole): 401 sem auth,
+  **200** com auth. Doc `docs/services/homepage.md` atualizado.
+
 ## [Corrigido] — 2026-10-10 — DoorIA: auditoria WebRTC com Chromium realtime + rebuild
 
 - E2E em tempo real (Chromium 154 headless, sem virtual-time — que distorce
