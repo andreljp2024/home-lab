@@ -66,16 +66,19 @@ allowlist de origem).
   Todo o conteúdo funcional é preservado (nada é removido, só reespaçado).
 - Kiosk/TV 1920×1080 e tema claro verificados em 2026-10-09 (Chromium
   headless): tudo em uma tela, sem erros; descrições voltam em telas altas.
+- Idioma: shell segue o locale do browser (kiosk/TV com `LANG=pt_BR` exibe
+  PT; headless en-US exibe EN); rótulos de config sempre PT. Sem ação.
+- Log `warn: Failed to update prerender cache ... EACCES` (pré-existente,
+  1 ocorrência em 60m): imagem roda não-root e `.next` é read-only; só afeta
+  revalidação ISR, sem impacto funcional.
 - Tema estilo Grafana 2026-10-10 (`custom.css`): dark neutro `#111217` com
   painéis `#1e1e24`, texto cinza-claro, destaque azul `#5794f2`, status
   verde/laranja/vermelho (`#73bf69/#ff9830/#f2495c`), sem brilho nem
   scanlines, fonte Inter/sistema. `blockHighlights` acompanham no
   `settings.yaml`.
-- Idioma 2026-10-09: `settings.yaml` tem `language: pt-BR` e os rótulos de
-  config saem em PT, mas os textos do shell variaram entre PT e EN conforme
-  o cliente nos testes headless (mesma imagem+config; mecanismo upstream
-  não atribuído a mudanças locais). **A reconfirmar num browser real pt-BR**
-  antes de declarar; kiosk/TV usa locale do sistema.
+- Idioma (resolvido 2026-10-10): shell segue o locale do browser — kiosk/TV
+  (`LANG=pt_BR`) exibe PT, headless en-US exibe EN; rótulos de config sempre
+  PT. Variação vista nos testes era artefato do ambiente headless. Sem ação.
 
 > Fonte: `config/management/homepage/*`, `README.md` (§Homepage),
 > `CHANGELOG.md` (temas 2026-10-05/06).
