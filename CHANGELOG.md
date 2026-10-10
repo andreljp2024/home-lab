@@ -4,6 +4,14 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-09 — DoorIA: responsividade (overflow zero em 360–1366px)
+
+- Auditoria em 6 larguras media `overflowX` por tela: header estourava a
+  página em 360–1024px (culpado único em todas). Corrigido com `min-w-0` +
+  truncate, breadcrumb/h1 só ≥`sm`, labels dos botões só ≥1150px (ícones
+  abaixo), gaps reduzidos. Re-medição: **overflow 0 nas 6 larguras × 3 telas**,
+  sem erros. Patch 0002 regenerado (12 arquivos).
+
 ## [Corrigido] — 2026-10-09 — DoorIA: smoke test de interações (Testar RTSP com auth + IP do totem)
 
 - Smoke test headless de 8 interações (modais Totem/QR/WebPhone, drawer MaIA,

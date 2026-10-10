@@ -179,6 +179,12 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   partir de 1500px (`min-[1500px]`): em 1280–1500px ele estourava o `h-16` e
   colidia com os títulos das páginas; a 1920px continua visível e sem
   sobreposição (verificado em screenshots).
+- **Responsivo (2026-10-09, 360/390/768/1024/1280/1366px, overflowX=0 em
+  tudo)**: header com `min-w-0`+truncate, breadcrumb só ≥`sm`, h1 só ≥`sm`,
+  labels dos botões só ≥1150px (ícones abaixo disso), gaps/paddings
+  reduzidos no mobile. Medido via Chromium headless
+  (`ui-responsive.js`); page-level `scrollWidth` == viewport em todas as
+  larguras × 3 telas, sem erros.
 
 O delta está versionado como patches (aplicar **nesta ordem**):
 `stacks/dooria/patches/0001-homelab-serve-spa-static.patch` (SPA estático) e
@@ -196,7 +202,7 @@ cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compos
 ```
 
 > Para regenerar o patch 0002 após novos ajustes:
-> `cd /opt/dooria && git diff -- server.ts src/types.ts src/App.tsx src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx src/components/Header.tsx src/components/Sidebar.tsx src/components/AdminTopologyView.tsx src/components/CameraDiscoveryModule.tsx src/components/UnitManagementModule.tsx src/components/XpeIntercomSimulator.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
+> `cd /opt/dooria && git diff -- server.ts src/types.ts src/App.tsx src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx src/components/Header.tsx src/components/Sidebar.tsx src/components/AdminTopologyView.tsx src/components/CameraDiscoveryModule.tsx src/components/UnitManagementModule.tsx src/components/XpeIntercomSimulator.tsx src/components/PWAInstallButton.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
 >
 > Sem rede para o Docker Hub, a imagem pode ser remontada offline sobre a
 > anterior (mesmas deps, só troca `dist/`+`db/`); o build canônico acima

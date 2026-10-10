@@ -294,10 +294,45 @@ index e13e092..f4f6c20 100644
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({
 diff --git a/src/components/Header.tsx b/src/components/Header.tsx
-index 6189293..c7360a3 100644
+index 6189293..51a23c1 100644
 --- a/src/components/Header.tsx
 +++ b/src/components/Header.tsx
-@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
+@@ -78,10 +78,10 @@ export const Header: React.FC<HeaderProps> = ({
+ 
+   return (
+     <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-[#dde5f0] dark:border-slate-800 shadow-xs">
+-      <div className="px-4 sm:px-6 lg:px-8">
+-        <div className="flex items-center justify-between h-16 gap-3">
++      <div className="px-3 sm:px-6 lg:px-8">
++        <div className="flex items-center justify-between h-16 gap-2 sm:gap-3">
+           {/* Lado Esquerdo: Botão Menu Mobile & Breadcrumb do Módulo Atual */}
+-          <div className="flex items-center gap-3">
++          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+             <button
+               onClick={onOpenMobileMenu}
+               className="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-[#0a50ff] dark:hover:text-cyan-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+@@ -90,22 +90,22 @@ export const Header: React.FC<HeaderProps> = ({
+               <Menu className="w-5 h-5" />
+             </button>
+ 
+-            <div>
+-              <div className="flex items-center gap-2">
+-                <span className="text-xs text-[#5a6a85] dark:text-slate-400 font-medium">Condomínio Solar das Palmeiras</span>
+-                <span className="text-slate-300 dark:text-slate-600">/</span>
+-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#ebf2ff] dark:bg-cyan-950/40 text-[#0a50ff] dark:text-cyan-400 border border-[#dde8ff] dark:border-cyan-800/50">
++            <div className="min-w-0">
++              <div className="hidden sm:flex items-center gap-1.5 sm:gap-2">
++                <span className="text-xs text-[#5a6a85] dark:text-slate-400 font-medium truncate max-w-[120px] sm:max-w-none">Condomínio Solar das Palmeiras</span>
++                <span className="text-slate-300 dark:text-slate-600 hidden min-[420px]:inline">/</span>
++                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#ebf2ff] dark:bg-cyan-950/40 text-[#0a50ff] dark:text-cyan-400 border border-[#dde8ff] dark:border-cyan-800/50 whitespace-nowrap hidden min-[420px]:inline">
+                   Piloto São Luís - MA
+                 </span>
+               </div>
+-              <h1 className="text-sm sm:text-base font-extrabold text-[#0d1b35] dark:text-white tracking-tight leading-tight font-['Red_Hat_Display']">
++              <h1 className="hidden sm:block text-sm sm:text-base font-extrabold text-[#0d1b35] dark:text-white tracking-tight leading-tight font-['Red_Hat_Display'] truncate">
+                 {getTabTitle()}
+               </h1>
+             </div>
            </div>
  
            {/* Status Asterisk & Local-First (Central/Direita) */}
@@ -306,7 +341,7 @@ index 6189293..c7360a3 100644
              <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold" title="PBX Asterisk puro em execução local na portaria">
                <span className="w-2 h-2 rounded-full bg-[#18c7a8] dark:bg-emerald-500 animate-pulse"></span>
                <span>Asterisk 20 PJSIP: Online</span>
-@@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
+@@ -123,12 +123,12 @@ export const Header: React.FC<HeaderProps> = ({
              <span className="text-slate-300 dark:text-slate-700">|</span>
              <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-medium" title="Totem IP frontal de controle de acesso e interfonia">
                <Server className="w-3.5 h-3.5" />
@@ -315,6 +350,77 @@ index 6189293..c7360a3 100644
              </div>
            </div>
  
+           {/* Atalhos Rápidos da Barra Superior */}
+-          <div className="flex items-center gap-2">
++          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+             {/* Instalação PWA */}
+             <PWAInstallButton />
+ 
+@@ -146,13 +146,13 @@ export const Header: React.FC<HeaderProps> = ({
+               title="Acionar Botão de Pânico (SOS)"
+             >
+               <ShieldCheck className="w-3.5 h-3.5" />
+-              <span className="hidden sm:inline">S.O.S</span>
++              <span className="hidden min-[1150px]:inline">S.O.S</span>
+             </button>
+ 
+             {/* Simulador XPE Rápido */}
+             <button
+               onClick={onOpenXpeSimulator}
+-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#f5f8ff] dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-[#dde5f0] dark:border-slate-700 transition shadow-xs cursor-pointer"
++              className="hidden min-[1150px]:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#f5f8ff] dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-[#dde5f0] dark:border-slate-700 transition shadow-xs cursor-pointer"
+               title="Testar Totem Intelbras XPE-3115-IP"
+             >
+               <Radio className="w-3.5 h-3.5 text-[#ffb21a] dark:text-amber-400" />
+@@ -162,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
+             {/* Simulador QR Intercom Rápido */}
+             <button
+               onClick={onOpenQrSimulator}
+-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#f5f8ff] dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-[#dde5f0] dark:border-slate-700 transition shadow-xs cursor-pointer"
++              className="hidden min-[1150px]:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl bg-[#f5f8ff] dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-[#dde5f0] dark:border-slate-700 transition shadow-xs cursor-pointer"
+               title="Testar QR Virtual Intercom"
+             >
+               <QrCode className="w-3.5 h-3.5 text-[#0a50ff] dark:text-cyan-400" />
+@@ -179,7 +179,7 @@ export const Header: React.FC<HeaderProps> = ({
+               }`}
+             >
+               <PhoneCall className="w-3.5 h-3.5" />
+-              <span className="hidden sm:inline">WebPhone</span>
++              <span className="hidden min-[1150px]:inline">WebPhone</span>
+               {activeCallCount > 0 && (
+                 <span className="px-1.5 py-0.2 bg-white text-[#ff5c7a] dark:text-rose-600 rounded-full text-[10px] font-extrabold">
+                   {activeCallCount}
+@@ -194,7 +194,7 @@ export const Header: React.FC<HeaderProps> = ({
+               title="Abrir Assistente MaIA"
+             >
+               <Sparkles className="w-3.5 h-3.5" />
+-              <span className="hidden sm:inline">MaIA</span>
++              <span className="hidden min-[1150px]:inline">MaIA</span>
+             </button>
+ 
+             {/* Alternador de Tema Claro / Escuro */}
+diff --git a/src/components/PWAInstallButton.tsx b/src/components/PWAInstallButton.tsx
+index 3d32f74..775e3bc 100644
+--- a/src/components/PWAInstallButton.tsx
++++ b/src/components/PWAInstallButton.tsx
+@@ -20,7 +20,7 @@ export const PWAInstallButton: React.FC = () => {
+         title="Instalar Aplicativo (PWA)"
+       >
+         <Download className="w-3.5 h-3.5" />
+-        <span className="hidden sm:inline">Instalar App</span>
++        <span className="hidden min-[1150px]:inline">Instalar App</span>
+       </button>
+     );
+   }
+@@ -35,7 +35,7 @@ export const PWAInstallButton: React.FC = () => {
+           title="Instalar no iPhone/iPad"
+         >
+           <Download className="w-3.5 h-3.5" />
+-          <span className="hidden sm:inline">Instalar App</span>
++          <span className="hidden min-[1150px]:inline">Instalar App</span>
+         </button>
+ 
+         {showIOSGuide && (
 diff --git a/src/components/Sidebar.tsx b/src/components/Sidebar.tsx
 index 62c48eb..180c2d1 100644
 --- a/src/components/Sidebar.tsx
