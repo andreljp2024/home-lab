@@ -4,6 +4,20 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-10 — DoorIA: câmeras de morador (RBAC CFTV) + usuário de teste
+
+- `devSeed` passa a popular **5 câmeras** em `camera_devices`: totem XPE
+  (`cam-totem-xpe`, integrada), 3 áreas sociais comuns (`cam-garagem-entrada`,
+  `cam-hall-social`, `cam-salao-festas`) e 1 área técnica restrita
+  (`cam-guarita-interna`).
+- Usuário de teste `morador`/`morador123` (unidade `101`, `u-101`) para
+  validar o `PolicyEngine.ACESSAR_CAMERA`: morador vê **4** câmeras (totem +
+  sociais), a técnica é filtrada (`GET /api/v1/cameras`) e devolve **403** no
+  stream. Admin vê as 5. Validado fim-a-fim via API (login→listagem→stream).
+- URLs RTSP das sociais são placeholders até haver stream go2rtc real
+  (`GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL`). Patch
+  `0002-homelab-webrtc-live-player.patch` regenerado (14 arquivos).
+
 ## [Alterado] — 2026-10-10 — Homepage: tema estilo Grafana no modo escuro
 
 - Fim do neon "matrix": fundo `#111217`, painéis `#1e1e24`, texto neutro,

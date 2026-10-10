@@ -779,6 +779,120 @@ index d632de9..e3ef5a8 100644
                  </span>
                </h3>
                <p className="text-xs text-slate-400">Calçada / Acesso Social Externo</p>
+diff --git a/src/db/seeds/devSeed.ts b/src/db/seeds/devSeed.ts
+index 50a8c96..4f32599 100644
+--- a/src/db/seeds/devSeed.ts
++++ b/src/db/seeds/devSeed.ts
+@@ -104,6 +104,90 @@ export async function runDevSeed() {
+       ])
+       .onConflictDoNothing();
+ 
++    // 2b. Câmeras CFTV (dev): totem XPE + áreas sociais comuns + área técnica
++    // restrita (para validar o RBAC de morador no PolicyEngine).
++    await db
++      .insert(cameraDevices)
++      .values([
++        {
++          id: 'cam-totem-xpe',
++          name: 'Totem Portaria Social (Intelbras XPE 3115 IP)',
++          location: 'Acesso Pedestres / Totem Calçada',
++          profile: 'ONVIF_Profile_T',
++          streamUrl: 'rtsp://192.168.18.98:554/',
++          webrtcStreamId: 'camera_portaria',
++          ipAddress: '192.168.18.98',
++          manufacturer: 'Intelbras',
++          model: 'XPE 3115 IP',
++          status: 'online',
++          resolution: '1080p Full HD',
++          fps: 25,
++          bitrate: '2.0 Mbps',
++          isXpeIntegrated: true,
++        },
++        {
++          id: 'cam-garagem-entrada',
++          name: 'Câmera Garagem de Entrada',
++          location: 'Garagem / Acesso Veicular',
++          profile: 'ONVIF_Profile_T',
++          streamUrl: 'rtsp://192.168.18.98:554/',
++          webrtcStreamId: 'camera_garagem',
++          manufacturer: 'Intelbras',
++          model: 'VIP 5450 Z IA',
++          status: 'online',
++          resolution: '1080p Full HD',
++          fps: 25,
++          bitrate: '2.0 Mbps',
++          isXpeIntegrated: false,
++        },
++        {
++          id: 'cam-hall-social',
++          name: 'Câmera Hall Social',
++          location: 'Hall Social / Circulação Comum',
++          profile: 'ONVIF_Profile_T',
++          streamUrl: 'rtsp://192.168.18.98:554/',
++          webrtcStreamId: 'camera_hall',
++          manufacturer: 'Intelbras',
++          model: 'VIP 3230',
++          status: 'online',
++          resolution: '1080p Full HD',
++          fps: 25,
++          bitrate: '2.0 Mbps',
++          isXpeIntegrated: false,
++        },
++        {
++          id: 'cam-salao-festas',
++          name: 'Câmera Salão de Festas',
++          location: 'Salão de Festas / Área Social',
++          profile: 'ONVIF_Profile_T',
++          streamUrl: 'rtsp://192.168.18.98:554/',
++          webrtcStreamId: 'camera_gourmet',
++          manufacturer: 'Intelbras',
++          model: 'VIP 3230',
++          status: 'online',
++          resolution: '1080p Full HD',
++          fps: 25,
++          bitrate: '2.0 Mbps',
++          isXpeIntegrated: false,
++        },
++        {
++          id: 'cam-guarita-interna',
++          name: 'Câmera Guarita Interna (Técnica)',
++          location: 'Guarita Interna / Área Técnica',
++          profile: 'ONVIF_Profile_S',
++          streamUrl: 'rtsp://192.168.18.98:554/',
++          webrtcStreamId: 'camera_portaria',
++          manufacturer: 'Intelbras',
++          model: 'VIP 1230',
++          status: 'online',
++          resolution: '1080p Full HD',
++          fps: 25,
++          bitrate: '2.0 Mbps',
++          isXpeIntegrated: false,
++        },
++      ])
++      .onConflictDoNothing();
++
+     // 3. Portões
+     await db
+       .insert(gates)
+@@ -156,6 +240,18 @@ export async function runDevSeed() {
+           unitNumber: '201',
+           active: true,
+         },
++        {
++          id: 'usr-dev-morador-101',
++          username: 'morador',
++          passwordHash: hashPassword('morador123', salt),
++          salt,
++          displayName: 'Morador Teste Apt 101 (Dev)',
++          email: 'morador101@condominio.local',
++          role: 'morador',
++          unitId: 'u-101',
++          unitNumber: '101',
++          active: true,
++        },
+       ])
+       .onConflictDoNothing();
+ 
 diff --git a/src/services/DatabaseRepository.ts b/src/services/DatabaseRepository.ts
 index 6727ee1..23cead0 100644
 --- a/src/services/DatabaseRepository.ts

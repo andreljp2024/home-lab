@@ -220,6 +220,18 @@ Idem para `units`/`residents` (fixtures demo do próprio upstream: `u-101`,
 vem vazia. Validado fim-a-fim em 2026-10-09 via Chromium headless: offer→answer HTTP 200,
 `connected`, track de vídeo 640×480 `readyState=4` com pacotes fluindo.
 
+**Câmeras do morador (RBAC CFTV, 2026-10-10):** o `devSeed` agora popula 5
+câmeras — `cam-totem-xpe` (XPE integrada), `cam-garagem-entrada`,
+`cam-hall-social`, `cam-salao-festas` (áreas sociais comuns: `garagem`/`hall`/
+`salão`) e `cam-guarita-interna` (área técnica/restrita). Pelo
+`PolicyEngine.ACESSAR_CAMERA`, o perfil **morador** recebe só o totem + as 3
+sociais; a câmera técnica é filtrada da listagem (`GET /api/v1/cameras`) e
+devolve **403** no stream (`GET /api/v1/cameras/:id/stream`). Validado com o
+usuário de teste `morador`/`morador123` (unidade `101`, `u-101`): listagem
+retorna 4 câmeras para o morador e 5 para o admin. As URLs RTSP das sociais são
+**placeholders** (`rtsp://192.168.18.98:554/`) até haver stream go2rtc real
+(`GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL`).
+
 **Auditoria visual (2026-10-09, Chromium headless 1366×768 + 390×844):**
 login limpo; admin (Painel Central, Portaria, Câmeras com **vídeo IR real
 ao vivo**, Financeiro, Moradores, Dispositivos, Engenharia) sem erros de
