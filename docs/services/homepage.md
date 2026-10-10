@@ -6,7 +6,10 @@ allowlist de origem).
 
 ## Stack / identidade
 
-- Container: `homepage` — imagem `ghcr.io/gethomepage/homepage:v2.4.0` (tag).
+- Container: `homepage` — imagem `ghcr.io/gethomepage/homepage:v2.4.0` **com
+  pin por digest** (`sha256:643bd0be…`; v2.4.0 é a release mais recente do
+  upstream, verificado em 2026-10-09). ghcr.io acessível; registry-1 (Docker
+  Hub) segue bloqueado nesta janela.
 - Rede: `proxy`. Porta interna 3000. Socket do Docker montado **ro**
   (integração com containers = status/CPU/RAM dos cartões).
 
@@ -36,6 +39,7 @@ allowlist de origem).
 | Infraestrutura | Home Server, Traefik, Pi-hole |
 | Automação | Home Assistant, ESPHome |
 | Câmeras | LightNVR |
+| Portaria | DoorIA (homologação) |
 
 ## Notas operacionais
 
@@ -50,6 +54,14 @@ allowlist de origem).
   do monitor usa `?cols=4&rows=4&controls=0`, mas é o controle do kiosk, não o
   cartão.
 - Sem credenciais em `*.yaml` (segredos só em `secrets/`).
+- Responsivo 2026-10-09 (Chromium headless 390/768/1366, overflow 0, sem
+  erros): botão flutuante `#hp-rot-toggle` ("Rotação") cobria cards no
+  mobile → vira ícone 38×38 abaixo de 768px (`custom.css`).
+- Idioma 2026-10-09: `settings.yaml` tem `language: pt-BR` e os rótulos de
+  config saem em PT, mas os textos do shell variaram entre PT e EN conforme
+  o cliente nos testes headless (mesma imagem+config; mecanismo upstream
+  não atribuído a mudanças locais). **A reconfirmar num browser real pt-BR**
+  antes de declarar; kiosk/TV usa locale do sistema.
 
 > Fonte: `config/management/homepage/*`, `README.md` (§Homepage),
 > `CHANGELOG.md` (temas 2026-10-05/06).

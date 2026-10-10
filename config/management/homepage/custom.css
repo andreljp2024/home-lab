@@ -322,3 +322,27 @@ html.light #hp-rot-menu {
 html.light #hp-rot-menu .hp-rot-opt:hover {
   background-color: rgb(15 23 42 / 0.08);
 }
+
+/* ==========================================================================
+   Responsivo: botoes flutuantes no mobile
+   --------------------------------------------------------------------------
+   O #hp-rot-toggle e texto ("Rotação") e em telas estreitas cobre os cards
+   ao rolar. Abaixo de 768px ele vira botao-icone 38x38 igual aos irmaos
+   (#hp-theme-toggle/#hp-top); o texto original segue no title/aria-label.
+   ========================================================================== */
+@media (max-width: 767px) {
+  #hp-rot-toggle {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    font-size: 0;
+    line-height: 1;
+    border: 1px solid var(--hp-border, rgb(0 255 65 / 0.35));
+  }
+
+  #hp-rot-toggle::after {
+    content: "⟳";
+    font-size: 19px;
+  }
+}

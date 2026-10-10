@@ -2,7 +2,9 @@
 # Homepage v2.4.0 - painel central do Home Lab (Etapa 27)
 #
 # Decisões de arquitetura:
-#   - Imagem oficial fixada em v2.4.0 (nunca :latest), conforme §4.
+#   - Imagem oficial fixada em v2.4.0 (nunca :latest) + pin por digest,
+#     conforme §4. v2.4.0 é a release mais recente do upstream (2026-09-17,
+#     verificado via API do GitHub em 2026-10-09).
 #   - Rede `proxy`; acesso somente pelo Traefik (sem portas publicadas).
 #   - Sem privileged, sem host network, sem host PID.
 #   - Socket do Docker montado SOMENTE LEITURA, exclusivamente para a
@@ -17,7 +19,7 @@
 # =========================================================================
 services:
   homepage:
-    image: ghcr.io/gethomepage/homepage:v2.4.0
+    image: ghcr.io/gethomepage/homepage:v2.4.0@sha256:643bd0be730d40f69d58028a55d1a896739333e8815786df42bc97f109ecbe61
     container_name: homepage
     hostname: homepage
     restart: unless-stopped

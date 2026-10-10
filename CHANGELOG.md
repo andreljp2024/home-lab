@@ -4,6 +4,17 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Alterado] — 2026-10-09 — Homepage: pin por digest + botão Rotação no mobile
+
+- v2.4.0 **é a release mais recente** do upstream (nada a atualizar);
+  compose passa a fixar o digest (`sha256:643bd0be…`, conferido via pull no
+  ghcr.io — registry do Docker Hub segue bloqueado).
+- `#hp-rot-toggle` ("Rotação") cobria cards no mobile → ícone 38×38 abaixo
+  de 768px (`custom.css`); overflow 0 em 390/768/1366, sem erros.
+  Doc `docs/services/homepage.md` sincronizado (digest, grupo Portaria).
+- Observação em aberto: idioma do shell variou PT/EN entre execuções
+  headless (mesma imagem+config); a reconfirmar num browser real pt-BR.
+
 ## [Verificado] — 2026-10-09 — DoorIA: backup restaura (restore-test OK) + PWA
 
 - `restore-test.sh`: Fase 1 OK (dump armazenado restaura, esquema confere —
