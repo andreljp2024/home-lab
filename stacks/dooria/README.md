@@ -171,7 +171,20 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
 - **`WebRtcLivePlayer.tsx`** → WebRTC real (negociação via `apiFetch` + `video`
   nativo), com fallback para o gerador sintético se a negociação falhar; selo
   de status reflete `connecting/connected/reconnecting`, câmera do dispositivo
-  e simulação.
+  e simulação. O fallback é explícito ("SINAL • Simulação") e nunca permanente:
+  botão "Tentar vídeo real novamente" força renegociação.
+- **Auditoria WebRTC (2026-10-10, Chromium 154 headless em tempo real, sem
+  virtual-time)**: login→offer→answer HTTP 200, ICE `complete` (2 candidatos
+  host), answer `sendonly` vídeo+áudio com CRLF final, `connectionState`
+  `connected`, track vídeo `live`, frame **640×480** (resolução real do XPE) e
+  pacotes RTP fluindo (`packetsReceived>0`). Achados corrigidos: CRLF duplo no
+  offer quando já terminava com quebra de linha (normalização condicional);
+  answer agora também normalizado; resolução não é mais fabricada antes do
+  primeiro frame (mantém "Detectando..."); trilhas do canvas do gerador são
+  encerradas no cleanup (sem vazamento no retry). Limites conhecidos (sem
+  código): offer sintético de 1 codec recebe answer `inactive` do go2rtc/pion
+  (browsers reais negociam `sendonly` — verificado); câmeras sociais sem stream
+  go2rtc devolvem 502 e caem no gerador até `GO2RTC_CAMERA_*_URL` reais.
 - `CameraDevice.streamId` (+ `camera_devices.webrtc_stream_id`) → mapeia a
   câmera ao `src` do go2rtc (`camera_portaria`, ...), com fallback por
   papel/local.

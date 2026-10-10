@@ -1,5 +1,5 @@
 diff --git a/server.ts b/server.ts
-index 08d5aff..7e56a73 100644
+index 08d5aff..3c0711e 100644
 --- a/server.ts
 +++ b/server.ts
 @@ -286,6 +286,23 @@ function getXpeRuntimeConfig(condo?: CondominiumConfig | null): XpeConfig {
@@ -35,7 +35,7 @@ index 08d5aff..7e56a73 100644
          streamProtocol: 'webrtc',
          streamEndpoint: `/api/v1/stream/${cam.id}`,
          status: cam.status,
-@@ -897,6 +914,96 @@ async function startServer() {
+@@ -897,6 +914,101 @@ async function startServer() {
      }
    });
  
@@ -80,8 +80,10 @@ index 08d5aff..7e56a73 100644
 +      }
 +      // Normaliza quebras de linha para CRLF e garante o CRLF final (RFC 8866):
 +      // o parser SDP do go2rtc/pion retorna EOF quando a oferta não termina
-+      // com quebra de linha, e o .trim() acima a removeria.
-+      const offerSdp = rawSdp.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n') + '\r\n';
++      // com quebra de linha, e o .trim() acima a removeria. Não duplica o
++      // CRLF quando o offer já termina com quebra de linha.
++      const normalizedOffer = rawSdp.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
++      const offerSdp = normalizedOffer.endsWith('\n') ? normalizedOffer : normalizedOffer + '\r\n';
 +
 +      const src = resolveGo2rtcStreamId(cam);
 +      const go2rtcBase = (process.env.GO2RTC_API_URL || 'http://dooria-go2rtc:1984').replace(/\/+$/, '');
@@ -122,8 +124,11 @@ index 08d5aff..7e56a73 100644
 +      if (!answerSdp.trim()) {
 +        return res.status(502).json({ error: 'Resposta vazia do go2rtc.', streamId: src });
 +      }
++      // Normaliza o answer com o mesmo CRLF final (robustez simétrica ao offer).
++      const normalizedAnswer = answerSdp.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
++      const finalAnswerSdp = normalizedAnswer.endsWith('\n') ? normalizedAnswer : normalizedAnswer + '\r\n';
 +
-+      res.json({ success: true, cameraId: cam.id, streamId: src, type: 'answer', sdp: answerSdp });
++      res.json({ success: true, cameraId: cam.id, streamId: src, type: 'answer', sdp: finalAnswerSdp });
 +    } catch (err: any) {
 +      handleDbError(err, res);
 +    }
@@ -132,7 +137,7 @@ index 08d5aff..7e56a73 100644
    // ============================================================================
    // 6. MÓDULO FINANCEIRO (ENLACE PAY & PAYMENT PROVIDER)
    // ============================================================================
-@@ -1380,7 +1487,7 @@ async function startServer() {
+@@ -1380,7 +1492,7 @@ async function startServer() {
        localNetwork: {
          isOnline: true,
          localFirstModeActive: true,
@@ -141,7 +146,7 @@ index 08d5aff..7e56a73 100644
        },
        database: {
          engine: 'PostgreSQL 16 LTS',
-@@ -1605,6 +1712,14 @@ async function startServer() {
+@@ -1605,6 +1717,14 @@ async function startServer() {
        ip: targetIp,
        rtspPort: Number(rtspPort) || 554,
        onvifPort: Number(onvifPort) || 80,
@@ -156,7 +161,7 @@ index 08d5aff..7e56a73 100644
        isStrict: isStrictProduction,
        allowDemo: allowDemoCameras,
        timeoutMs: 2500,
-@@ -2090,13 +2205,21 @@ async function startServer() {
+@@ -2090,13 +2210,21 @@ async function startServer() {
    // ============================================================================
    // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
    // ============================================================================
@@ -558,7 +563,7 @@ index 3ae1119..6578805 100644
            units.map(unit => (
              <div key={unit.id} className="bg-white dark:bg-slate-900 border border-[#dde5f0] dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col">
 diff --git a/src/components/WebRtcLivePlayer.tsx b/src/components/WebRtcLivePlayer.tsx
-index 69a1e3a..cdf7755 100644
+index 69a1e3a..e617f2f 100644
 --- a/src/components/WebRtcLivePlayer.tsx
 +++ b/src/components/WebRtcLivePlayer.tsx
 @@ -15,6 +15,7 @@ import {
@@ -569,7 +574,15 @@ index 69a1e3a..cdf7755 100644
  
  export interface ResolutionInfo {
    width: number;
-@@ -65,10 +66,10 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -56,6 +57,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+   const videoRef = useRef<HTMLVideoElement>(null);
+   const canvasRef = useRef<HTMLCanvasElement>(null);
+   const animFrameRef = useRef<number | null>(null);
++  const canvasStreamRef = useRef<MediaStream | null>(null);
+   const wakeLockRef = useRef<any>(null);
+   const onResolutionChangeRef = useRef(onResolutionChange);
+   const lastReportedResolutionRef = useRef<string>('');
+@@ -65,10 +67,10 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
    }, [onResolutionChange]);
  
    // Estados do Player
@@ -582,7 +595,7 @@ index 69a1e3a..cdf7755 100644
    const [activeProfile, setActiveProfile] = useState<'main' | 'sub'>('main'); // main: 1080p, sub: 720p
  
    // Informações de Detecção Ativa de Resolução
-@@ -130,9 +131,10 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -130,9 +132,10 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
    }, []);
  
    // 2. Loop de Renderização do Sinal de Vídeo em Tempo Real e ao Vivo
@@ -594,19 +607,57 @@ index 69a1e3a..cdf7755 100644
  
      const canvas = canvasRef.current;
      if (!canvas) return;
-@@ -269,7 +271,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -257,6 +260,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+     try {
+       const stream = (canvas as any).captureStream ? (canvas as any).captureStream(30) : null;
+       if (stream && videoRef.current) {
++        canvasStreamRef.current = stream as MediaStream;
+         videoRef.current.srcObject = stream;
+         videoRef.current.play().catch(() => {});
+       }
+@@ -268,16 +272,32 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+       if (animFrameRef.current) {
          cancelAnimationFrame(animFrameRef.current);
        }
++      // Encerra as trilhas do gerador para não vazar captura após retry/unmount.
++      // Só toca no srcObject se ainda for o stream do canvas (nunca no WebRTC real).
++      try {
++        const cs = canvasStreamRef.current;
++        if (cs) {
++          cs.getTracks().forEach((t) => { try { t.stop(); } catch { /* ignore */ } });
++          if (videoRef.current && videoRef.current.srcObject === cs) {
++            videoRef.current.srcObject = null;
++          }
++          canvasStreamRef.current = null;
++        }
++      } catch { /* ignore */ }
      };
 -  }, [camera, isDeviceCameraActive, activeProfile]);
 +  }, [camera, isDeviceCameraActive, sourceType, activeProfile]);
  
    // 3. Detecção Ativa da Resolução Real da Mídia
++  // Sem metadados (videoWidth/Height == 0) não há o que reportar: mantém
++  // 'Detectando...' em vez de fabricar a resolução do perfil. Evita badge
++  // falso de 1920x1080 antes do primeiro frame real.
    const updateResolutionFromVideo = useCallback(() => {
-@@ -305,6 +307,96 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
-     onResolutionChangeRef.current?.(resInfo);
-   }, [activeProfile, sourceType]);
+     const video = videoRef.current;
+     if (!video) return;
  
+-    const w = video.videoWidth || (activeProfile === 'main' ? 1920 : 1280);
+-    const h = video.videoHeight || (activeProfile === 'main' ? 1080 : 720);
++    const w = video.videoWidth || 0;
++    const h = video.videoHeight || 0;
++    if (!w || !h) return;
+ 
+     const aspect = getAspectRatioString(w, h);
+     const cat = classifyResolution(w, h);
+@@ -303,7 +323,105 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+ 
+     setResolution(resInfo);
+     onResolutionChangeRef.current?.(resInfo);
+-  }, [activeProfile, sourceType]);
++  }, [sourceType]);
++
 +  // 2b. WebRTC REAL (go2rtc): negociação SDP via backend (/api/v1/cameras/:id/webrtc)
 +  // e mídia direto do navegador para a porta publicada 8555 (sem transcodificação).
 +  // Em falha, cai no gerador sintético (item 2) via sourceType = 'live_generator'.
@@ -697,10 +748,17 @@ index 69a1e3a..cdf7755 100644
 +    };
 +  }, [camera.id, isDeviceCameraActive, sourceType, updateResolutionFromVideo]);
 +
++  // 3b. Re Tentativa do stream real após fallback para o gerador sintético.
++  // O fallback nunca é permanente: o usuário pode forçar nova negociação.
++  const retryRealStream = useCallback(() => {
++    lastReportedResolutionRef.current = '';
++    setConnectionState('connecting');
++    setSourceType('webrtc_stream');
++  }, []);
+ 
    // Event listener no VideoElement para capturar metadata nativo
    useEffect(() => {
-     const video = videoRef.current;
-@@ -343,7 +435,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -343,7 +461,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
          videoRef.current.srcObject = null;
        }
        setIsDeviceCameraActive(false);
@@ -709,7 +767,7 @@ index 69a1e3a..cdf7755 100644
        return;
      }
  
-@@ -434,9 +526,37 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -434,9 +552,37 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
        {/* Top Left: Indicador de Transmissão Ao Vivo com Detecção de Resolução */}
        <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none">
          {/* Status AO VIVO WebRTC */}
@@ -750,6 +808,29 @@ index 69a1e3a..cdf7755 100644
          </span>
  
          {/* Badge de Detecção Ativa de Resolução */}
+@@ -456,6 +602,22 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+         </span>
+       </div>
+ 
++      {/* Retry do vídeo real quando o player caiu no gerador sintético.
++          O fallback é sempre explícito ("Simulação") e nunca permanente. */}
++      {sourceType === 'live_generator' && !isDeviceCameraActive && (
++        <button
++          onClick={(e) => {
++            e.stopPropagation();
++            retryRealStream();
++          }}
++          className="absolute top-12 left-2 z-20 text-[10px] font-mono px-2.5 py-1 rounded-lg border backdrop-blur-md flex items-center gap-1.5 shadow text-amber-300 bg-black/85 border-amber-800/60 hover:bg-amber-950/80 transition cursor-pointer"
++          title="Forçar nova negociação WebRTC com o go2rtc"
++        >
++          <RefreshCw className="w-3 h-3 text-amber-400" />
++          <span>Tentar vídeo real novamente</span>
++        </button>
++      )}
++
+       {/* Top Right: go2rtc Latency & Origem do Sinal */}
+       <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5">
+         {isDeviceCameraActive ? (
 diff --git a/src/components/XpeIntercomSimulator.tsx b/src/components/XpeIntercomSimulator.tsx
 index d632de9..e3ef5a8 100644
 --- a/src/components/XpeIntercomSimulator.tsx

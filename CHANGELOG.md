@@ -4,6 +4,22 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-10 — DoorIA: auditoria WebRTC com Chromium realtime + rebuild
+
+- E2E em tempo real (Chromium 154 headless, sem virtual-time — que distorce
+  timers/RTP): login→offer→answer HTTP 200 via `POST
+  /api/v1/cameras/cam-totem-xpe/webrtc`, ICE `complete`, answer `sendonly`
+  vídeo+áudio, `connected`, track vídeo `live`, frame **640×480** e pacotes
+  RTP fluindo. RBAC reconfirmado (morador 4 câmeras, técnica 403, sociais
+  placeholder 502).
+- Correções (imagem `dooria-app:homolog` reconstruída via build canônico —
+  Docker Hub voltou): sem CRLF duplo no offer; answer normalizado com CRLF
+  final; sem resolução fabricada antes do primeiro frame; retry explícito
+  ("Tentar vídeo real novamente") + cleanup das trilhas do gerador.
+- Patch `0002-homelab-webrtc-live-player.patch` regenerado (14 arquivos,
+  reverso confere). Limite documentado: offer sintético single-codec recebe
+  `inactive` do go2rtc/pion (browsers reais OK).
+
 ## [Adicionado] — 2026-10-10 — DoorIA: câmeras de morador (RBAC CFTV) + usuário de teste
 
 - `devSeed` passa a popular **5 câmeras** em `camera_devices`: totem XPE
