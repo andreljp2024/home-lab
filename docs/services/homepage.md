@@ -64,6 +64,8 @@ allowlist de origem).
   rodapé e limita ícones a 28px. Medido: **overflow 0 em 1920×1080 e
   1366×768**; mobile 390 fica ~45% mais compacto (rola moderado).
   Todo o conteúdo funcional é preservado (nada é removido, só reespaçado).
+- Kiosk/TV 1920×1080 e tema claro verificados em 2026-10-09 (Chromium
+  headless): tudo em uma tela, sem erros; descrições voltam em telas altas.
 - Idioma 2026-10-09: `settings.yaml` tem `language: pt-BR` e os rótulos de
   config saem em PT, mas os textos do shell variaram entre PT e EN conforme
   o cliente nos testes headless (mesma imagem+config; mecanismo upstream
