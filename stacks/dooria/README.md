@@ -183,8 +183,10 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   primeiro frame (mantém "Detectando..."); trilhas do canvas do gerador são
   encerradas no cleanup (sem vazamento no retry). Limites conhecidos (sem
   código): offer sintético de 1 codec recebe answer `inactive` do go2rtc/pion
-  (browsers reais negociam `sendonly` — verificado); câmeras sociais sem stream
-  go2rtc devolvem 502 e caem no gerador até `GO2RTC_CAMERA_*_URL` reais.
+  (browsers reais negociam `sendonly` — verificado). Câmeras **sem stream
+  go2rtc real** nascem `status='offline'` no seed e exibem overlay "SEM
+  SINAL" (sem negociação e sem gerador sintético — 2026-10-13); ao instalar a
+  ONVIF física, preencher `GO2RTC_CAMERA_*_URL` e voltar o status a `online`.
 - `CameraDevice.streamId` (+ `camera_devices.webrtc_stream_id`) → mapeia a
   câmera ao `src` do go2rtc (`camera_portaria`, ...), com fallback por
   papel/local.
@@ -241,9 +243,11 @@ câmeras — `cam-totem-xpe` (XPE integrada), `cam-garagem-entrada`,
 sociais; a câmera técnica é filtrada da listagem (`GET /api/v1/cameras`) e
 devolve **403** no stream (`GET /api/v1/cameras/:id/stream`). Validado com o
 usuário de teste `morador`/`morador123` (unidade `101`, `u-101`): listagem
-retorna 4 câmeras para o morador e 5 para o admin. As URLs RTSP das sociais são
-**placeholders** (`rtsp://192.168.18.98:554/`) até haver stream go2rtc real
-(`GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL`).
+retorna 4 câmeras para o morador e 5 para o admin. As 3 sociais nascem com
+`status='offline'` (sem stream go2rtc real — overlay "SEM SINAL" na UI e 503
+`CAMERA_OFFLINE` na rota `/webrtc`); ao instalar as ONVIF físicas, preencher
+`GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL` e voltar o status a `online`
+(2026-10-13 — antes exibiam o gerador sintético falso no lugar de imagem real).
 
 **Auditoria visual (2026-10-09, Chromium headless 1366×768 + 390×844):**
 login limpo; admin (Painel Central, Portaria, Câmeras com **vídeo IR real

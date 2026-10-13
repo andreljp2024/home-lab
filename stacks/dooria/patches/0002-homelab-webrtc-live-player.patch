@@ -1,5 +1,5 @@
 diff --git a/server.ts b/server.ts
-index 08d5aff..3c0711e 100644
+index 08d5aff..19f25a7 100644
 --- a/server.ts
 +++ b/server.ts
 @@ -286,6 +286,23 @@ function getXpeRuntimeConfig(condo?: CondominiumConfig | null): XpeConfig {
@@ -35,7 +35,7 @@ index 08d5aff..3c0711e 100644
          streamProtocol: 'webrtc',
          streamEndpoint: `/api/v1/stream/${cam.id}`,
          status: cam.status,
-@@ -897,6 +914,101 @@ async function startServer() {
+@@ -897,6 +914,111 @@ async function startServer() {
      }
    });
  
@@ -51,6 +51,16 @@ index 08d5aff..3c0711e 100644
 +
 +      if (!cam) {
 +        return res.status(404).json({ error: 'Câmera não encontrada no sistema.' });
++      }
++
++      // Câmera offline (sem stream go2rtc configurado neste ambiente):
++      // recusa a negociação de forma honesta em vez de repassar SDP a um
++      // stream inexistente no go2rtc (que resultaria em 502 opaco).
++      if (cam.status !== 'online') {
++        return res.status(503).json({
++          error: 'Câmera offline: stream de vídeo não configurado.',
++          code: 'CAMERA_OFFLINE',
++        });
 +      }
 +
 +      const policy = PolicyEngine.evaluate({
@@ -137,7 +147,7 @@ index 08d5aff..3c0711e 100644
    // ============================================================================
    // 6. MÓDULO FINANCEIRO (ENLACE PAY & PAYMENT PROVIDER)
    // ============================================================================
-@@ -1380,7 +1492,7 @@ async function startServer() {
+@@ -1380,7 +1502,7 @@ async function startServer() {
        localNetwork: {
          isOnline: true,
          localFirstModeActive: true,
@@ -146,7 +156,7 @@ index 08d5aff..3c0711e 100644
        },
        database: {
          engine: 'PostgreSQL 16 LTS',
-@@ -1605,6 +1717,14 @@ async function startServer() {
+@@ -1605,6 +1727,14 @@ async function startServer() {
        ip: targetIp,
        rtspPort: Number(rtspPort) || 554,
        onvifPort: Number(onvifPort) || 80,
@@ -161,7 +171,7 @@ index 08d5aff..3c0711e 100644
        isStrict: isStrictProduction,
        allowDemo: allowDemoCameras,
        timeoutMs: 2500,
-@@ -2090,13 +2210,21 @@ async function startServer() {
+@@ -2090,13 +2220,21 @@ async function startServer() {
    // ============================================================================
    // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
    // ============================================================================
@@ -298,6 +308,25 @@ index e13e092..f4f6c20 100644
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({
+diff --git a/src/components/CamerasGrid.tsx b/src/components/CamerasGrid.tsx
+index 8a8c9f9..a4e74b1 100644
+--- a/src/components/CamerasGrid.tsx
++++ b/src/components/CamerasGrid.tsx
+@@ -354,8 +354,13 @@ export const CamerasGrid: React.FC<CamerasGridProps> = ({ cameras, onOpenDiscove
+             {/* Cabeçalho da Câmera */}
+             <div className="px-4 py-3 bg-[#f8fafc] dark:bg-slate-950 border-b border-[#dde5f0] dark:border-slate-800 flex items-center justify-between text-xs">
+               <div className="flex items-center gap-2">
+-                <span className="w-2 h-2 rounded-full bg-[#18c7a8] dark:bg-emerald-500 animate-pulse"></span>
++                <span className={`w-2 h-2 rounded-full ${cam.status === 'online' ? 'bg-[#18c7a8] dark:bg-emerald-500 animate-pulse' : 'bg-red-500/80'}`}></span>
+                 <span className="font-bold text-[#0d1b35] dark:text-white">{cam.name}</span>
++                {cam.status !== 'online' && (
++                  <span className="px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-300/60 dark:border-red-800/50 text-[10px] font-bold font-mono">
++                    Offline
++                  </span>
++                )}
+                 {cam.isXpeIntegrated && (
+                   <span className="px-2 py-0.5 rounded-full bg-[#fff8eb] dark:bg-amber-950/40 text-[#ffb21a] dark:text-amber-400 border border-[#ffb21a]/30 dark:border-amber-800/50 text-[10px] font-bold font-mono">
+                     Totem XPE
 diff --git a/src/components/DeviceManagementModule.tsx b/src/components/DeviceManagementModule.tsx
 index b90b0b5..a7a368b 100644
 --- a/src/components/DeviceManagementModule.tsx
@@ -563,7 +592,7 @@ index 3ae1119..6578805 100644
            units.map(unit => (
              <div key={unit.id} className="bg-white dark:bg-slate-900 border border-[#dde5f0] dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition flex flex-col">
 diff --git a/src/components/WebRtcLivePlayer.tsx b/src/components/WebRtcLivePlayer.tsx
-index 69a1e3a..e617f2f 100644
+index 69a1e3a..bf41118 100644
 --- a/src/components/WebRtcLivePlayer.tsx
 +++ b/src/components/WebRtcLivePlayer.tsx
 @@ -15,6 +15,7 @@ import {
@@ -595,7 +624,7 @@ index 69a1e3a..e617f2f 100644
    const [activeProfile, setActiveProfile] = useState<'main' | 'sub'>('main'); // main: 1080p, sub: 720p
  
    // Informações de Detecção Ativa de Resolução
-@@ -130,9 +132,10 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -130,16 +132,20 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
    }, []);
  
    // 2. Loop de Renderização do Sinal de Vídeo em Tempo Real e ao Vivo
@@ -604,10 +633,23 @@ index 69a1e3a..e617f2f 100644
    useEffect(() => {
      if (isDeviceCameraActive) return; // Se a câmera real do dispositivo estiver ligada, não roda o gerador
 +    if (sourceType !== 'live_generator') return; // Vídeo real (webrtc_stream) tem prioridade
++    if (camera.status !== 'online') return; // Câmera offline: sem stream real e SEM simulação falsa
  
      const canvas = canvasRef.current;
      if (!canvas) return;
-@@ -257,6 +260,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+ 
+-    // Ajusta dimensões nativas do canvas de acordo com o perfil (Main: 1920x1080, Sub: 1280x720)
+-    const targetW = activeProfile === 'main' ? 1920 : 1280;
+-    const targetH = activeProfile === 'main' ? 1080 : 720;
++    // O gerador sintético é apenas fallback de demonstração: renderiza em
++    // 720p fixo (e não no perfil Main 1080p) para reduzir o custo de CPU/GPU
++    // em clientes modestos (o canvas 1080p ×N câmeras congelava clientes fracos).
++    const targetW = 1280;
++    const targetH = 720;
+     canvas.width = targetW;
+     canvas.height = targetH;
+ 
+@@ -257,6 +263,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
      try {
        const stream = (canvas as any).captureStream ? (canvas as any).captureStream(30) : null;
        if (stream && videoRef.current) {
@@ -615,7 +657,7 @@ index 69a1e3a..e617f2f 100644
          videoRef.current.srcObject = stream;
          videoRef.current.play().catch(() => {});
        }
-@@ -268,16 +272,32 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -268,16 +275,32 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
        if (animFrameRef.current) {
          cancelAnimationFrame(animFrameRef.current);
        }
@@ -651,7 +693,7 @@ index 69a1e3a..e617f2f 100644
  
      const aspect = getAspectRatioString(w, h);
      const cat = classifyResolution(w, h);
-@@ -303,7 +323,105 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -303,7 +326,106 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
  
      setResolution(resInfo);
      onResolutionChangeRef.current?.(resInfo);
@@ -663,6 +705,7 @@ index 69a1e3a..e617f2f 100644
 +  // Em falha, cai no gerador sintético (item 2) via sourceType = 'live_generator'.
 +  useEffect(() => {
 +    if (isDeviceCameraActive || sourceType !== 'webrtc_stream') return;
++    if (camera.status !== 'online') return; // Offline: não negocia (evita 502 + fallback sintético)
 +    const video = videoRef.current;
 +    if (!video) return;
 +    let pc: RTCPeerConnection | null = null;
@@ -758,7 +801,7 @@ index 69a1e3a..e617f2f 100644
  
    // Event listener no VideoElement para capturar metadata nativo
    useEffect(() => {
-@@ -343,7 +461,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -343,7 +465,7 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
          videoRef.current.srcObject = null;
        }
        setIsDeviceCameraActive(false);
@@ -767,7 +810,30 @@ index 69a1e3a..e617f2f 100644
        return;
      }
  
-@@ -434,9 +552,37 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -411,6 +533,22 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+       className={`relative w-full h-full bg-black flex items-center justify-center overflow-hidden select-none ${className}`}
+       onDoubleClick={onDoubleClick}
+     >
++      {/* Estado Offline: sem stream real configurado. NÃO exibe simulação
++          sintética (que mascara a ausência de imagem real do usuário). */}
++      {camera.status !== 'online' ? (
++        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-[#050b16] text-center px-6">
++          <VideoOff className="w-8 h-8 text-slate-500" />
++          <div className="space-y-1">
++            <div className="text-[11px] font-mono font-bold text-slate-300 tracking-wide">
++              SEM SINAL — CÂMERA OFFLINE
++            </div>
++            <div className="text-[10px] font-mono text-slate-500 max-w-[240px] leading-relaxed">
++              Stream não configurado neste ambiente. Ao conectar a câmera física, o sinal WebRTC aparece aqui automaticamente.
++            </div>
++          </div>
++        </div>
++      ) : (
++        <>
+       {/* Canvas invisível ou de suporte caso seja renderizado diretamente */}
+       <canvas ref={canvasRef} className="hidden" />
+ 
+@@ -434,9 +572,37 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
        {/* Top Left: Indicador de Transmissão Ao Vivo com Detecção de Resolução */}
        <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none">
          {/* Status AO VIVO WebRTC */}
@@ -808,7 +874,7 @@ index 69a1e3a..e617f2f 100644
          </span>
  
          {/* Badge de Detecção Ativa de Resolução */}
-@@ -456,6 +602,22 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+@@ -456,6 +622,22 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
          </span>
        </div>
  
@@ -831,6 +897,15 @@ index 69a1e3a..e617f2f 100644
        {/* Top Right: go2rtc Latency & Origem do Sinal */}
        <div className="absolute top-2 right-2 z-20 flex items-center gap-1.5">
          {isDeviceCameraActive ? (
+@@ -567,6 +749,8 @@ export const WebRtcLivePlayer: React.FC<WebRtcLivePlayerProps> = ({
+           <span className="text-cyan-400">H.264 WebRTC</span>
+         </div>
+       </div>
++        </>
++      )}
+     </div>
+   );
+ };
 diff --git a/src/components/XpeIntercomSimulator.tsx b/src/components/XpeIntercomSimulator.tsx
 index d632de9..e3ef5a8 100644
 --- a/src/components/XpeIntercomSimulator.tsx
@@ -861,10 +936,10 @@ index d632de9..e3ef5a8 100644
                </h3>
                <p className="text-xs text-slate-400">Calçada / Acesso Social Externo</p>
 diff --git a/src/db/seeds/devSeed.ts b/src/db/seeds/devSeed.ts
-index 50a8c96..4f32599 100644
+index 50a8c96..44ec793 100644
 --- a/src/db/seeds/devSeed.ts
 +++ b/src/db/seeds/devSeed.ts
-@@ -104,6 +104,90 @@ export async function runDevSeed() {
+@@ -104,6 +104,95 @@ export async function runDevSeed() {
        ])
        .onConflictDoNothing();
  
@@ -890,6 +965,11 @@ index 50a8c96..4f32599 100644
 +          isXpeIntegrated: true,
 +        },
 +        {
++          // Placeholder de área social sem stream físico no ambiente homolog:
++          // status 'offline' impede negociação WebRTC e o fallback sintético
++          // (o usuário veria animação falsa no lugar de imagem real).
++          // Ao instalar a câmera ONVIF física, preencher GO2RTC_CAMERA_GARAGEM_URL
++          // e voltar o status para 'online'.
 +          id: 'cam-garagem-entrada',
 +          name: 'Câmera Garagem de Entrada',
 +          location: 'Garagem / Acesso Veicular',
@@ -898,7 +978,7 @@ index 50a8c96..4f32599 100644
 +          webrtcStreamId: 'camera_garagem',
 +          manufacturer: 'Intelbras',
 +          model: 'VIP 5450 Z IA',
-+          status: 'online',
++          status: 'offline',
 +          resolution: '1080p Full HD',
 +          fps: 25,
 +          bitrate: '2.0 Mbps',
@@ -913,7 +993,7 @@ index 50a8c96..4f32599 100644
 +          webrtcStreamId: 'camera_hall',
 +          manufacturer: 'Intelbras',
 +          model: 'VIP 3230',
-+          status: 'online',
++          status: 'offline',
 +          resolution: '1080p Full HD',
 +          fps: 25,
 +          bitrate: '2.0 Mbps',
@@ -928,7 +1008,7 @@ index 50a8c96..4f32599 100644
 +          webrtcStreamId: 'camera_gourmet',
 +          manufacturer: 'Intelbras',
 +          model: 'VIP 3230',
-+          status: 'online',
++          status: 'offline',
 +          resolution: '1080p Full HD',
 +          fps: 25,
 +          bitrate: '2.0 Mbps',
@@ -955,7 +1035,7 @@ index 50a8c96..4f32599 100644
      // 3. Portões
      await db
        .insert(gates)
-@@ -156,6 +240,18 @@ export async function runDevSeed() {
+@@ -156,6 +245,18 @@ export async function runDevSeed() {
            unitNumber: '201',
            active: true,
          },

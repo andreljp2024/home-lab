@@ -4,6 +4,32 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA: câmeras sem stream real não exibem mais simulação falsa
+
+- **Causa raiz de "imagens das câmeras não aparecem"**: as 3 câmeras sociais
+  do `devSeed` (`cam-garagem-entrada`, `cam-hall-social`, `cam-salao-festas`)
+  apontavam para streams go2rtc inexistentes (`GO2RTC_CAMERA_*_URL` vazias) →
+  negociação 502 → fallback ao **gerador sintético 1920×1080** (portão animado
+  falso). O usuário via animação de demonstração no lugar de imagem real, e os
+  geradores 1080p×N congelavam clientes modestos (renderer sem GPU).
+- Seed: câmeras sociais agora nascem `status='offline'` (placeholder honesto;
+  ao instalar as ONVIF físicas, preencher as URLs go2rtc e voltar a
+  `online`). Banco do homolog atualizado via `UPDATE`.
+- `WebRtcLivePlayer`: câmera offline não negocia WebRTC e **não inicia o
+  gerador sintético** — renderiza overlay "SEM SINAL — CÂMERA OFFLINE"
+  explicativo. Gerador de fallback (quando ainda usado) reduzido para 720p
+  fixo (metade dos pixels).
+- `CamerasGrid`: dot vermelho + badge "Offline" para status ≠ online.
+- Backend `POST /api/v1/cameras/:id/webrtc`: recusa 503 `CAMERA_OFFLINE`
+  antes do PolicyEngine (defesa em profundidade).
+- **Validação** (harness CDP real, Chromium 154): grade com **apenas 2
+  `<video>`**, ambos **640×480 reais** "AO VIVO • WebRTC" (totem + guarita,
+  imagem noturna da calçada visível), zero chamadas às câmeras offline, zero
+  502, zero erros de console, renderer responsivo (screenshot da grade
+  capturada sem timeout). Badge do painel corrigido para "2 ao vivo".
+- Imagem `dooria-app:homolog` reconstruída (build canônico); patch
+  `0002-homelab-webrtc-live-player.patch` regenerado (15 arquivos).
+
 ## [Adicionado] — 2026-10-10 — Homepage: acesso direto por IP na LAN (sem DNS)
 
 - Novo: `http://192.168.18.254:8082` (entrypoint `homelan` + rota
