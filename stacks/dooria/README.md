@@ -179,7 +179,9 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   sem chamadas externas e sem IP público/srflx no SDP). Validado: answer com
   `192.168.18.254:8555` UDP+TCP e sem srflx (2026-10-13) — WebRTC com baixa
   latência para clientes da LAN/celular. Login com rate limit (5 falhas/60s
-  por IP+usuário → 429).
+  por IP+usuário → 429). `POST /auth/switch-role` bloqueado em **qualquer**
+  `NODE_ENV=production` (não só `DEPLOY_TARGET=guarita`) — emite token de
+  qualquer role sem autenticação, inaceitável em produção.
 - **`WebRtcLivePlayer.tsx`** → WebRTC real (negociação via `apiFetch` + `video`
   nativo), com fallback para o gerador sintético se a negociação falhar; selo
   de status reflete `connecting/connected/reconnecting`, câmera do dispositivo

@@ -4,6 +4,21 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA: guard de produção do switch-role + template go2rtc dessincronizado
+
+- `POST /api/v1/auth/switch-role` só era bloqueado com `DEPLOY_TARGET=guarita`
+  (ou `STRICT_PRODUCTION_AUDIT`). Se o go-live rodasse `NODE_ENV=production`
+  **sem** essas env, o endpoint — que emite token de qualquer role preset sem
+  autenticação — ficaria **aberto em produção**. Guard reforçado para
+  bloquear em **qualquer** `NODE_ENV=production` (defesa em profundidade;
+  homolog continua liberado, validado com 200).
+- Template `config/go2rtc/go2rtc.yaml` ainda documentava
+  `listen: ":8555/tcp"` (antes da correção UDP+TCP) — sincronizado com o
+  gerador (`:8555` + `ice_servers: []`) para não induzir a erro.
+- Manifest PWA validado no `:8083` (`start_url`/`scope` relativos); restore
+  do snapshot DoorIA validado (round-trip 17 relações idênticas). Smoke
+  23/23.
+
 ## [Corrigido] — 2026-10-13 — DoorIA: brute-force de login + chamada STUN externa (Local-First)
 
 - **Rate limit de login** (`POST /api/v1/auth/login`): 5 falhas / 60s por

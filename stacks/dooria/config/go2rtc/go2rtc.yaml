@@ -8,7 +8,9 @@
 #
 # Regras (espelham src/config/go2rtcConfigGenerator.ts do upstream):
 #   - api.origin restrito, sem wildcard;
-#   - webrtc :8555/tcp com candidatos do IP do servidor na LAN (sem STUN);
+#   - webrtc :8555 em TCP+UDP fixo (listen ':8555' sem sufixo, doc go2rtc)
+#     com candidato ip:port do servidor na LAN; ice_servers: [] remove os
+#     STUN defaults (sem srflx/IP publico no SDP, Local-First);
 #   - rtsp interno em 127.0.0.1:8554;
 #   - apenas cameras HABILITADAS com URL RTSP valida viram stream (fail-fast);
 #   - camera_portaria recebe audio Opus via ffmpeg.
@@ -24,9 +26,10 @@ api:
   origin: ""
 
 webrtc:
-  listen: ":8555/tcp"
+  listen: ":8555"
   candidates:
     - "${LOCAL_SERVER_IP}:8555"
+  ice_servers: []
 
 rtsp:
   listen: "127.0.0.1:8554"
