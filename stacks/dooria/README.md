@@ -89,7 +89,16 @@ bash stacks/dooria/scripts/detect-cameras.sh # detecção RTSP/ONVIF na LAN
 
 Único FAIL: o `productionValidator` (strict) reprova `CONDO_CNPJ` (exige 14
 dígitos válidos) e `CONDO_STATE` (sigla da UF), ainda `PENDENTE`. WARN: SIP do
-XPE (`5060`) fechado. Ambos são exatamente as pendências de go-live abaixo.
+XPE (`5060`) fechado — o **lado servidor** já aceita REGISTER (ramal `100`,
+digest validado com `200 OK`); falta habilitar o SIP na **UI do device XPE**
+(192.168.18.98) com ramal `100`/senha `senha_102030`. Ambos são as pendências
+de go-live abaixo.
+
+O dialplan `dooria-totem` e a URA `dooria-ura-maia` estão **validados** com
+INVITE sintético (ramal 100 → 101 offline → URA → `Playback(custom/maia_saudacao)`).
+O áudio de saudação é um **placeholder tonal**
+(`config/asterisk/sounds/custom/maia_saudacao.wav`, bind-mount `:ro`); substituir
+pela gravação real quando disponível.
 
 ## Câmeras (detecção e configuração)
 
