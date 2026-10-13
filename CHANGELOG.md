@@ -16,6 +16,13 @@ Mudanças mais recentes primeiro.
 - README: seção de scripts atualizada (5 → 6 scripts) com a descrição do novo.
 - Corrigido no próprio teste um falso-positivo de status (grep de `Avail`
   casando `Unavail`).
+- **Corrigida intermitência do `[2]`** (falhava ~50% das execuções com
+  "contact 100 nao apareceu" apesar do `200 OK`): o client usava **Call-ID e Via
+  branch fixos** entre execuções, então o Asterisk **deduplicava** o REGISTER como
+  retransmissão da transação anterior — respondia `200 OK` do cache e **não
+  re-adicionava o contact**. Agora Call-ID/branch são únicos por transação
+  (`UID` por execução), além de porta local única, polling de contact e dump raw
+  de diagnóstico em falha. Validado: **8/8 execuções OK** consecutivas.
 
 ## [Adicionado] — 2026-10-13 — DoorIA/Asterisk: diagnóstico SIP do totem XPE + script de verificação
 

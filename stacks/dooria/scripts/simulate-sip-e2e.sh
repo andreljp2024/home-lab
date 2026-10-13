@@ -16,8 +16,11 @@ ASTERISK_IP="${ASTERISK_IP:-192.168.18.254}"
 SIP_PORT="${SIP_PORT:-5060}"
 SIP_EXT="${SIP_EXT:-100}"
 LOCAL_IP="${LOCAL_IP:-${ASTERISK_IP}}"
-LOCAL_PORT="${LOCAL_PORT:-5061}"
-HOLD_SECONDS="${HOLD_SECONDS:-8}"
+# Porta local unica por execucao: evita colisao de bind entre execucoes
+# concorrentes. (A unicidade de Contact URI NAO e o que garante o registro: o
+# que importa e o Call-ID/Via branch unico por transacao, gerado no client.)
+LOCAL_PORT="${LOCAL_PORT:-$(( ($$ % 800) + 5000 ))}"
+HOLD_SECONDS="${HOLD_SECONDS:-15}"
 CONTAINER="${CONTAINER:-dooria-asterisk}"
 APP_HOST="${APP_HOST:-dooria-app:3000}"
 ENV_FILE="${ENV_FILE:-/opt/docker/secrets/dooria/app.env}"
@@ -38,8 +41,8 @@ run_sip() {
   SIP_MODE="$1" SIP_SERVER="$ASTERISK_IP" SIP_PORT="$SIP_PORT" \
   SIP_USER="$SIP_EXT" SIP_PASS="$SIP_PASS" \
   SIP_LOCAL_IP="$LOCAL_IP" SIP_LOCAL_PORT="$LOCAL_PORT" \
-  SIP_HOLD="${HOLD_SECONDS:-8}" \
-  python3 - <<'PY'
+  SIP_HOLD="${HOLD_SECONDS:-15}" \
+  python3 -u - <<'PY'
 import hashlib, os, re, socket, time
 
 mode = os.environ["SIP_MODE"]
@@ -49,11 +52,19 @@ user = os.environ["SIP_USER"]
 pw = os.environ["SIP_PASS"]
 lip = os.environ["SIP_LOCAL_IP"]
 lport = int(os.environ["SIP_LOCAL_PORT"])
-hold = float(os.environ.get("SIP_HOLD", "8"))
+hold = float(os.environ.get("SIP_HOLD", "15"))
 
 def md5(s): return hashlib.md5(s.encode()).hexdigest()
 
-def build(auth=None, cseq=1, expires=3600, branch="z9hG4bK-1", callid="e2e@dooria"):
+# UID unico por execucao: Call-ID e Via branch PRECISAM ser unicos por transacao.
+# Se reusarmos os mesmos valores entre execucoes, o Asterisk deduplica o REGISTER
+# como retransmissao da transacao anterior, responde do cache (200 OK) e NAO
+# re-adiciona o contact.
+UID = f"{int(time.time())}{os.getpid()}"
+
+def build(auth=None, cseq=1, expires=3600):
+    branch = f"z9hG4bK-{UID}-{cseq}"
+    callid = f"{UID}-{cseq}@dooria"
     aor = f"sip:{user}@{server}"
     lines = [
         f"REGISTER sip:{server} SIP/2.0",
@@ -91,26 +102,74 @@ s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 s.bind((lip, lport))
 s.settimeout(3.0)
 
-def rtt(pkt):
-    s.sendto(pkt, (server, port))
-    try: return s.recvfrom(4096)[0].decode(errors="replace")
-    except socket.timeout: return ""
-
-def hdr(req, name):
-    for line in req.split("\r\n")[1:]:
+def hdr(msg, name):
+    for line in msg.split("\r\n")[1:]:
         if line.lower().startswith(name + ":"):
             return line.split(":", 1)[1].strip()
     return ""
 
+def answer_options(req, addr):
+    to = hdr(req, "to")
+    if "tag=" not in to: to = to + ";tag=e2euas"
+    resp = "\r\n".join([
+        "SIP/2.0 200 OK",
+        "Via: " + hdr(req, "via"),
+        "From: " + hdr(req, "from"),
+        "To: " + to,
+        "Call-ID: " + hdr(req, "call-id"),
+        "CSeq: " + hdr(req, "cseq"),
+        f"Contact: <sip:{user}@{lip}:{lport}>",
+        "Content-Length: 0", "", "",
+    ])
+    try: s.sendto(resp.encode(), addr)
+    except OSError: pass
+
+def rtt(pkt, cseq, timeout=4.0):
+    # Espera a RESPOSTA do CSeq pedido; no meio do caminho responde os OPTIONS
+    # de qualify do PJSIP (senao o 200 OK do REGISTER se perde na fila).
+    s.sendto(pkt, (server, port))
+    deadline = time.time() + timeout
+    while True:
+        remaining = deadline - time.time()
+        if remaining <= 0: return ""
+        s.settimeout(remaining)
+        try:
+            data, addr = s.recvfrom(4096)
+        except socket.timeout:
+            return ""
+        txt = data.decode(errors="replace")
+        if txt.startswith("SIP/2.0"):
+            cs = hdr(txt, "cseq").split(" ")[0]
+            if not cs or cs == str(cseq):
+                return txt
+        elif txt.startswith("OPTIONS"):
+            answer_options(txt, addr)
+
+def wait_hold(seconds):
+    # Fica vivo respondendo OPTIONS (qualify) numa janela, como um device real,
+    # para que o contact apareca "Avail" no PJSIP.
+    deadline = time.time() + seconds
+    while True:
+        remaining = deadline - time.time()
+        if remaining <= 0: break
+        s.settimeout(remaining)
+        try:
+            data, addr = s.recvfrom(4096)
+        except socket.timeout:
+            break
+        txt = data.decode(errors="replace")
+        if txt.startswith("OPTIONS"):
+            answer_options(txt, addr)
+
 if mode in ("register", "hold"):
-    first = rtt(build())
+    first = rtt(build(cseq=1), 1)
     status1 = first.split("\r\n")[0] if first else "(sem resposta)"
     if "200" in status1:
         print(f"  [1] REGISTER (sem auth): {status1}  (auth dispensada)")
         final = "200"
     elif "401" in status1 or "407" in status1:
         print(f"  [1] REGISTER (sem auth): {status1}  (challenge recebido, correto)")
-        authed = rtt(build(auth=digest(first), cseq=2, branch="z9hG4bK-2", callid="e2e@dooria-2"))
+        authed = rtt(build(auth=digest(first), cseq=2), 2)
         status2 = authed.split("\r\n")[0] if authed else "(sem resposta)"
         print(f"  [1] REGISTER (digest):   {status2}")
         final = "200" if "200" in status2 else f"FAIL {status2}"
@@ -119,38 +178,11 @@ if mode in ("register", "hold"):
         final = f"FAIL {status1}"
     print("RESULT: " + final)
     if mode == "hold" and final == "200":
-        # Responde OPTIONS (qualify) do PJSIP, como um device real, para que o
-        # contact fique "Avail". Echo dos headers obrigatorios na resposta.
-        deadline = time.time() + hold
-        while True:
-            remaining = deadline - time.time()
-            if remaining <= 0: break
-            s.settimeout(remaining)
-            try:
-                data, addr = s.recvfrom(4096)
-            except socket.timeout:
-                break
-            req = data.decode(errors="replace")
-            if not req.startswith("OPTIONS"): continue
-            to = hdr(req, "to")
-            if "tag=" not in to: to = to + ";tag=e2euas"
-            resp = "\r\n".join([
-                "SIP/2.0 200 OK",
-                "Via: " + hdr(req, "via"),
-                "From: " + hdr(req, "from"),
-                "To: " + to,
-                "Call-ID: " + hdr(req, "call-id"),
-                "CSeq: " + hdr(req, "cseq"),
-                f"Contact: <sip:{user}@{lip}:{lport}>",
-                "Content-Length: 0", "", "",
-            ])
-            try: s.sendto(resp.encode(), addr)
-            except OSError: pass
+        wait_hold(hold)
 else:  # unregister
-    chal = rtt(build(cseq=3, expires=0, branch="z9hG4bK-3", callid="e2e@dooria"))
+    chal = rtt(build(cseq=3, expires=0), 3)
     if "401" in chal or "407" in chal:
-        resp = rtt(build(auth=digest(chal), cseq=4, expires=0,
-                         branch="z9hG4bK-4", callid="e2e@dooria-4"))
+        resp = rtt(build(auth=digest(chal), cseq=4, expires=0), 4)
         print("  [*] unregister (Expires: 0): " + (resp.split("\r\n")[0] if resp else "(sem resposta)"))
     else:
         print("  [*] unregister: " + (chal.split("\r\n")[0] if chal else "(sem resposta)"))
@@ -165,10 +197,14 @@ FAIL=0
 echo "[1/3] REGISTER digest do ramal ${SIP_EXT}..."
 run_sip hold &
 HOLD_PID=$!
-sleep 3
-CONTACT="$(docker exec "${CONTAINER}" asterisk -rx 'pjsip show contacts' 2>/dev/null \
-  | grep -E "Contact:\s+${SIP_EXT}/" || true)"
-echo "[2/3] Contact do ramal no PJSIP..."
+echo "[2/3] Contact do ramal no PJSIP (aguardando registro + qualify)..."
+CONTACT=""; RAW=""
+for i in $(seq 1 15); do
+  sleep 0.7
+  RAW="$(docker exec "${CONTAINER}" asterisk -rx 'pjsip show contacts' 2>&1)"
+  CONTACT="$(echo "${RAW}" | grep -E "Contact:[[:space:]]+${SIP_EXT}/" || true)"
+  echo "${CONTACT}" | grep -qE '(^|[^A-Za-z])Avail([^A-Za-z]|$)' && break
+done
 if echo "${CONTACT}" | grep -qE '(^|[^A-Za-z])Avail([^A-Za-z]|$)'; then
   echo "  OK   contact Avail: $(echo "${CONTACT}" | tr -s ' ' | head -1)"
 elif [ -n "${CONTACT}" ]; then
@@ -176,6 +212,11 @@ elif [ -n "${CONTACT}" ]; then
   FAIL=1
 else
   echo "  FAIL contact ${SIP_EXT} nao apareceu no PJSIP"
+  echo "  --- pjsip show contacts (raw) ---"
+  echo "${RAW}" | sed 's/^/    /'
+  echo "  --- pjsip show aor ${SIP_EXT} (raw) ---"
+  docker exec "${CONTAINER}" asterisk -rx "pjsip show aor ${SIP_EXT}" 2>&1 | sed 's/^/    /'
+  echo "  --------------------------------"
   FAIL=1
 fi
 wait "${HOLD_PID}" || true
