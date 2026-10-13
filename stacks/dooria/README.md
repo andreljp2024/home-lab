@@ -321,6 +321,25 @@ alteração no firewall do host.
    validado `200 OK`). O endpoint no Asterisk é nomeado como o ramal (`100`) —
    se o device registrar com outro username, atualizar `XPE_SIP_USERNAME` e
    recriar `dooria-asterisk`.
+
+   **Configuração na UI do XPE** (login `admin`/`@2201_Php`):
+   1. Vá em **Conta SIP** (Account);
+   2. **Enable**: Yes;
+   3. **Account**: `100`;
+   4. **Registrar**: `192.168.18.254`;
+   5. **Registrar Port**: `5060`;
+   6. **Auth User**: `100`;
+   7. **Auth Password**: `senha_102030`;
+   8. **Save** e reinicie o device.
+
+   Após configurar, rodar o script de diagnóstico:
+   ```bash
+   bash stacks/dooria/scripts/check-totem-sip.sh
+   ```
+   O script verifica: container, endpoint, contact registrado, porta 5060 UDP e
+   alcance do totem. Se mostrar "Totem NÃO registrado", revisar a configuração
+   da Conta SIP na UI do XPE.
+
 2. Preencher `CONDO_*` (identidade real). Credencial RTSP do XPE: **resolvida**
    (RTSP habilitado, portaria ativa em homolog — ver §Câmeras).
 3. Totem **confirmado** como `192.168.18.98` (XPE 3115 IP; `.99` é o gravador
