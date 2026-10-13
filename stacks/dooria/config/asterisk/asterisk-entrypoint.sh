@@ -121,5 +121,37 @@ done)
 EOF
 chmod 640 /etc/asterisk/manager.conf /etc/asterisk/pjsip.conf /etc/asterisk/acl.conf 2>/dev/null || true
 
+# -----------------------------------------------------------------------------
+# 3. globals.conf - variavel global AST_SECRET (dialplan dooria-features)
+# O dialplan usa ${AST_SECRET} no header X-DOORIA-SHARED-SECRET do curl que
+# aciona o DoorIA (DTMF *07/*08). Valor = ASTERISK_AMI_SECRET (segredo
+# compartilhado ja existente; NAO versionar). Incluido via #include no
+# extensions.conf (asterisk.conf [global] NAO vira global de dialplan).
+# Se ausente, dialplan envia vazio e o DoorIA responde 401 (fail-safe).
+# -----------------------------------------------------------------------------
+printf '[globals]\nAST_SECRET=%s\n' "${ASTERISK_AMI_SECRET:-}" > /etc/asterisk/globals.conf
+chmod 640 /etc/asterisk/globals.conf 2>/dev/null || true
+
+# asterisk.conf apenas com diretorios/verbosidade (sem [global] - vejo globals.conf)
+cat <<EOF > /etc/asterisk/asterisk.conf
+[directories]
+astcachedir => /var/cache/asterisk
+astetcdir => /etc/asterisk
+astmoddir => /usr/lib/asterisk/modules
+astvarlibdir => /var/lib/asterisk
+astdbdir => /var/lib/asterisk
+astkeydir => /var/lib/asterisk
+astdatadir => /var/lib/asterisk
+astagidir => /var/lib/asterisk/agi-bin
+astspooldir => /var/spool/asterisk
+astrundir => /var/run/asterisk
+astlogdir => /var/log/asterisk
+astsbindir => /usr/sbin
+
+[options]
+verbose = 3
+EOF
+chmod 640 /etc/asterisk/asterisk.conf 2>/dev/null || true
+
 echo "[DoorIA] Asterisk config gerado; iniciando..."
 exec /usr/sbin/asterisk -f -vvv
