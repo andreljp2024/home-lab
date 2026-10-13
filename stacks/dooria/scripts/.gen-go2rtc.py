@@ -2,7 +2,7 @@
 """Gerador do go2rtc.yaml do DoorIA (homelab).
 
 Replica fielmente src/config/go2rtcConfigGenerator.ts do upstream:
-- api.origin restrito (""); webrtc :8555/tcp com candidatos do servidor na LAN;
+- api.origin restrito (""); webrtc :8555/tcp+:8555/udp com candidatos do servidor na LAN;
 - rtsp interno em 127.0.0.1:8554;
 - streams somente para cameras HABILITADAS com URL RTSP valida;
 - fail-fast: camera habilitada sem URL valida aborta a geracao (sem config parcial).
@@ -116,8 +116,14 @@ api:
   origin: ""
 
 webrtc:
-  listen: ":8555/tcp"
+  # ":8555" (sem sufixo) = TCP E UDP na porta fixa 8555 (doc oficial go2rtc).
+  # ":8555/tcp" seria TCP fixo + UDP em portas aleatorias (nao alcancaveis
+  # atras do Docker). O compose ja publica 8555/tcp e 8555/udp (LAN-only).
+  listen: ":8555"
   # Candidatos ICE: IP do servidor na LAN (exposicao local-first, sem STUN).
+  # IMPORTANTE (go2rtc 1.9.4): candidate manual aceita APENAS "ip:port" —
+  # sufixo /udp ou /tcp vira string invalida no campo da porta e quebra o
+  # ICE do navegador (videos caem no fallback sintetico).
   candidates:
     - "{ip}:8555"
 

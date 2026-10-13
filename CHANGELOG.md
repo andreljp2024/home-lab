@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA: mídia WebRTC em UDP na porta fixa 8555 (alcance do celular na LAN)
+
+- O `webrtc.listen` do go2rtc estava `":8555/tcp"` (TCP fixo + UDP em
+  portas **aleatórias**, inalcançáveis atrás do Docker). O answer SDP só
+  anunciava `192.168.18.254:8555` em **TCP** — o vídeo para o celular
+  funcionaria, mas com latência pior (WebRTC sobre TCP).
+- Gerador `.gen-go2rtc.py` corrigido para `listen: ":8555"` (formato da doc
+  oficial do go2rtc para Docker: TCP **e** UDP na porta fixa) + candidate
+  manual `192.168.18.254:8555`. O compose já publicava `8555/tcp` e
+  `8555/udp` (LAN-only via DOCKER-USER).
+- **Armadilha documentada**: sufixo de protocolo em candidates manuais
+  (`ip:port/udp`) **não** é suportado no go2rtc 1.9.4 — vira string
+  inválida no campo da porta e **quebra o ICE do navegador** (vídeos caem
+  no gerador sintético 1280×720). Apenas `ip:port`.
+- Validado via harness CDP (negociação real): answer com
+  `192.168.18.254 8555 UDP typ host` **+** `TCP`, vídeos 640×480 reais,
+  smoke 23/23 OK.
+
 ## [Corrigido] — 2026-10-13 — DoorIA: race de boot que derrubava sessão logada + ordem RBAC do 503 offline
 
 - **Race de sessão (App.tsx)**: o efeito de boot

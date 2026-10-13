@@ -173,6 +173,10 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   SDP (offer→answer) para o go2rtc interno, com o mesmo `PolicyEngine` do
   stream; a mídia UDP vai direto navegador→`:8555`. O SDP é normalizado para
   CRLF com terminador final (RFC 8866) — sem isso o pion retorna `EOF`.
+  **`webrtc.listen: ":8555"`** (sem sufixo, doc oficial) = TCP **e** UDP na
+  porta fixa; candidates manuais são só `ip:port` (sufixo `/udp` quebra o
+  ICE no 1.9.4). Validado: answer com `192.168.18.254:8555` UDP+TCP
+  (2026-10-13) — WebRTC com baixa latência para clientes da LAN/celular.
 - **`WebRtcLivePlayer.tsx`** → WebRTC real (negociação via `apiFetch` + `video`
   nativo), com fallback para o gerador sintético se a negociação falhar; selo
   de status reflete `connecting/connected/reconnecting`, câmera do dispositivo

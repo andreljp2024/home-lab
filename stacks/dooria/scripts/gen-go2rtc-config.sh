@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gera o go2rtc.yaml efetivo do DoorIA a partir de secrets/dooria/app.env.
 # Replica fielmente src/config/go2rtcConfigGenerator.ts (upstream):
-#   - api.origin restrito (""), webrtc :8555/tcp com candidatos do servidor,
+#   - api.origin restrito (""), webrtc :8555/tcp+:8555/udp com candidatos do servidor,
 #     rtsp interno 127.0.0.1:8554.
 #   - streams so para cameras HABILITADAS com URL RTSP valida (fail-fast).
 #   - Portaria habilitada por padrao (camera_portaria) com audio Opus via ffmpeg.
