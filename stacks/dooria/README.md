@@ -327,6 +327,11 @@ alteração no firewall do host.
    Intelbras CFTV). Caminho RTSP e `GO2RTC_CAMERA_PORTARIA_URL` **resolvidos**.
 4. Testar: registro SIP do totem; chamada totem→ramal; áudio bidirecional;
    DTMF `*07`/`*08` (abertura via relé — só após confirmar hardware/relé).
+   O callback DTMF (Asterisk→DoorIA) é autenticado por
+   `X-DOORIA-SHARED-SECRET` = `ASTERISK_AMI_SECRET` (patch 0003); o dialplan
+   envia o header via `curl -H` e o `AST_SECRET` vem de `globals.conf` gerado
+   pelo entrypoint. Validado E2E (`*07`/`*08` → `202` em modo simulado; sem
+   header → `401`).
 5. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.
 
 ## Backup e restauração do banco

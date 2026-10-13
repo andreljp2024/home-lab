@@ -4,6 +4,23 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA: DTMF do totem não acionava o portão (callback sem autenticação)
+
+- **Bug ponta-a-ponta**: o dialplan `dooria-features` chamava
+  `POST /api/v1/calls/dtmf` via `System(curl …)` **sem token** → `401`. O totem
+  digitando `*07`/`*08` **não abria o portão** (caminho quebrado entre Asterisk
+  e DoorIA).
+- **Correção**: middleware no DoorIA aceita `X-DOORIA-SHARED-SECRET` comparado
+  ao `ASTERISK_AMI_SECRET` (com `timingSafeEqual`) e sintetiza sessão de
+  serviço (`super_admin`) para a rota. Dialplan envia o header via `curl -H`;
+  `${AST_SECRET}` vem de `globals.conf` gerado pelo entrypoint (o `[global]` do
+  `asterisk.conf` **não** vira variável global de dialplan no Asterisk 20).
+- Áudio `custom/beep.wav` (feedback sonoro do DTMF) adicionado — o container
+  Alpine não traz sons.
+- **Validado E2E**: `*07` → `202` Portão Pedestre, `*08` → `202` Portão
+  Garagem, `Playback(custom/beep)` toca; sem header → `401` (fail-safe).
+  Regressão: smoke 23/23; preflight 23 OK/0 FAIL.
+
 ## [Adicionado] — 2026-10-13 — DoorIA/Asterisk: áudio de saudação da URA MaIA + fluxo de chamada validado
 
 - **Áudio placeholder** da URA (`config/asterisk/sounds/custom/maia_saudacao.wav`,
