@@ -4,6 +4,25 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-13 — DoorIA/Asterisk: áudio de saudação da URA MaIA + fluxo de chamada validado
+
+- **Áudio placeholder** da URA (`config/asterisk/sounds/custom/maia_saudacao.wav`,
+  8 kHz mono, tom de 1,5 s) gerado e **bind-mount** `:ro` em
+  `/var/lib/asterisk/sounds/custom/` no `dooria-asterisk`. O dialplan
+  `dooria-ura-maia` já referenciava `custom/maia_saudacao`; sem o arquivo o
+  `Playback` falharia. Substituir pela gravação real quando disponível.
+- **Fluxo de chamada totem→apartamento validado** com INVITE sintético
+  (script `/tmp/opencode/sip-call-test.py`): REGISTER do ramal 100 → `200 OK`;
+  INVITE para 101 (offline) → dialplan `dooria-totem` → `Dial(PJSIP/101)` →
+  `CHANUNAVAIL` → rota alternativa `dooria-ura-maia` → `Answer()` →
+  `Playback(custom/maia_saudacao)` → `Playing 'custom/maia_saudacao.slin'`
+  (conversão wav→slin nativa) → `Hangup()`. Caminho BUSY (`DIALSTATUS=BUSY`
+  → URA) coberto pelo `GotoIf`.
+- Correção de robustez: dialplan da URA simplificado (removido `ExecIf` de
+  fallback que dependia de `PLAYBACK_STATUS`, variável vazia neste build
+  Alpine sem transcoder — o `Playing` já prova que o arquivo abre e o áudio
+  toca). Regressão: smoke 23/23; preflight 23 OK/0 FAIL.
+
 ## [Corrigido] — 2026-10-13 — DoorIA/Asterisk: ramal SIP do XPE provisionado (100) + ACL no lugar correto (acl.conf)
 
 - **Ramal do totem XPE**: device provisionado para registrar como ramal **100**
