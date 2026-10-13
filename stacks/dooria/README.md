@@ -73,7 +73,7 @@ bash stacks/dooria/scripts/detect-cameras.sh # detecção RTSP/ONVIF na LAN
   os checks de **ACL SIP** do Asterisk (4 endpoints + origem permitida/negada).
   Resultado na homologação: **23/23 OK**.
 - **`preflight.sh`** — segredos (modo 600), 4 containers `healthy`, DNS +
-  Traefik, `/health/ready` (dependências), PJSIP (`transport-udp`, `totem-xpe`),
+  Traefik, `/health/ready` (dependências), PJSIP (`transport-udp`, ramal `100`),
   portas publicadas, **validador de produção em dry-run** (`docker run`
   efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP), **detecção das
   câmeras do DoorIA** (RTSP/ONVIF, sem credenciais) e firewall.
@@ -293,18 +293,25 @@ host já carregado). `dooria-app` roda como usuário **não-root** (`1000:1000`,
 `/etc/asterisk` no start (os estáticos são bind-mount `:ro`). Logs limitados a
 10 MB × 3 pelo `daemon.json` global.
 
-**Defense-in-depth de rede (ADR-028):** o `pjsip.conf` gerado inclui a ACL
-`[acl-dooria-lan]` (`deny=0.0.0.0/0.0.0.0` + `permit` de `127.0.0.1`,
-`192.168.18.0/24` e `172.28.0.0/24`), referenciada pelos endpoints 101/102/201
-e `totem-xpe`. Registro/INVITE de origem fora dessas redes é descartado **antes**
-da autenticação (verificado: origem permitida → `401`; origem na `proxy`
-172.18.x → sem resposta). Sem alteração no firewall do host.
+**Defense-in-depth de rede (ADR-028):** a ACL `[acl-dooria-lan]`
+(`deny=0.0.0.0/0.0.0.0` + `permit` de `127.0.0.1`, `192.168.18.0/24` e
+`172.28.0.0/24`) é gerada no **`acl.conf`** (named ACL do `res_acl`) e
+referenciada pelos endpoints `100`/`101`/`102`/`201`. O `res_pjsip` **não**
+carrega ACLs do `pjsip.conf` (`type=acl`) como named — defini-la lá causava
+"ACL does not exist" / "failure to pass ACL (BASELINE)" e o REGISTER era
+rejeitado (validado 2026-10-13). Registro/INVITE de origem fora dessas redes é
+descartado **antes** da autenticação (verificado: origem permitida → `200 OK`
+no digest do ramal 100; origem na `proxy` 172.18.x → sem resposta). Sem
+alteração no firewall do host.
 
 ## Pendências para go-live (intervenção física)
 
-1. **XPE 3115 IP** (`192.168.18.98`): habilitar SIP (porta 5060 hoje fechada) e
-   registrar o ramal `xpe3115` apontando para `192.168.18.254:5060` (UDP) com a
-   senha em `XPE_SIP_SECRET`.
+1. **XPE 3115 IP** (`192.168.18.98`): registrar o ramal **`100`** apontando para
+   `192.168.18.254:5060` (UDP) com a senha em `XPE_SIP_SECRET` (hoje
+   `senha_102030`, provisionada 2026-10-13; o Asterisk já aceita o digest —
+   validado `200 OK`). O endpoint no Asterisk é nomeado como o ramal (`100`) —
+   se o device registrar com outro username, atualizar `XPE_SIP_USERNAME` e
+   recriar `dooria-asterisk`.
 2. Preencher `CONDO_*` (identidade real). Credencial RTSP do XPE: **resolvida**
    (RTSP habilitado, portaria ativa em homolog — ver §Câmeras).
 3. Totem **confirmado** como `192.168.18.98` (XPE 3115 IP; `.99` é o gravador

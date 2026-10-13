@@ -66,10 +66,10 @@ if docker exec dooria-asterisk asterisk -rx 'pjsip show transports' 2>/dev/null 
 else
   _fail "transport-udp ausente"
 fi
-if docker exec dooria-asterisk asterisk -rx 'pjsip show endpoints' 2>/dev/null | grep -q 'totem-xpe'; then
-  _pass "endpoint totem-xpe definido"
+if docker exec dooria-asterisk asterisk -rx 'pjsip show endpoints' 2>/dev/null | grep -qE 'InAuth:  auth-totem-xpe'; then
+  _pass "endpoint totem (ramal ${XPE_SIP_USERNAME:-100}) definido"
 else
-  _fail "endpoint totem-xpe ausente"
+  _fail "endpoint totem (ramal) ausente"
 fi
 
 echo "== 5b. Portas em escuta (host) =="

@@ -38,8 +38,21 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# 2. pjsip.conf - segredos vindos do ambiente
+# 2. acl.conf + pjsip.conf - segredos vindos do ambiente
 # -----------------------------------------------------------------------------
+# ACL de rede (defense-in-depth, ADR-028): rejeita SIP de fora da LAN e da
+# rede interna da stack. Definida em acl.conf (named ACL do res_acl) — o
+# res_pjsip NAO carrega ACLs do pjsip.conf (type=acl) como named; defini-la
+# la causava "ACL does not exist" / "failure to pass ACL (BASELINE)" e o
+# REGISTER era rejeitado (validado 2026-10-13). Netmask decimal (nao /24).
+cat <<EOF > /etc/asterisk/acl.conf
+[acl-dooria-lan]
+deny=0.0.0.0/0.0.0.0
+permit=127.0.0.1/255.255.255.255
+permit=${LOCAL_NET:-192.168.18.0/24}
+permit=${DOCKER_LOCAL_NET:-172.28.0.0/24}
+EOF
+
 XPE_SIP_USERNAME="${XPE_SIP_USERNAME:-xpe3115}"
 cat <<EOF > /etc/asterisk/pjsip.conf
 ; Gerado dinamicamente por asterisk-entrypoint.sh - NAO versionar.
@@ -57,17 +70,6 @@ type=transport
 protocol=wss
 bind=0.0.0.0:8089
 
-; ACL de rede (defense-in-depth, ADR-028): rejeita registro/INVITE de fora da
-; LAN e da rede interna da stack, mesmo que uma porta venha a ser exposta.
-; A semantica do res_pjsip e "o ultimo match vence": o deny cobre o resto e os
-; permits especificos liberam as origens legitimas (totem, ramais da LAN).
-[acl-dooria-lan]
-type=acl
-deny=0.0.0.0/0.0.0.0
-permit=127.0.0.1/255.255.255.255
-permit=${LOCAL_NET:-192.168.18.0/24}
-permit=${DOCKER_LOCAL_NET:-172.28.0.0/24}
-
 [endpoint-template](!)
 type=endpoint
 context=dooria-intercom
@@ -78,17 +80,22 @@ dtmf_mode=rfc4733
 direct_media=no
 acl=acl-dooria-lan
 
-[aor-totem-xpe]
-type=aor
-max_contacts=1
-
+# Totem XPE: o endpoint recebe o MESMO nome do ramal SIP (XPE_SIP_USERNAME=100)
+# para que o distributor do PJSIP case o REGISTER do device (To: sip:100@server)
+# no endpoint. Se o endpoint se chamar totem-xpe e so a AOR for 100, o
+# res_pjsip responde "No matching endpoint found" (validado 2026-10-13).
 [auth-totem-xpe]
 type=auth
 auth_type=userpass
 username=${XPE_SIP_USERNAME}
 password=${XPE_SIP_SECRET}
 
-[totem-xpe]
+[${XPE_SIP_USERNAME}]
+type=aor
+qualify_frequency=30
+max_contacts=1
+
+[${XPE_SIP_USERNAME}]
 type=endpoint
 context=dooria-totem
 disallow=all
@@ -96,7 +103,10 @@ allow=alaw
 allow=ulaw
 allow=h264
 dtmf_mode=rfc4733
-aors=aor-totem-xpe
+direct_media=no
+trust_id_inbound=yes
+send_pai=yes
+aors=${XPE_SIP_USERNAME}
 auth=auth-totem-xpe
 acl=acl-dooria-lan
 
@@ -109,7 +119,7 @@ $(for u in 101 102 201; do
   printf '[%s](endpoint-template)\naors=%s\nauth=auth-%s\n\n[%s]\ntype=aor\nmax_contacts=3\n\n[auth-%s]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=%s\n\n' "$u" "$u" "$u" "$u" "$u" "$u" "$p"
 done)
 EOF
-chmod 640 /etc/asterisk/manager.conf /etc/asterisk/pjsip.conf 2>/dev/null || true
+chmod 640 /etc/asterisk/manager.conf /etc/asterisk/pjsip.conf /etc/asterisk/acl.conf 2>/dev/null || true
 
 echo "[DoorIA] Asterisk config gerado; iniciando..."
 exec /usr/sbin/asterisk -f -vvv

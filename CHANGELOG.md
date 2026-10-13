@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA/Asterisk: ramal SIP do XPE provisionado (100) + ACL no lugar correto (acl.conf)
+
+- **Ramal do totem XPE**: device provisionado para registrar como ramal **100**
+  (senha `senha_102030`) em `192.168.18.254:5060`. `app.env` atualizado
+  (`XPE_SIP_USERNAME=100`, `XPE_SIP_SECRET=senha_102030`).
+- **Endpoint renomeado** `totem-xpe` → `100` (mesmo nome do ramal): o
+  distributor do PJSIP casa REGISTER por endpoint name = AOR; com nome
+  diferente respondia "No matching endpoint found".
+- **ACL movida para `acl.conf`** (named ACL do `res_acl`): o `res_pjsip` **não**
+  carrega ACLs do `pjsip.conf` (`type=acl`) — defini-la lá causava
+  "ACL does not exist" / "failure to pass ACL (BASELINE)" e o REGISTER era
+  rejeitado (403). O OPTIONS do smoke "passava" porque 403 ainda é resposta SIP.
+- **Validado** com REGISTER digest manual (ramal 100 + senha_102030 → `200 OK`);
+  smoke 23/23; preflight 23 OK/0 FAIL. ACL agora é lida (origem permitida
+  autentica; origem fora da LAN continua descartada).
+- Pendência: o device XPE (192.168.18.98) ainda não enviou REGISTER — o SIP
+  precisa estar habilitado na UI do device com o ramal 100/senha acima.
+
 ## [Corrigido] — 2026-10-13 — DoorIA: guard de produção do switch-role + template go2rtc dessincronizado
 
 - `POST /api/v1/auth/switch-role` só era bloqueado com `DEPLOY_TARGET=guarita`

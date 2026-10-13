@@ -75,7 +75,7 @@ chk "GET /units sem auth -> 401" 401 "$c"
 # A ACL so aceita registro/INVITE da LAN e da rede interna da stack; fontes
 # externas sao descartadas antes da autenticacao.
 if docker inspect dooria-asterisk >/dev/null 2>&1; then
-  for e in 101 102 201 totem-xpe; do
+  for e in 100 101 102 201; do
     acl=$(docker exec dooria-asterisk asterisk -rx "pjsip show endpoint $e" 2>/dev/null \
           | awk -F: '/^ acl /{gsub(/ /,"",$2);print $2}')
     chk "Asterisk ACL no endpoint $e" "acl-dooria-lan" "$acl"
