@@ -16,10 +16,29 @@ Mudanças mais recentes primeiro.
 - **Script `check-totem-sip.sh`**: 6 checagens (container, endpoint, contact,
   porta 5060 UDP, ping, probe OPTIONS com User-Agent). Imprime instruções
   passo-a-passo da UI do XPE se o totem não estiver registrado.
-- **Ação necessária (manual)**: configurar Conta SIP na UI do XPE
-  (`admin`/`@2201_Php`): Enable=Yes, Account=100, Registrar=192.168.18.254:5060,
-  Auth User=100, Auth Password=senha_102030, Save+Reboot.
-- README atualizado com campos exatos da UI e comando do script de diagnóstico.
+- **PJSIP vs chan_sip (esclarecido, sem mudança de driver)**: o XPE-3115-IP é um
+  **cliente SIP padrão (RFC 3261)** — no fio o protocolo é idêntico, então
+  "PJSIP ou chan_sip" é **irrelevante**. O servidor usa **apenas PJSIP**
+  (`transport-udp` `5060/udp`, `transport-wss` `8089`); o `chan_sip` **não** está
+  carregado (`module show` não o lista) e ambos **não podem** escutar `5060/udp`
+  ao mesmo tempo (conflito de porta). Tentativa de co-carregar `chan_sip` via
+  bloco `2b. sip.conf` no entrypoint foi **revertida** (o conflito + um `chmod`
+  não-fatal deixaram o container em loop de restart); entrypoint restaurado ao
+  estado estável e `dooria-asterisk` de volta a **healthy**. `docker logs` e
+  `pjsip show contacts` confirmam **zero** atividade do `192.168.18.98`: o device
+  **não envia REGISTER** — logo o problema é a **Conta SIP do device**
+  (desabilitada/incorreta/VTO ativo), não o driver do Asterisk.
+- **Ação necessária (manual)** — campos do manual Intelbras *Guia XPE 3115 IP*
+  (§6.3), UI do XPE (login `admin`):
+  Aba **Conta**: `Configuração`(VTO) **desabilitado**; **Ativar Conta**
+  (checkbox **obrigatório**); Nome/Usuário/Registro/Autenticação = `100`;
+  Senha = `XPE_SIP_SECRET` (`secrets/dooria/app.env`); **IP do Servidor** =
+  `5060`. Aba **Conta > Avançado**: codecs **PCMA + PCMU**, vídeo **H.264**,
+  DTMF **SIP INFO**. Salvar e reiniciar.
+- **DTMF de abertura**: o dialplan envia `*07`/`*08`; o XPE de fábrica costuma
+  usar `*1`/`*2` (relé A/B) em **Interfonia > Acionamentos** — alinhar os códigos.
+- README atualizado com os campos exatos da UI (manual Intelbras) e comando do
+  script de diagnóstico.
 
 ## [Corrigido] — 2026-10-13 — DoorIA: DTMF do totem não acionava o portão (callback sem autenticação)
 
@@ -60,8 +79,8 @@ Mudanças mais recentes primeiro.
 ## [Corrigido] — 2026-10-13 — DoorIA/Asterisk: ramal SIP do XPE provisionado (100) + ACL no lugar correto (acl.conf)
 
 - **Ramal do totem XPE**: device provisionado para registrar como ramal **100**
-  (senha `senha_102030`) em `192.168.18.254:5060`. `app.env` atualizado
-  (`XPE_SIP_USERNAME=100`, `XPE_SIP_SECRET=senha_102030`).
+  (senha em `XPE_SIP_SECRET`) em `192.168.18.254:5060`. `app.env` atualizado
+  (`XPE_SIP_USERNAME=100`, `XPE_SIP_SECRET`).
 - **Endpoint renomeado** `totem-xpe` → `100` (mesmo nome do ramal): o
   distributor do PJSIP casa REGISTER por endpoint name = AOR; com nome
   diferente respondia "No matching endpoint found".
@@ -69,7 +88,7 @@ Mudanças mais recentes primeiro.
   carrega ACLs do `pjsip.conf` (`type=acl`) — defini-la lá causava
   "ACL does not exist" / "failure to pass ACL (BASELINE)" e o REGISTER era
   rejeitado (403). O OPTIONS do smoke "passava" porque 403 ainda é resposta SIP.
-- **Validado** com REGISTER digest manual (ramal 100 + senha_102030 → `200 OK`);
+- **Validado** com REGISTER digest manual (ramal 100 + `XPE_SIP_SECRET` → `200 OK`);
   smoke 23/23; preflight 23 OK/0 FAIL. ACL agora é lida (origem permitida
   autentica; origem fora da LAN continua descartada).
 - Pendência: o device XPE (192.168.18.98) ainda não enviou REGISTER — o SIP

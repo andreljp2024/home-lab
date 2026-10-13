@@ -91,7 +91,7 @@ bash stacks/dooria/scripts/detect-cameras.sh # detecção RTSP/ONVIF na LAN
 dígitos válidos) e `CONDO_STATE` (sigla da UF), ainda `PENDENTE`. WARN: SIP do
 XPE (`5060`) fechado — o **lado servidor** já aceita REGISTER (ramal `100`,
 digest validado com `200 OK`); falta habilitar o SIP na **UI do device XPE**
-(192.168.18.98) com ramal `100`/senha `senha_102030`. Ambos são as pendências
+(192.168.18.98) com ramal `100`/senha em `XPE_SIP_SECRET`. Ambos são as pendências
 de go-live abaixo.
 
 O dialplan `dooria-totem` e a URA `dooria-ura-maia` estão **validados** com
@@ -316,29 +316,52 @@ alteração no firewall do host.
 ## Pendências para go-live (intervenção física)
 
 1. **XPE 3115 IP** (`192.168.18.98`): registrar o ramal **`100`** apontando para
-   `192.168.18.254:5060` (UDP) com a senha em `XPE_SIP_SECRET` (hoje
-   `senha_102030`, provisionada 2026-10-13; o Asterisk já aceita o digest —
-   validado `200 OK`). O endpoint no Asterisk é nomeado como o ramal (`100`) —
+   `192.168.18.254:5060` (UDP) com a senha em `XPE_SIP_SECRET` (valor em
+   `secrets/dooria/app.env`, provisionada 2026-10-13; o Asterisk já aceita o
+   digest — validado `200 OK`). O endpoint no Asterisk é nomeado como o ramal
+   (`100`) —
    se o device registrar com outro username, atualizar `XPE_SIP_USERNAME` e
    recriar `dooria-asterisk`.
 
-   **Configuração na UI do XPE** (login `admin`/`@2201_Php`):
-   1. Vá em **Conta SIP** (Account);
-   2. **Enable**: Yes;
-   3. **Account**: `100`;
-   4. **Registrar**: `192.168.18.254`;
-   5. **Registrar Port**: `5060`;
-   6. **Auth User**: `100`;
-   7. **Auth Password**: `senha_102030`;
-   8. **Save** e reinicie o device.
+   **PJSIP vs chan_sip:** o XPE-3115-IP é um **cliente SIP padrão (RFC 3261)**
+   — no fio o protocolo é idêntico, então "PJSIP ou chan_sip" é irrelevante. O
+   servidor usa **apenas PJSIP** (`transport-udp` em `5060/udp`); o `chan_sip`
+   **não** está carregado e ambos **não podem** escutar `5060/udp` ao mesmo
+   tempo (conflito de porta). Se o XPE não registra, o problema é a **Conta SIP
+   do device** (`Conta Habilitado` desmarcado, servidor/porta errados ou VTO
+   ativo) — não o driver do Asterisk.
+
+   **Configuração na UI do XPE** (login `admin`; senha da UI conforme manual do
+   device — campos do manual Intelbras *Guia XPE 3115 IP*, §6.3 "Registrando uma
+   conta SIP"):
+
+   Aba **Conta** (Account), conta 1 ou 2:
+   1. ~~Configuração~~ (VTO): **desabilitado** (não usamos protocolo VTO);
+   2. **Ativar Conta / Conta Habilitado**: **marcar** (checkbox obrigatório);
+   3. **Nome no Display** = **Nome de Usuário** = **Usuário de Autenticação**:
+      `100`;
+   4. **Nome de Registro** (Usuário de Registro): `100`;
+   5. **Senha**: valor de `XPE_SIP_SECRET` (`secrets/dooria/app.env`);
+   6. Servidor SIP — **IP do Servidor**: `192.168.18.254`; **Porta**: `5060`;
+      **Tempo de Expiração**: `60`; **Outbound Proxy**: vazio.
+   Aba **Conta > Avançado**:
+   7. **Codecs de Áudio**: habilitar **PCMA e PCMU** (alaw/ulaw);
+   8. **Codecs de Vídeo**: habilitar **H.264** (nosso endpoint permite h264);
+   9. **Modo DTMF**: **SIP INFO** (ou **SIP INFO+RFC2833**).
+   Por fim **Aplicar/Salvar** e reiniciar o device.
 
    Após configurar, rodar o script de diagnóstico:
    ```bash
    bash stacks/dooria/scripts/check-totem-sip.sh
    ```
-   O script verifica: container, endpoint, contact registrado, porta 5060 UDP e
-   alcance do totem. Se mostrar "Totem NÃO registrado", revisar a configuração
-   da Conta SIP na UI do XPE.
+   O script verifica: container, endpoint, contact registrado, porta 5060 UDP,
+   alcance do totem e um **probe OPTIONS** (mostra o `User-Agent` do device). Se
+   mostrar "Totem NÃO registrado", revisar a Conta SIP na UI do XPE.
+
+   **DTMF de abertura:** o dialplan envia `*07` (portão pedestre) / `*08`
+   (garagem). O XPE de fábrica costuma usar `*1`/`*2` (relé A/B) em
+   **Interfonia > Acionamentos > DTMF** — alinhar o código no device (ou no
+   dialplan) antes do teste de abertura.
 
 2. Preencher `CONDO_*` (identidade real). Credencial RTSP do XPE: **resolvida**
    (RTSP habilitado, portaria ativa em homolog — ver §Câmeras).

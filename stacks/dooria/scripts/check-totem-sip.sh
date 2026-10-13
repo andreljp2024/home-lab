@@ -6,7 +6,7 @@ set -euo pipefail
 TOTEM_IP="${TOTEM_IP:-192.168.18.98}"
 ASTERISK_IP="${ASTERISK_IP:-192.168.18.254}"
 SIP_EXT="${SIP_EXT:-100}"
-SIP_SECRET="${SIP_SECRET:-senha_102030}"
+SIP_SECRET="${SIP_SECRET:-$(grep -E '^XPE_SIP_SECRET=' /opt/docker/secrets/dooria/app.env 2>/dev/null | cut -d= -f2-)}"
 CONTAINER="${CONTAINER:-dooria-asterisk}"
 
 echo "=== DoorIA - Verificação SIP Totem XPE ==="
@@ -35,7 +35,7 @@ if echo "${CONTACTS}" | grep -qi "Avail"; then
   echo "  ✓ Totem registrado (Avail)"
 else
   echo "  ⚠ Totem NÃO registrado (Unavailable)"
-  echo "    → Verifique na UI do XPE: Conta SIP ${SIP_EXT}, Servidor ${ASTERISK_IP}, Senha ${SIP_SECRET}"
+  echo "    → Verifique na UI do XPE: Conta SIP ${SIP_EXT}, Servidor ${ASTERISK_IP}, senha em XPE_SIP_SECRET"
 fi
 
 # 4. Porta 5060 UDP acessível do host?
@@ -88,16 +88,32 @@ if echo "${CONTACTS}" | grep -qi "Avail"; then
   echo "✓ Tudo OK - totem registrado e pronto para chamadas"
   echo "  Teste: marque ${SIP_EXT} no DoorIA ou disque de um outro ramal"
 else
-  echo "⚠ Totem não registrado. Configure na UI do XPE (192.168.18.98):"
-  echo "  1. Login: admin / @2201_Php"
-  echo "  2. Vá em Conta SIP / Account"
-  echo "  3. Enable: Yes"
-  echo "  4. Account: ${SIP_EXT}"
-  echo "  5. Registrar: ${ASTERISK_IP}"
-  echo "  6. Registrar Port: 5060"
-  echo "  7. Auth User: ${SIP_EXT}"
-  echo "  8. Auth Password: ${SIP_SECRET}"
-  echo "  9. Save/Reinicie o device"
+  echo "⚠ Totem não registrado."
   echo
-  echo "  Após salvar, rode este script novamente em ~30s"
+  echo "  NOTA: PJSIP vs chan_sip é IRRELEVANTE. O XPE-3115-IP é um cliente SIP"
+  echo "  padrão (RFC 3261) - no fio o protocolo é o mesmo. O servidor usa apenas"
+  echo "  PJSIP (chan_sip não está carregado; ambos NÃO podem escutar 5060 juntos)."
+  echo "  Se o XPE não registra, é a Conta SIP dele que está desabilitada/incorreta."
+  echo
+  echo "  Configure na UI do XPE (http://${TOTEM_IP} - login admin):"
+  echo "  Aba 'Conta' (Account) > conta 1 ou 2:"
+  echo "    [ ] Ativar Conta / Conta Habilitado  <-- CHECKBOX OBRIGATÓRIO"
+  echo "    Nome no Display / Nome de Usuário:  ${SIP_EXT}"
+  echo "    Nome de Registro / Usuário de Registro: ${SIP_EXT}"
+  echo "    Usuário de Autenticação:            ${SIP_EXT}"
+  echo "    Senha:                              (senha do ramal)"
+  echo "  Em 'Servidor SIP' / 'IP do Servidor':"
+  echo "    IP do Servidor:  ${ASTERISK_IP}"
+  echo "    Porta:           5060"
+  echo "    Tipo de servidor: SIP Externo   (NÃO usar VTO)"
+  echo "    Deixe 'Configuração' (VTO) DESABILITADO"
+  echo "  Aba 'Conta > Avançado':"
+  echo "    Codecs de Áudio: PCMA + PCMU habilitados"
+  echo "    Codecs de Vídeo: H264"
+  echo "    DTMF: SIP INFO (ou SIP INFO+RFC2833)"
+  echo "  Clique em Aplicar/Salvar e aguarde ~30s. Re-rode este script."
+  echo
+  echo "  DTMF de abertura: o dialplan do DoorIA envia *07 (pedestre) / *08 (garagem)."
+  echo "  No XPE, em Interfonia > Acionamentos, ajuste o código DTMF do relé para"
+  echo "  casar (padrão de fábrica costuma ser *1/*2)."
 fi
