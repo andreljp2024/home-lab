@@ -1,5 +1,5 @@
 diff --git a/server.ts b/server.ts
-index 08d5aff..3825767 100644
+index 08d5aff..40c3215 100644
 --- a/server.ts
 +++ b/server.ts
 @@ -286,6 +286,23 @@ function getXpeRuntimeConfig(condo?: CondominiumConfig | null): XpeConfig {
@@ -26,7 +26,54 @@ index 08d5aff..3825767 100644
  // Orquestrador de IA MaIA
  let aiClient: GoogleGenAI | null = null;
  if (process.env.GEMINI_API_KEY) {
-@@ -887,7 +904,7 @@ async function startServer() {
+@@ -582,6 +599,17 @@ async function startServer() {
+     res.json({ ...user, token });
+   });
+ 
++  // Rate limit de login (anti brute-force): 5 falhas / 60s por IP+usuário.
++  // Em memória (reinício zera); sucesso limpa o contador. Produto de portaria
++  // na LAN merece essa defesa mesmo com WPA (visitantes/IoT na mesma rede).
++  const loginRateLimitMap = new Map<string, { count: number; resetTime: number }>();
++  setInterval(() => {
++    const now = Date.now();
++    for (const [key, record] of loginRateLimitMap.entries()) {
++      if (now > record.resetTime) loginRateLimitMap.delete(key);
++    }
++  }, 300000).unref();
++
+   app.post('/api/v1/auth/login', async (req, res) => {
+     const { username, password } = req.body;
+     const clientIp = extractClientIp(req);
+@@ -589,12 +617,28 @@ async function startServer() {
+       return res.status(400).json({ error: 'Usuário e senha são obrigatórios.' });
+     }
+ 
++    const rlKey = `${clientIp}:${String(username).toLowerCase()}`;
++    const now = Date.now();
++    const rl = loginRateLimitMap.get(rlKey);
++    if (rl && now < rl.resetTime && rl.count >= 5) {
++      return res.status(429).json({
++        error: 'Muitas tentativas de login. Tente novamente em instantes.',
++        code: 'RATE_LIMITED',
++      });
++    }
++
+     const session = await AuthService.authenticateUser(username, password);
+     if (!session) {
++      if (rl && now < rl.resetTime) {
++        rl.count += 1;
++      } else {
++        loginRateLimitMap.set(rlKey, { count: 1, resetTime: now + 60_000 });
++      }
+       logAudit(username, 'desconhecido', 'LOGIN_FALHOU', 'AuthService', 'NEGADO', { username }, undefined, undefined, clientIp);
+       return res.status(401).json({ error: 'Credenciais inválidas ou usuário inativo.' });
+     }
+ 
++    loginRateLimitMap.delete(rlKey);
+     const token = AuthService.createSessionToken(session);
+     logAudit(session.name, session.role, 'LOGIN_SUCESSO', 'AuthService', 'PERMITIDO', { username }, undefined, undefined, clientIp);
+     res.json({ success: true, session, token });
+@@ -887,7 +931,7 @@ async function startServer() {
        res.json({
          success: true,
          cameraId: cam.id,
@@ -35,7 +82,7 @@ index 08d5aff..3825767 100644
          streamProtocol: 'webrtc',
          streamEndpoint: `/api/v1/stream/${cam.id}`,
          status: cam.status,
-@@ -897,6 +914,114 @@ async function startServer() {
+@@ -897,6 +941,114 @@ async function startServer() {
      }
    });
  
@@ -150,7 +197,7 @@ index 08d5aff..3825767 100644
    // ============================================================================
    // 6. MÓDULO FINANCEIRO (ENLACE PAY & PAYMENT PROVIDER)
    // ============================================================================
-@@ -1380,7 +1505,7 @@ async function startServer() {
+@@ -1380,7 +1532,7 @@ async function startServer() {
        localNetwork: {
          isOnline: true,
          localFirstModeActive: true,
@@ -159,7 +206,7 @@ index 08d5aff..3825767 100644
        },
        database: {
          engine: 'PostgreSQL 16 LTS',
-@@ -1605,6 +1730,14 @@ async function startServer() {
+@@ -1605,6 +1757,14 @@ async function startServer() {
        ip: targetIp,
        rtspPort: Number(rtspPort) || 554,
        onvifPort: Number(onvifPort) || 80,
@@ -174,7 +221,7 @@ index 08d5aff..3825767 100644
        isStrict: isStrictProduction,
        allowDemo: allowDemoCameras,
        timeoutMs: 2500,
-@@ -2090,13 +2223,21 @@ async function startServer() {
+@@ -2090,13 +2250,21 @@ async function startServer() {
    // ============================================================================
    // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
    // ============================================================================

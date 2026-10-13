@@ -126,6 +126,10 @@ webrtc:
   # ICE do navegador (videos caem no fallback sintetico).
   candidates:
     - "{ip}:8555"
+  # Local-First: lista vazia REMOVE os STUN/TURN defaults do go2rtc — sem
+  # chamadas externas a cada negociacao e sem vazar IP publico (srflx) no SDP.
+  # Só fazem sentido candidates host da LAN (firewall ja e LAN-only).
+  ice_servers: []
 
 rtsp:
   # Servidor RTSP interno (somente o proprio go2rtc consome).

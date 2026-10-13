@@ -4,6 +4,22 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA: brute-force de login + chamada STUN externa (Local-First)
+
+- **Rate limit de login** (`POST /api/v1/auth/login`): 5 falhas / 60s por
+  IP+usuário → `429 RATE_LIMITED`; sucesso limpa o contador; janela expirada
+  restaura o acesso. Antes o brute-force era livre (só audit log). Validado:
+  5×401 → 429 → login correto bloqueado na janela (200 após 60s); smoke
+  23/23.
+- **STUN removido do go2rtc** (`ice_servers: []` no gerador): o answer SDP
+  vazava o IP público (`200.80.127.70` srflx) e o container ligava para
+  servidores STUN externos a cada negociação — contra o princípio
+  Local-First. Agora só candidates host da LAN (`192.168.18.254:8555`
+  UDP+TCP, loopback, bridge). Validado via harness: SDP sem srflx, vídeos
+  640×480 reais, zero erros.
+- Patch `0002` regenerado (server.ts); imagem `dooria-app:homolog`
+  reconstruída.
+
 ## [Corrigido] — 2026-10-13 — DoorIA: mídia WebRTC em UDP na porta fixa 8555 (alcance do celular na LAN)
 
 - O `webrtc.listen` do go2rtc estava `":8555/tcp"` (TCP fixo + UDP em

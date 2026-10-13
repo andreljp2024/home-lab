@@ -175,8 +175,11 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   CRLF com terminador final (RFC 8866) — sem isso o pion retorna `EOF`.
   **`webrtc.listen: ":8555"`** (sem sufixo, doc oficial) = TCP **e** UDP na
   porta fixa; candidates manuais são só `ip:port` (sufixo `/udp` quebra o
-  ICE no 1.9.4). Validado: answer com `192.168.18.254:8555` UDP+TCP
-  (2026-10-13) — WebRTC com baixa latência para clientes da LAN/celular.
+  ICE no 1.9.4). **`ice_servers: []`** remove os STUN defaults (Local-First:
+  sem chamadas externas e sem IP público/srflx no SDP). Validado: answer com
+  `192.168.18.254:8555` UDP+TCP e sem srflx (2026-10-13) — WebRTC com baixa
+  latência para clientes da LAN/celular. Login com rate limit (5 falhas/60s
+  por IP+usuário → 429).
 - **`WebRtcLivePlayer.tsx`** → WebRTC real (negociação via `apiFetch` + `video`
   nativo), com fallback para o gerador sintético se a negociação falhar; selo
   de status reflete `connecting/connected/reconnecting`, câmera do dispositivo
