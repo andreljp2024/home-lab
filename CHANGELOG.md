@@ -4,6 +4,19 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-13 — DoorIA/Asterisk: validação E2E sintética do SIP (server-side)
+
+- **Script `simulate-sip-e2e.sh`**: prova que o **servidor** SIP está pronto
+  **sem o device físico**. REGISTER digest do ramal `100` (`401` → `200 OK`),
+  client sintético que responde OPTIONS (qualify) para o contact ficar **`Avail`**
+  no PJSIP (validado: `Avail 5.8ms`), callback DTMF do dialplan
+  (`X-DOORIA-SHARED-SECRET` → `202`; sem header → `401`) e unregister
+  (`Expires: 0`) no fim. Par server-side do `check-totem-sip.sh` (device real).
+  Lê só `secrets/dooria/app.env`, não imprime segredos; `exit != 0` em falha.
+- README: seção de scripts atualizada (5 → 6 scripts) com a descrição do novo.
+- Corrigido no próprio teste um falso-positivo de status (grep de `Avail`
+  casando `Unavail`).
+
 ## [Adicionado] — 2026-10-13 — DoorIA/Asterisk: diagnóstico SIP do totem XPE + script de verificação
 
 - **Diagnóstico completo do XPE 3115 IP** (`192.168.18.98`): o device tem stack

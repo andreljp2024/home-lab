@@ -62,11 +62,20 @@ Três scripts em `stacks/dooria/scripts/` (todos leem só `secrets/dooria/app.en
 não imprimem segredos e retornam `!= 0` se houver falha):
 
 ```bash
-bash stacks/dooria/scripts/smoke-test.sh    # 23 checagens funcionais (modo simulado)
-bash stacks/dooria/scripts/preflight.sh     # prontidão para go-live
-bash stacks/dooria/scripts/restore-test.sh  # prova que o último dump restaura
-bash stacks/dooria/scripts/detect-cameras.sh # detecção RTSP/ONVIF na LAN
+bash stacks/dooria/scripts/smoke-test.sh        # 23 checagens funcionais (modo simulado)
+bash stacks/dooria/scripts/preflight.sh         # prontidão para go-live
+bash stacks/dooria/scripts/restore-test.sh      # prova que o último dump restaura
+bash stacks/dooria/scripts/detect-cameras.sh    # detecção RTSP/ONVIF na LAN
+bash stacks/dooria/scripts/check-totem-sip.sh   # status do registro SIP do XPE (device real)
+bash stacks/dooria/scripts/simulate-sip-e2e.sh  # valida o SIP server-side SEM o device
 ```
+
+- **`simulate-sip-e2e.sh`** — prova que o **servidor** SIP está pronto sem o
+  device físico: faz um REGISTER digest do ramal `100` (`401` → `200 OK`), mantém
+  o client vivo respondendo OPTIONS (qualify) para mostrar o contact **`Avail`**
+  no PJSIP, testa o callback DTMF do dialplan (com `X-DOORIA-SHARED-SECRET` →
+  `202`; sem o header → `401`) e desregistra no fim. É o par server-side do
+  `check-totem-sip.sh` (que depende do device).
 
 - **`smoke-test.sh`** — login `super_admin`, 11 GETs autenticados, DTMF válido
   (`202`) e inválido (`400`), trigger de portão e relé (`202`), `401` sem auth e
