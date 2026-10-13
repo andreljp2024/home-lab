@@ -21,6 +21,13 @@ Mudanças mais recentes primeiro.
   (`portaria.home.arpa` 200, `home.home.arpa` 401, `:8082` 401). Traefik
   recriado (healthy, sem erros); smoke test do DoorIA 23/23 OK no mesmo
   período. Rollback: reverter o commit e `up -d traefik`.
+- **E2E WebRTC via IP** (harness CDP, Chromium 154, `HARNESS_BASE=
+  http://192.168.18.254:8083`): login 200, grade com **2 vídeos reais
+  640×480** (`readyState=4`, `srcObject` presente), negociações
+  `cam-totem-xpe`/`cam-guarita-interna` 200, zero erros de console. O
+  acesso por IP é equivalente ao por nome, incluindo mídia. Snapshot do
+  banco do DoorIA gerado no mesmo dia (`dooria-20261013-012242.dump`,
+  pós-`UPDATE status='offline'`).
 
 ## [Corrigido] — 2026-10-13 — DoorIA: câmeras sem stream real não exibem mais simulação falsa
 
