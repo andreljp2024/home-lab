@@ -4,6 +4,25 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA: race de boot que derrubava sessão logada + ordem RBAC do 503 offline
+
+- **Race de sessão (App.tsx)**: o efeito de boot
+  `if (!getSessionToken()) handleSwitchRole('morador','101')` podia concluir
+  DEPOIS de um login rápido e sobrescrever o token legítimo — um admin
+  logado sob carga virava morador (observado no harness: `audit`/`events` com
+  403 permanente + grade reduzida às permissões de morador). Corrigido com
+  `opts.onlyIfEmpty`: a sessão demo só grava se ninguém autenticou durante o
+  fetch. Validado com **2 runs seguidas** do harness: token do login
+  preservado (263 chars), `audit`/`events` 403 transiente→200, grade com 2
+  vídeos 640×480, zero erros.
+- **Ordem RBAC do endpoint `/webrtc` (server.ts)**: o check `CAMERA_OFFLINE`
+  (503) foi movido para DEPOIS do `PolicyEngine` — antes, um ator sem
+  permissão sobre a câmera recebia 503 (vazando existence/status) quando ela
+  estava offline; agora recebe 403 normal. Validado com guarita forçada a
+  offline: morador 403, admin 503; restaurada a `online`.
+- Smoke test 23/23 OK; patch `0002` regenerado; imagem `dooria-app:homolog`
+  reconstruída.
+
 ## [Adicionado] — 2026-10-13 — DoorIA: acesso por IP na LAN (http://192.168.18.254:8083)
 
 - Novo entrypoint `homelandooria` (:8083) + rota `dooria-lan-ip`

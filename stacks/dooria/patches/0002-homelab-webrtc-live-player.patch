@@ -1,5 +1,5 @@
 diff --git a/server.ts b/server.ts
-index 08d5aff..19f25a7 100644
+index 08d5aff..3825767 100644
 --- a/server.ts
 +++ b/server.ts
 @@ -286,6 +286,23 @@ function getXpeRuntimeConfig(condo?: CondominiumConfig | null): XpeConfig {
@@ -35,7 +35,7 @@ index 08d5aff..19f25a7 100644
          streamProtocol: 'webrtc',
          streamEndpoint: `/api/v1/stream/${cam.id}`,
          status: cam.status,
-@@ -897,6 +914,111 @@ async function startServer() {
+@@ -897,6 +914,114 @@ async function startServer() {
      }
    });
  
@@ -51,16 +51,6 @@ index 08d5aff..19f25a7 100644
 +
 +      if (!cam) {
 +        return res.status(404).json({ error: 'Câmera não encontrada no sistema.' });
-+      }
-+
-+      // Câmera offline (sem stream go2rtc configurado neste ambiente):
-+      // recusa a negociação de forma honesta em vez de repassar SDP a um
-+      // stream inexistente no go2rtc (que resultaria em 502 opaco).
-+      if (cam.status !== 'online') {
-+        return res.status(503).json({
-+          error: 'Câmera offline: stream de vídeo não configurado.',
-+          code: 'CAMERA_OFFLINE',
-+        });
 +      }
 +
 +      const policy = PolicyEngine.evaluate({
@@ -81,6 +71,19 @@ index 08d5aff..19f25a7 100644
 +        return res.status(403).json({
 +          error: policy.reason || 'Acesso à câmera negado pela política de segurança e privacidade.',
 +          policyCode: policy.policyCode,
++        });
++      }
++
++      // Câmera offline (sem stream go2rtc configurado neste ambiente):
++      // recusa a negociação de forma honesta em vez de repassar SDP a um
++      // stream inexistente no go2rtc (que resultaria em 502 opaco).
++      // DEPOIS do PolicyEngine de propósito: um ator sem permissão sobre a
++      // câmera recebe 403 igual quando ela está offline — sem vazar o
++      // existence/status de câmeras fora do seu alcance.
++      if (cam.status !== 'online') {
++        return res.status(503).json({
++          error: 'Câmera offline: stream de vídeo não configurado.',
++          code: 'CAMERA_OFFLINE',
 +        });
 +      }
 +
@@ -147,7 +150,7 @@ index 08d5aff..19f25a7 100644
    // ============================================================================
    // 6. MÓDULO FINANCEIRO (ENLACE PAY & PAYMENT PROVIDER)
    // ============================================================================
-@@ -1380,7 +1502,7 @@ async function startServer() {
+@@ -1380,7 +1505,7 @@ async function startServer() {
        localNetwork: {
          isOnline: true,
          localFirstModeActive: true,
@@ -156,7 +159,7 @@ index 08d5aff..19f25a7 100644
        },
        database: {
          engine: 'PostgreSQL 16 LTS',
-@@ -1605,6 +1727,14 @@ async function startServer() {
+@@ -1605,6 +1730,14 @@ async function startServer() {
        ip: targetIp,
        rtspPort: Number(rtspPort) || 554,
        onvifPort: Number(onvifPort) || 80,
@@ -171,7 +174,7 @@ index 08d5aff..19f25a7 100644
        isStrict: isStrictProduction,
        allowDemo: allowDemoCameras,
        timeoutMs: 2500,
-@@ -2090,13 +2220,21 @@ async function startServer() {
+@@ -2090,13 +2223,21 @@ async function startServer() {
    // ============================================================================
    // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
    // ============================================================================
@@ -195,10 +198,45 @@ index 08d5aff..19f25a7 100644
        appType: 'spa',
      });
 diff --git a/src/App.tsx b/src/App.tsx
-index 1d8b86b..860198f 100644
+index 1d8b86b..eb967b1 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
-@@ -427,6 +427,7 @@ export default function App() {
+@@ -233,7 +233,11 @@ export default function App() {
+   }, [user]);
+ 
+   // Alternar Papel RBAC
+-  const handleSwitchRole = async (role: 'morador' | 'sindico' | 'super_admin', unitNumber?: string) => {
++  const handleSwitchRole = async (
++    role: 'morador' | 'sindico' | 'super_admin',
++    unitNumber?: string,
++    opts?: { onlyIfEmpty?: boolean }
++  ) => {
+     try {
+       const res = await apiFetch('/api/v1/auth/switch-role', {
+         method: 'POST',
+@@ -242,6 +246,12 @@ export default function App() {
+       });
+       const data = await res.json();
+       if (data.success && data.session) {
++        // Guarda anti-race do boot: se um login real completou durante o
++        // fetch do switch-role demo, NÃO sobrescrever a sessão autenticada
++        // (senão um admin logado sob carga viraria morador).
++        if (opts?.onlyIfEmpty && getSessionToken()) {
++          return;
++        }
+         if (data.token) {
+           setSessionToken(data.token);
+         }
+@@ -259,7 +269,7 @@ export default function App() {
+   // Garante que haja um token assinado ativo na inicialização em desenvolvimento
+   useEffect(() => {
+     if (!getSessionToken()) {
+-      handleSwitchRole('morador', '101');
++      handleSwitchRole('morador', '101', { onlyIfEmpty: true });
+     }
+   }, []);
+ 
+@@ -427,6 +437,7 @@ export default function App() {
          onSwitchRole={handleSwitchRole}
          isOpenMobile={isMobileSidebarOpen}
          onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -206,7 +244,7 @@ index 1d8b86b..860198f 100644
        />
  
        {/* ÁREA PRINCIPAL COM HEADER E CONTEÚDO */}
-@@ -580,6 +581,7 @@ export default function App() {
+@@ -580,6 +591,7 @@ export default function App() {
          units={units}
          onStartCall={handleStartXpeCall}
          isCallInProgress={!!activeCall}
