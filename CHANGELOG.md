@@ -4,6 +4,23 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-13 — DoorIA/Asterisk: diagnóstico SIP do totem XPE + script de verificação
+
+- **Diagnóstico completo do XPE 3115 IP** (`192.168.18.98`): o device tem stack
+  SIP ativo (responde `200 OK` a OPTIONS na porta 5060, User-Agent
+  `Intelbras XPE-3115-IP 220.57.1.231`), mas **não envia REGISTER** em 180s de
+  captura. O device atua como **servidor SIP** (escuta), não como **cliente**
+  (registra em um PBX). Asterisk pronto: endpoint `100`, auth digest `200 OK`
+  validado, ACL `acl-dooria-lan` permite `192.168.18.0/24`, porta 5060 UDP
+  escutando.
+- **Script `check-totem-sip.sh`**: 6 checagens (container, endpoint, contact,
+  porta 5060 UDP, ping, probe OPTIONS com User-Agent). Imprime instruções
+  passo-a-passo da UI do XPE se o totem não estiver registrado.
+- **Ação necessária (manual)**: configurar Conta SIP na UI do XPE
+  (`admin`/`@2201_Php`): Enable=Yes, Account=100, Registrar=192.168.18.254:5060,
+  Auth User=100, Auth Password=senha_102030, Save+Reboot.
+- README atualizado com campos exatos da UI e comando do script de diagnóstico.
+
 ## [Corrigido] — 2026-10-13 — DoorIA: DTMF do totem não acionava o portão (callback sem autenticação)
 
 - **Bug ponta-a-ponta**: o dialplan `dooria-features` chamava
