@@ -17,6 +17,11 @@ integrada ao Home Lab sem `network_mode: host` e sem alterar stacks existentes.
 | `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` | dooria-net | `8555/tcp+udp` | RTSP→WebRTC |
 
 - Painel: `https://portaria.home.arpa` (Traefik + TLS interno; DNS no Pi-hole).
+- Painel por IP na LAN (sem DNS): `http://192.168.18.254:8083` (entrypoint
+  `homelandooria`, rota `dooria-lan-ip`). Para aparelhos com DNS externo que
+  não resolvem `*.home.arpa`. Sem basicAuth — a proteção é o login próprio do
+  DoorIA (JWT; APIs 401 sem token) + LAN-only via DOCKER-USER. Ver
+  `configs/traefik/dynamic/homelan.yml` (2026-10-13).
 - Rede `dooria-net` = `172.28.0.0/24` (sem conflito com `proxy`/`automation`).
 
 ## Segredos

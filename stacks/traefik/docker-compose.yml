@@ -17,6 +17,9 @@ services:
       # Acesso direto por IP na LAN sem DNS (http://192.168.18.254:8082).
       # LAN-only via DOCKER-USER; ver configs/traefik/dynamic/homelan.yml.
       - "8082:8082/tcp"
+      # DoorIA por IP na LAN sem DNS (http://192.168.18.254:8083).
+      # LAN-only via DOCKER-USER; login próprio do DoorIA (JWT).
+      - "8083:8083/tcp"
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro

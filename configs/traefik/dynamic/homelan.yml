@@ -36,3 +36,14 @@ http:
       service: homepage@docker
       priority: 200
       middlewares: [homepage-auth@file, lan-plain-headers@file]
+
+    # DoorIA por IP na LAN, porta dedicada (:8083) — a SPA ocupa a raiz (/)
+    # e não pode dividir a porta com a Homepage. Sem basicAuth: o DoorIA tem
+    # autenticação de aplicação própria e obrigatória (login JWT; APIs 401
+    # sem token). Proteção: login DoorIA + LAN-only via DOCKER-USER.
+    dooria-lan-ip:
+      rule: Host(`192.168.18.254`)
+      entryPoints: [homelandooria]
+      service: dooria@docker
+      priority: 200
+      middlewares: [lan-plain-headers@file]

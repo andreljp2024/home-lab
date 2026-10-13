@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-13 — DoorIA: acesso por IP na LAN (http://192.168.18.254:8083)
+
+- Novo entrypoint `homelandooria` (:8083) + rota `dooria-lan-ip`
+  (`Host(192.168.18.254)`) → `dooria@docker`. Celulares com DNS do
+  roteador/externo (NXDOMAIN p/ `*.home.arpa`) acessam o DoorIA sem trocar
+  DNS — mesmo racional do acesso da Homepage em :8082. Porta dedicada porque
+  a SPA ocupa a raiz (`/`) e não pode dividir a porta com a Homepage.
+- Sem basicAuth (diferente da Homepage): o DoorIA tem autenticação de
+  aplicação própria e obrigatória (login JWT na SPA; APIs respondem 401 sem
+  token). Proteção combinada: login DoorIA + LAN-only via DOCKER-USER
+  (origem fora de `192.168.18.0/24` é DROP — vale para qualquer porta
+  publicada).
+- Validado: `:8083/` serve a SPA (HTML pt-BR), `:8083/api/v1/health` 200,
+  `:8083/api/v1/units` sem token 401; rotas por nome intactas
+  (`portaria.home.arpa` 200, `home.home.arpa` 401, `:8082` 401). Traefik
+  recriado (healthy, sem erros); smoke test do DoorIA 23/23 OK no mesmo
+  período. Rollback: reverter o commit e `up -d traefik`.
+
 ## [Corrigido] — 2026-10-13 — DoorIA: câmeras sem stream real não exibem mais simulação falsa
 
 - **Causa raiz de "imagens das câmeras não aparecem"**: as 3 câmeras sociais
