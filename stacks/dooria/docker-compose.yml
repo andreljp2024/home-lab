@@ -125,6 +125,8 @@ services:
       - /opt/docker/stacks/dooria/config/asterisk/rtp.conf:/etc/asterisk/rtp.conf:ro
       - /opt/docker/stacks/dooria/config/asterisk/http.conf:/etc/asterisk/http.conf:ro
       - /opt/docker/stacks/dooria/config/asterisk/healthcheck.sh:/etc/asterisk/healthcheck.sh:ro
+      # Saudação da URA MaIA (placeholder tonal; substituir por gravação real)
+      - /opt/docker/stacks/dooria/config/asterisk/sounds/custom:/var/lib/asterisk/sounds/custom:ro
     ports:
       # SIP (registro do totem XPE) - exposto na LAN
       - "5060:5060/udp"
