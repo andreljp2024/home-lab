@@ -4,6 +4,31 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-14 — DoorIA/Asterisk: DTMF de abertura (`*07`/`*08`) estava inalcançável
+
+- **Defeito:** o contexto `dooria-features` (`_*07`/`_*08` → `curl` para
+  `/api/v1/calls/dtmf`) **não era incluído em contexto algum**, não havia
+  `features.conf` com `[applicationmap]` e nenhum endpoint tinha
+  `DYNAMIC_FEATURES`. Resultado: o DTMF de abertura (`*07` pedestre / `*08`
+  garagem) nunca chegava ao dialplan. O `Return()` nas extensões denunciava a
+  intenção de `Gosub` via `applicationmap`, mas o wiring estava ausente.
+- **`config/asterisk/features.conf`** (novo, montado `:ro`): `[applicationmap]`
+  mapeia `door_pedestre => *07,self,Gosub(dooria-features,*07,1)` e
+  `door_garagem => *08,self,Gosub(dooria-features,*08,1)`.
+- **`config/asterisk/extensions.conf`**: no contexto `dooria-totem`, adicionado
+  `include => dooria-features` (cobre discagem direta `*07`/`*08`) e
+  `Set(__DYNAMIC_FEATURES=door_pedestre#door_garagem)` antes do `Dial` — o
+  prefixo `__` propaga a variável ao canal de saída (ramal do morador), de modo
+  que **qualquer** das pontas aciona (`ActivateOn=self`).
+- **`docker-compose.yml`**: novo mount
+  `.../features.conf:/etc/asterisk/features.conf:ro`.
+- **Validado E2E (sem depender do device):** `features show` lista as features
+  dinâmicas (`*07`/`*08`); `dialplan show dooria-totem` mostra o `include` e o
+  `Set`; `Local/*07@dooria-totem` → `dooria-features` → `curl` →
+  `/api/v1/calls/dtmf` → `SIMULATION_ADAPTER` acionou o portão; teste com
+  **ponte sintética** (`SendDTMF(*08)` durante a chamada ativa) disparou o
+  acionamento da garagem. Container `healthy`.
+
 ## [Corrigido] — 2026-10-13 — DoorIA/Asterisk: remove ruído de auth AMI no healthcheck
 
 - **`config/asterisk/healthcheck.sh`**: o passo de "socket TCP do AMI" usava

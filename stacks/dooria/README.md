@@ -382,10 +382,16 @@ alteração no firewall do host.
    alcance do totem e um **probe OPTIONS** (mostra o `User-Agent` do device). Se
    mostrar "Totem NÃO registrado", revisar a Conta SIP na UI do XPE.
 
-   **DTMF de abertura:** o dialplan envia `*07` (portão pedestre) / `*08`
-   (garagem). O XPE de fábrica costuma usar `*1`/`*2` (relé A/B) em
-   **Interfonia > Acionamentos > DTMF** — alinhar o código no device (ou no
-   dialplan) antes do teste de abertura.
+   **DTMF de abertura (`*07` pedestre / `*08` garagem):** o device (ou o morador
+   em chamada) envia o DTMF; o Asterisk **decodifica** e notifica o DoorIA. O
+   wiring fica em `config/asterisk/features.conf`
+   (`[applicationmap] door_pedestre/door_garagem → Gosub(dooria-features,*XX,1)`)
+   + no contexto `dooria-totem` (`include => dooria-features` para discagem
+   direta e `Set(__DYNAMIC_FEATURES=door_pedestre#door_garagem)` antes do `Dial`,
+   propagando ao ramal do morador). Validado E2E (`*07`/`*08` na discagem direta
+   e em chamada ativa → `dooria-features` → `/api/v1/calls/dtmf`). O XPE de
+   fábrica costuma usar `*1`/`*2` (relé A/B) em **Interfonia > Acionamentos >
+   DTMF** — alinhar o código no device (ou no dialplan) antes do teste real.
 
 2. Preencher `CONDO_*` (identidade real). Credencial RTSP do XPE: **resolvida**
    (RTSP habilitado, portaria ativa em homolog — ver §Câmeras).

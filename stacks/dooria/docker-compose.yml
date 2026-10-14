@@ -122,6 +122,7 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - /opt/docker/stacks/dooria/config/asterisk/asterisk-entrypoint.sh:/opt/dooria/asterisk-entrypoint.sh:ro
       - /opt/docker/stacks/dooria/config/asterisk/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - /opt/docker/stacks/dooria/config/asterisk/features.conf:/etc/asterisk/features.conf:ro
       - /opt/docker/stacks/dooria/config/asterisk/rtp.conf:/etc/asterisk/rtp.conf:ro
       - /opt/docker/stacks/dooria/config/asterisk/http.conf:/etc/asterisk/http.conf:ro
       - /opt/docker/stacks/dooria/config/asterisk/healthcheck.sh:/etc/asterisk/healthcheck.sh:ro
