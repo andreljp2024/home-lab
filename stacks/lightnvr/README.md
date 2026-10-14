@@ -42,6 +42,14 @@ O `lightnvr-storage-guard.timer` (2 min) **para o container** nesse caso e o
 reinicia quando o HD volta. Detecção também em `nvr_mount` (CRIT). Nada é apagado
 ou formatado automaticamente.
 
+O guard também cobre o **bind obsoleto** (2026-10-14): se o disco USB
+**re-enumerar** (ex.: `sdb`→`sdc`) o mount do *host* continua OK, mas o namespace
+de mount do container fica preso ao device antigo e o I/O em
+`/var/lib/lightnvr/data/recordings` falha com `-EIO` — as câmeras param de gravar
+**em silêncio**. O guard compara o `st_dev` do path no host vs. dentro do
+container (mesmo filesystem ⇒ mesmo `st_dev`) e **reinicia** o container quando
+divergem; um `docker restart` refaz o bind a partir do mount atual do host.
+
 ## Câmeras
 
 Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101`
@@ -280,6 +288,20 @@ apagar o relatório e rodar `systemctl start postboot-validate.service`.
 2. Validar armazenamento (acima) e `lightnvr.ini`.
 3. `docker restart lightnvr`; aguardar health `healthy`.
 4. Validar uma câmera (novo segmento em `.../mp4/<stream>/`).
+
+### Câmeras sem gravar mas HD montado (bind obsoleto)
+Sintoma: `[MP4Writer] Failed to create directory ...: Input/output error` no log
+do container e **nenhum** `.mp4` novo, mas no host o mount está OK
+(`findmnt /opt/lightnvr-recordings` → UUID `204f585b-…`, `rw`, e
+`ls /opt/lightnvr-recordings` funciona). Causa: o disco USB re-enumerou
+(`sdb`→`sdc`, 2026-10-13 00:23) e o **bind do container** ficou preso ao device
+antigo. Diagnóstico:
+```bash
+docker exec lightnvr sh -c 'mount | grep recordings'   # device antigo (ex.: /dev/sdb1)
+findmnt -no SOURCE /opt/lightnvr-recordings            # device atual do host (ex.: /dev/sdc1)
+```
+Correção: `docker restart lightnvr` (o guard novo faz isso sozinho em até 2 min).
+Validar: o `mount` interno passa a mostrar o device atual e surgem `.mp4` novos.
 
 ## Troubleshooting
 

@@ -205,6 +205,16 @@ container que ele mesmo parou (via marcador `lightnvr-guard.stopped`), sem
 interferir em paradas manuais. Registro em
 `/opt/docker/data/monitoring/logs/lightnvr-guard.log`.
 
+**Bind obsoleto (2026-10-14):** o guard tambem cobre o caso em que o HD esta
+montado no *host*, mas o **namespace de mount do container** ficou preso a um
+device antigo porque o disco USB re-enumerou (ex.: `sdb`→`sdc`). Nesse caso todo
+I/O em `/var/lib/lightnvr/data/recordings` falha com `-EIO` e as cameras param de
+gravar em silencio (incidente de ~40h em 2026-10-13/14, que o guard antigo nao
+pegava porque o mount do host estava integro). O guard compara o `st_dev` do path
+no host vs. dentro do container (`docker exec ... stat -c %d`) e **reinicia** o
+container quando divergem; o `docker restart` refaz o bind a partir do mount
+atual do host.
+
 ```bash
 systemctl status lightnvr-storage-guard.timer
 systemctl start  lightnvr-storage-guard.service   # executa agora

@@ -4,6 +4,25 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-14 — LightNVR: 10 câmeras ~40h sem gravar (bind obsoleto após re-enumeração USB)
+
+- **Incidente:** o `health-check` acusou **CRIT** para as 10 câmeras ("sem novo
+  segmento há 144360s"). O log do `lightnvr` mostrava
+  `[MP4Writer] Failed to create directory ...: Input/output error`.
+- **Causa raiz:** o HD USB das gravações **re-enumerou** de `/dev/sdb` para
+  `/dev/sdc` (mesma UUID `204f585b-…`, às 2026-10-13 00:23 — exatamente quando os
+  segmentos pararam). O mount do *host* seguiu a UUID (`/dev/sdc1`, `rw`, escrita
+  OK), mas o **namespace de mount do container** ficou preso ao `/dev/sdb1`
+  antigo → todo I/O em `/var/lib/lightnvr/data/recordings` falhava com `-EIO`.
+- **Correção:** `docker restart lightnvr` — o start re-cria o bind a partir do
+  mount atual; as 10 câmeras voltaram a gravar (novos `.mp4` em todas).
+  `health-check` voltou de **CRIT** para **WARN**.
+- **Prevenção:** `/opt/scripts/lightnvr-storage-guard.sh` (capturado por
+  restic; ver `REBUILD.md`) agora detecta o **bind obsoleto** comparando o
+  `st_dev` do path no host vs. dentro do container e reinicia o container ao
+  divergir (o guard só cobria HD desmontado — o mount do host estava íntegro).
+  Docs: `stacks/lightnvr/README.md` e `monitoring/README.md`.
+
 ## [Adicionado] — 2026-10-14 — DoorIA: guarda de regressão do wiring de DTMF no smoke-test
 
 - **`scripts/smoke-test.sh`**: 4 novas checagens que impedem a regressão do
