@@ -87,9 +87,11 @@ bash stacks/dooria/scripts/watch-xpe-sip.sh     # monitor AO VIVO do SIP do devi
   `check-totem-sip.sh` (que depende do device).
 
 - **`smoke-test.sh`** — login `super_admin`, 11 GETs autenticados, DTMF válido
-  (`202`) e inválido (`400`), trigger de portão e relé (`202`), `401` sem auth e
-  os checks de **ACL SIP** do Asterisk (4 endpoints + origem permitida/negada).
-  Resultado na homologação: **23/23 OK**.
+  (`202`) e inválido (`400`), trigger de portão e relé (`202`), `401` sem auth,
+  os checks de **ACL SIP** do Asterisk (4 endpoints + origem permitida/negada) e
+  uma **guarda de regressão do wiring do DTMF** (`features.conf` registra
+  `door_pedestre`/`door_garagem`; `dooria-totem` inclui `dooria-features` e seta
+  `DYNAMIC_FEATURES`). Resultado na homologação: **27/27 OK**.
 - **`preflight.sh`** — segredos (modo 600), 4 containers `healthy`, DNS +
   Traefik, `/health/ready` (dependências), PJSIP (`transport-udp`, ramal `100`),
   portas publicadas, **validador de produção em dry-run** (`docker run`

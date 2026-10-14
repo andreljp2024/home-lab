@@ -4,6 +4,15 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-14 — DoorIA: guarda de regressão do wiring de DTMF no smoke-test
+
+- **`scripts/smoke-test.sh`**: 4 novas checagens que impedem a regressão do
+  defeito do contexto `dooria-features` morto — confirma que `features show`
+  registra `door_pedestre` (`*07`) e `door_garagem` (`*08`) e que
+  `dialplan show dooria-totem` contém o `Include => dooria-features` e o
+  `Set(__DYNAMIC_FEATURES=door_pedestre#door_garagem)`. Resultado na
+  homologação: **27/27 OK** (antes 23).
+
 ## [Corrigido] — 2026-10-14 — DoorIA/Asterisk: DTMF de abertura (`*07`/`*08`) estava inalcançável
 
 - **Defeito:** o contexto `dooria-features` (`_*07`/`_*08` → `curl` para

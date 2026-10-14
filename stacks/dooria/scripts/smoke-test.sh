@@ -81,6 +81,22 @@ if docker inspect dooria-asterisk >/dev/null 2>&1; then
     chk "Asterisk ACL no endpoint $e" "acl-dooria-lan" "$acl"
   done
 
+  # --- Asterisk: wiring do DTMF de abertura *07/*08 (guarda de regressao) ---
+  # O contexto dooria-features precisa estar ALCANCAVEL: (1) registrado como
+  # feature dinamica em features.conf [applicationmap] e (2) incluido em
+  # dooria-totem com DYNAMIC_FEATURES setado. Sem isso o DTMF nunca chega ao
+  # dialplan (defeito corrigido em 2026-10-14).
+  fshow=$(docker exec dooria-asterisk asterisk -rx 'features show' 2>/dev/null)
+  dshow=$(docker exec dooria-asterisk asterisk -rx 'dialplan show dooria-totem' 2>/dev/null)
+  chk "DTMF feature door_pedestre (*07) registrada" yes \
+      "$(printf '%s' "$fshow" | grep -q door_pedestre && echo yes || echo no)"
+  chk "DTMF feature door_garagem (*08) registrada" yes \
+      "$(printf '%s' "$fshow" | grep -q door_garagem && echo yes || echo no)"
+  chk "dooria-totem inclui dooria-features" yes \
+      "$(printf '%s' "$dshow" | grep -q 'Include =>.*dooria-features' && echo yes || echo no)"
+  chk "dooria-totem define DYNAMIC_FEATURES" yes \
+      "$(printf '%s' "$dshow" | grep -q 'DYNAMIC_FEATURES=door_pedestre#door_garagem' && echo yes || echo no)"
+
   # Teste funcional (precisa de python3): OPTIONS de origem permitida
   # (rede da stack -> gateway 172.28.0.1) deve ser atendido (401 = auth).
   if command -v python3 >/dev/null 2>&1; then
