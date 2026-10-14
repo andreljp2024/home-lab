@@ -4,8 +4,12 @@
 # Valida:
 # 1. Core do Asterisk ativo e responsivo (core ping)
 # 2. Manager (AMI) habilitado na configuração em execução
-# 3. Socket TCP do AMI acessível na porta 5038 em 127.0.0.1
+# 3. Handshake AMI autenticado em 127.0.0.1:5038 (Login -> Ping ->
+#    CoreShowChannels -> Logoff) -- cobre a conectividade TCP E a autenticacao.
 # SEGURANÇA: Nenhuma credencial ou secret é exposto em stdout/stderr/logs.
+# NOTA: NAO usar 'nc -z' para testar a porta aqui: um connect anonimo na 5038
+# gera "Connect attempt ... unable to authenticate" no log do Asterisk a cada
+# execucao (ruido/20s). O handshake autenticado abaixo ja prova o socket.
 # ==============================================================================
 
 set -e
@@ -24,22 +28,9 @@ if ! echo "$MANAGER_SETTINGS" | grep -Eqi 'enabled:.*(yes|true|1)|Manager \(AMI\
   exit 1
 fi
 
-# 3. Testa a conectividade física do socket TCP local na porta 5038
+# 3. Validação completa com handshake AMI: Login -> Ping -> CoreShowChannels ->
+# Logoff (prova, num único passo, a conectividade TCP na 5038 E a autenticação).
 AMI_PORT=5038
-if command -v nc > /dev/null 2>&1; then
-  if ! nc -z 127.0.0.1 $AMI_PORT > /dev/null 2>&1; then
-    echo "❌ Socket TCP do Asterisk AMI fechado na porta $AMI_PORT" >&2
-    exit 1
-  fi
-else
-  # Fallback caso netcat não esteja instalado na imagem Alpine
-  if ! (exec 3<>/dev/tcp/127.0.0.1/$AMI_PORT) 2>/dev/null; then
-    echo "❌ Socket TCP do Asterisk AMI inacessível na porta $AMI_PORT" >&2
-    exit 1
-  fi
-fi
-
-# 4. Validação completa com handshake AMI: Login -> Autenticação -> Ping -> Logoff
 # Credenciais obtidas exclusivamente de variáveis de ambiente sem expor segredos.
 AMI_USER="${ASTERISK_AMI_USERNAME:-}"
 AMI_PASS="${ASTERISK_AMI_SECRET:-}"

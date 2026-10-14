@@ -4,6 +4,18 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA/Asterisk: remove ruído de auth AMI no healthcheck
+
+- **`config/asterisk/healthcheck.sh`**: o passo de "socket TCP do AMI" usava
+  `nc -z 127.0.0.1 5038` (connect **anônimo**), o que levava o Asterisk a logar
+  `== Connect attempt from '127.0.0.1' unable to authenticate` **a cada 20s**
+  (intervalo do healthcheck do Docker) — ruído que parecia falha de autenticação.
+  Esse passo era **redundante** com o handshake autenticado já existente
+  (Login → Ping → CoreShowChannels → Logoff), que prova o socket **e** a
+  autenticação. Passo removido (com NOTA para não reintroduzir `nc -z`).
+  Validado: **0** mensagens "unable to authenticate" em 45s (antes ~1/20s) e
+  container segue `healthy`.
+
 ## [Adicionado] — 2026-10-13 — DoorIA: monitor ao vivo do SIP do XPE + decisão PJSIP-only
 
 - **Decisão (com evidência): manter PJSIP-only.** O XPE-3115-IP é um **cliente
