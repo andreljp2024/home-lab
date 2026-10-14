@@ -4,6 +4,23 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-10-13 — DoorIA: monitor ao vivo do SIP do XPE + decisão PJSIP-only
+
+- **Decisão (com evidência): manter PJSIP-only.** O XPE-3115-IP é um **cliente
+  SIP padrão (RFC 3261)** — "PJSIP ou chan_sip" é irrelevante no fio. Reproduzido
+  agora: `tcpdump host 192.168.18.98` = **0 pacotes** (qualquer porta/protocolo),
+  e `pjsip show endpoint 100` = `Unavailable` com `auth-totem-xpe`
+  (`auth_type=userpass`, user `100`), ACL `acl-dooria-lan` e
+  `transport-udp 0.0.0.0:5060`. `chan_sip` não é carregado e conflita na 5060
+  (deprecado/removido no Asterisk 21). O device **não registra porque a Conta SIP
+  está desabilitada** (nada é enviado) — não é o driver do Asterisk nem a senha.
+- **`watch-xpe-sip.sh`** (novo, read-only): monitor **ao vivo** (`tcpdump -A`) do
+  SIP trocado entre o device e o Asterisk em `UDP/5060`, com **veredito**:
+  *device mudo* (conta desabilitada), *REGISTER+401* (falha de auth) ou
+  *REGISTER+200* (registrado, mostra o contact `Avail`). Validado nos três casos
+  (mudo real `.98`; registro sintético `200`; senha errada `401`).
+- README: seção de scripts ganhou o `watch-xpe-sip.sh`.
+
 ## [Corrigido] — 2026-10-13 — DoorIA/preflight: probe SIP do XPE via UDP + docs alinhadas
 
 - **`preflight.sh`**: a checagem "XPE SIP (5060)" usava

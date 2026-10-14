@@ -69,7 +69,15 @@ bash stacks/dooria/scripts/restore-test.sh      # prova que o último dump resta
 bash stacks/dooria/scripts/detect-cameras.sh    # detecção RTSP/ONVIF na LAN
 bash stacks/dooria/scripts/check-totem-sip.sh   # status do registro SIP do XPE (device real)
 bash stacks/dooria/scripts/simulate-sip-e2e.sh  # valida o SIP server-side SEM o device
+bash stacks/dooria/scripts/watch-xpe-sip.sh     # monitor AO VIVO do SIP do device (REGISTER/401/200)
 ```
+
+- **`watch-xpe-sip.sh`** — monitor **ao vivo** (read-only, `tcpdump -A`) de tudo
+  que o device troca com o Asterisk em `UDP/5060`, com **veredito**:
+  *device mudo* (Conta SIP desabilitada — nada sai), *REGISTER + 401* (falha de
+  auth: usuário/senha) ou *REGISTER + 200* (registrado; mostra o contact
+  `Avail`). Útil durante o provisionamento: rode e edite a Conta SIP na UI do
+  XPE para ver o pacote aparecer. Uso: `watch-xpe-sip.sh [segundos]`.
 
 - **`simulate-sip-e2e.sh`** — prova que o **servidor** SIP está pronto sem o
   device físico: faz um REGISTER digest do ramal `100` (`401` → `200 OK`), mantém
