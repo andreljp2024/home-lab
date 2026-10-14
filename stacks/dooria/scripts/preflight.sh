@@ -105,8 +105,30 @@ if [ -n "$XPE_IP" ]; then
   ping -c1 -W2 "$XPE_IP" >/dev/null 2>&1 && _pass "XPE responde a ping" || _fail "XPE nao responde a ping"
   timeout 3 bash -c "echo > /dev/tcp/$XPE_IP/554" >/dev/null 2>&1 \
     && _pass "XPE RTSP (554/tcp) acessivel" || _warn "XPE RTSP (554/tcp) inacessivel"
-  timeout 3 bash -c "echo > /dev/tcp/$XPE_IP/5060" >/dev/null 2>&1 \
-    && _pass "XPE SIP (5060) acessivel" || _warn "XPE SIP (5060) fechado - habilitar SIP no dispositivo"
+  # SIP e UDP: /dev/tcp nao serve. Probe OPTIONS real (stack responde 200?),
+  # mas o que falta para go-live e a CONTA SIP registrada (ver check-totem-sip.sh).
+  xpe_sip="$(XPE_IP="$XPE_IP" python3 - <<'PY' 2>/dev/null
+import os, socket
+ip = os.environ["XPE_IP"]
+msg = ("OPTIONS sip:100@%s SIP/2.0\r\n"
+       "Via: SIP/2.0/UDP 0.0.0.0:0;branch=z9hG4bKpf;rport\r\n"
+       "From: <sip:preflight@%s>;tag=pf\r\n"
+       "To: <sip:100@%s>\r\n"
+       "Call-ID: pf@dooria\r\nCSeq: 1 OPTIONS\r\n"
+       "Max-Forwards: 70\r\nContent-Length: 0\r\n\r\n") % (ip, ip, ip)
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
+try:
+    s.sendto(msg.encode(), (ip, 5060)); d, _ = s.recvfrom(4096)
+    print(d.decode(errors="replace").split("\r\n")[0])
+except Exception:
+    print("")
+PY
+)"
+  case "$xpe_sip" in
+    *200*) _warn "XPE SIP stack OK (5060/udp); conta SIP nao registrada - habilitar na UI do device" ;;
+    "")    _warn "XPE nao responde em 5060/udp (SIP desabilitado?)" ;;
+    *)     _warn "XPE SIP (5060/udp): ${xpe_sip}" ;;
+  esac
 fi
 
 echo "== 7b. Cameras do DoorIA (deteccao RTSP/ONVIF, sem credenciais) =="

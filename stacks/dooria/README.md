@@ -30,9 +30,10 @@ Todos em `/opt/docker/secrets/dooria/app.env` (modo 600, `secrets/` ignorado no
 Git). O Compose lê esse arquivo via `.env` (symlink) e como `env_file`.
 `pjsip.conf`/`manager.conf` são gerados no start — **nunca** versionados.
 
-Campos **pendentes** (dado real do local):
-`CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...`, `XPE_RTSP_PASSWORD`,
-`GO2RTC_CAMERA_PORTARIA_URL` (ver §Câmeras).
+`XPE_RTSP_PASSWORD` e `GO2RTC_CAMERA_PORTARIA_URL` já **resolvidos**. Campos
+`CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...` **preenchidos em homolog** (valores
+do local a confirmar no go-live). Único pendente de env: `XPE_SIP_SECRET` na UI
+do device (ver §Pendências).
 
 ## Operação
 
@@ -86,7 +87,7 @@ bash stacks/dooria/scripts/simulate-sip-e2e.sh  # valida o SIP server-side SEM o
   portas publicadas, **validador de produção em dry-run** (`docker run`
   efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP), **detecção das
   câmeras do DoorIA** (RTSP/ONVIF, sem credenciais) e firewall.
-  Resultado atual: **22 OK, 1 WARN, 1 FAIL**.
+  Resultado atual: **23 OK, 1 WARN, 0 FAIL**.
 - **`restore-test.sh`** — duas fases num Postgres **descartável** (mesma imagem,
   `--network none`, `docker rm -f` no fim): **Fase 1** restaura o dump
   **armazenado** mais recente e confere o esquema (tabelas + colunas/tipos);
@@ -96,12 +97,14 @@ bash stacks/dooria/scripts/simulate-sip-e2e.sh  # valida o SIP server-side SEM o
   leitura na origem. Resultado: esquema confere e round-trip exato. Rode após
   migrações de schema.
 
-Único FAIL: o `productionValidator` (strict) reprova `CONDO_CNPJ` (exige 14
-dígitos válidos) e `CONDO_STATE` (sigla da UF), ainda `PENDENTE`. WARN: SIP do
-XPE (`5060`) fechado — o **lado servidor** já aceita REGISTER (ramal `100`,
-digest validado com `200 OK`); falta habilitar o SIP na **UI do device XPE**
-(192.168.18.98) com ramal `100`/senha em `XPE_SIP_SECRET`. Ambos são as pendências
-de go-live abaixo.
+Sem FAIL: o `productionValidator` (strict) **aprova** — os `CONDO_*` já estão
+preenchidos em homolog (valores do local a confirmar no go-live; CNPJ/UF passam
+na validação estrutural). O único WARN é o **SIP do XPE**: o **lado servidor** já
+aceita REGISTER (ramal `100`, digest validado `200 OK`; `simulate-sip-e2e.sh` OK)
+e o **stack SIP do device responde `200 OK` a OPTIONS em `5060/udp`** (o probe
+não usava `dev/tcp` por ser UDP — ver §Pendências), mas a **Conta SIP do device
+não está registrada**; falta habilitá-la na **UI do XPE** (192.168.18.98) com
+ramal `100`/senha em `XPE_SIP_SECRET`. É a pendência de go-live abaixo.
 
 O dialplan `dooria-totem` e a URA `dooria-ura-maia` estão **validados** com
 INVITE sintético (ramal 100 → 101 offline → URA → `Playback(custom/maia_saudacao)`).
@@ -339,6 +342,10 @@ alteração no firewall do host.
    tempo (conflito de porta). Se o XPE não registra, o problema é a **Conta SIP
    do device** (`Conta Habilitado` desmarcado, servidor/porta errados ou VTO
    ativo) — não o driver do Asterisk.
+
+   **Estado atual:** o **stack SIP do device responde `200 OK` a OPTIONS em
+   `5060/udp`** (probe do `preflight.sh`/`check-totem-sip.sh`) — porta e rede OK;
+   o que falta é **habilitar a Conta SIP** na UI do device.
 
    **Configuração na UI do XPE** (login `admin`; senha da UI conforme manual do
    device — campos do manual Intelbras *Guia XPE 3115 IP*, §6.3 "Registrando uma

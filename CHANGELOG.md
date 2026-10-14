@@ -4,6 +4,21 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-10-13 — DoorIA/preflight: probe SIP do XPE via UDP + docs alinhadas
+
+- **`preflight.sh`**: a checagem "XPE SIP (5060)" usava
+  `echo > /dev/tcp/<xpe>/5060` (**TCP**), mas SIP é **UDP** — dava sempre
+  `WARN XPE SIP (5060) fechado`, o que é **falso**: o device responde
+  `200 OK` a OPTIONS em `5060/udp` (User-Agent `Intelbras XPE-3115-IP`, stack
+  ativo). Agora faz um **probe OPTIONS/UDP** real e reporta com precisão:
+  "stack OK; conta SIP nao registrada - habilitar na UI do device" (o que
+  realmente falta é a Conta SIP registrada). Resultado: **23 OK, 1 WARN, 0 FAIL**.
+- **README DoorIA** alinhado: resultado do preflight (era `22 OK, 1 WARN, 1 FAIL`;
+  o `productionValidator` **aprova** com os `CONDO_*` preenchidos em homolog),
+  `XPE_RTSP_PASSWORD`/`GO2RTC_CAMERA_PORTARIA_URL` marcados como **resolvidos**, e
+  registrado que o stack SIP do XPE responde em `5060/udp` (falta só registrar a
+  Conta SIP na UI).
+
 ## [Adicionado] — 2026-10-13 — DoorIA/Asterisk: validação E2E sintética do SIP (server-side)
 
 - **Script `simulate-sip-e2e.sh`**: prova que o **servidor** SIP está pronto
