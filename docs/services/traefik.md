@@ -12,7 +12,7 @@ local autoassinado, middlewares de segurança e autenticação na borda.
   + `/opt/docker/stacks/traefik/traefik.yml`; dinâmica (file provider):
   `/opt/docker/configs/traefik/dynamic/*.yml`.
 - Portas: `80/443` publicadas no host; container interno `painel-traefik`
-  (`nginx:alpine`) serve a UI pt-BR de `static/traefik-dashboard`
+  (`nginx`, digest fixado) serve a UI pt-BR de `static/traefik-dashboard`
   (`test-render.js` é harness de desenvolvimento, **não** é servido).
 
 ## TLS
@@ -45,7 +45,7 @@ local autoassinado, middlewares de segurança e autenticação na borda.
 
 - `https://traefik.homelab.local/` — painel pt-BR próprio (origem
   `/opt/docker/static/traefik-dashboard`) servido por `painel-traefik`
-  (`nginx:alpine`), consumindo `api@internal`.
+  (`nginx`, digest fixado), consumindo `api@internal`.
 - Rotas: `/api` → `api@internal` (priority 200), resto `/` → painel
   (priority 100); ambos `traefik-auth@file`.
 - O caminho antigo `/dashboard/` é redirecionado para `/` pelo nginx.

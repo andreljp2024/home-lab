@@ -44,7 +44,12 @@ Mudanças mais recentes primeiro.
   Docker Engine **29.9.3**, Compose **5.7.1**, Buildx **0.39.0**, containerd
   **2.4.2**; `SECURITY.md` corrige "10 containers base" → **14**; LightNVR com
   **13 câmeras** (12 gravando; 11 com tile, `cam-16` desativada, `cam-99` sem
-  tile) confirmado no `lightnvr.db`.
+  tile) confirmado no `lightnvr.db`. `docs/services/traefik.md` corrige o painel
+  para `nginx` **fixado por digest** (não `nginx:alpine`).
+- **Runbook de reboot:** `REBOOT-CHECKLIST.md` troca `sudo reboot` por
+  `systemctl reboot` (não existe `sudo`), confere kernel em uso × instalado
+  (`/var/run/reboot-required.pkgs`) e referencia `audit-pos-reboot.sh` e o
+  relatório automático `postboot-validate.service`.
 - **Sem mudança de runtime:** nenhuma configuração de serviço, firewall ou
   segredo foi alterada; é apenas consolidação documental e de versionamento.
   O **reboot pendente** (kernel `6.12.121`) segue como ação manual, fora deste
