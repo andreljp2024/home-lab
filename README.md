@@ -56,10 +56,13 @@ timers e crons de backup. Ver `SERVICES.md` / `INVENTORY.md`.
 
 ## Estado atual
 
-Última etapa concluída antes desta: **Etapa 30 — Display, rotação e HDMI**
-(ver `docs/stages/030-display-hdmi.md`). A Etapa **30.1** (esta) versa sobre
-versionamento Git, documentação e preparação para auditoria — não altera a
-infraestrutura funcional.
+Base estável: **Etapa 31.7** concluída (endurecimento da validação do snapshot
+do LightNVR). O backup **local** cifrado (restic) e os snapshots consistentes
+dos bancos (LightNVR, MikroDash, DoorIA) estão ativos; o destino **off-site
+continua bloqueado (A1)** por falta de credenciais/destino reais. A gestão de
+RouterOS 7 roda em dois painéis (MikroDash e Nasnet Panel, ADR-031/032) e o
+**DoorIA** segue em homologação (SIP do XPE pendente para go-live). Há um
+**reboot pendente** para o kernel `6.12.121`.
 
 ## Próximos objetivos
 
