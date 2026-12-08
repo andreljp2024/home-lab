@@ -229,6 +229,14 @@ Portainer, Cockpit (Etapa 16 §30).
   `200`, mas o caminho voltou às 22:20. Sem monitor por RB. Detalhes/rollback
   em `stacks/management/nasnet-panel/README.md` e **ADR-032**.
 
+## Cloudreve
+
+- **Serviço:** stack `stacks/cloudreve/` com `cloudreve/cloudreve:4.19.1` fixada por digest (`sha256:5c6c5baf…ea2`), **SQLite** (sem Redis), rede `proxy`, **sem portas publicadas**; acesso `https://drive.home.arpa` via Traefik (`websecure`, TLS do CA local, `secure-headers`/`default-headers`, sem `basicAuth`). Hardening `no-new-privileges` + `cap_drop: ALL`; dados em `/opt/docker/data/cloudreve` (700). ADR-033.
+- **Backup:** `scripts/cloudreve-db-snapshot.sh` (SQLite Online Backup API, `quick_check`/`integrity_check`, retenção 7) + units `systemd/cloudreve-db-snapshot.{service,timer}` (diário **05:35**). Restic agora inclui `/var/backups/cloudreve` e exclui o DB ativo; `uploads/` segue no restic.
+- **DNS:** `host-record=drive.home.arpa,192.168.18.254` em `data/pihole/dnsmasq/99-local.conf` e em `dns.hosts` do `pihole.toml` (Pi-hole reiniciado; `dig` validado).
+- **Docs:** `docs/services/cloudreve/{README,INSTALL,OPERATIONS,SECURITY,BACKUP-RESTORE,AUDIT-REPORT}.md`; `docs/README.md`, `README-DOCUMENTATION.md`, `INVENTORY.md`, `docs/services/inventory.md`, `config/management/homepage/services.yaml` (grupo "Arquivos").
+- **Monitoramento:** `health-check.sh` inclui `cloudreve` (WARN) e checagem HTTP de `drive.home.arpa`.
+
 ## Pi-hole
 
 - Função: DNS da LAN e bloqueio de anúncios.

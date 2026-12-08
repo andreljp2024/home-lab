@@ -538,6 +538,53 @@ else
   fi
 fi
 
+# ---------------------------------------------------- SNAPSHOT CLOUDREVE ---
+# O SQLite ativo do Cloudreve nao e copiado em voo. Este bloco valida o
+# snapshot consistente gerado por scripts/cloudreve-db-snapshot.sh, que roda
+# diariamente as 05:35 (antes do restic das 05:37).
+{
+  echo; echo "## SNAPSHOT CLOUDREVE (db consistente)"
+  echo -n "  ultimo snapshot marcado: "
+  if [ -f "$STATE_DIR/state/cloudreve-db-snapshot-last" ]; then
+    CR_TS_SHOW=$(cat "$STATE_DIR/state/cloudreve-db-snapshot-last")
+    CR_AGE_SHOW=$(( $(date +%s) - CR_TS_SHOW ))
+    printf '%s ago (%s)\n' "$(date -u -d "@$CR_TS_SHOW" '+%Y-%m-%d %H:%M:%SZ' 2>/dev/null || echo "$CR_TS_SHOW")" \
+      "$(printf '%dh%02dm' $((CR_AGE_SHOW/3600)) $(((CR_AGE_SHOW%3600)/60)))" >> "$TMP"
+  else
+    echo "ausente (nenhum snapshot Cloudreve registrado)" >> "$TMP"
+  fi
+  CR_NUM=$(ls -1 /var/backups/cloudreve/cloudreve-*.db 2>/dev/null | wc -l)
+  echo "  arquivos em /var/backups/cloudreve: $CR_NUM" >> "$TMP"
+  CR_NEW=$(ls -t /var/backups/cloudreve/cloudreve-*.db 2>/dev/null | head -1)
+  if [ -n "$CR_NEW" ]; then
+    echo "  mais recente: $(basename "$CR_NEW") ($(stat -c %s "$CR_NEW" 2>/dev/null || echo 0) B, perm $(stat -c %a "$CR_NEW" 2>/dev/null || echo '?'))" >> "$TMP"
+  fi
+} >> "$TMP"
+CR_TS=""
+if [ -f "$STATE_DIR/state/cloudreve-db-snapshot-last" ]; then
+  CR_TS=$(cat "$STATE_DIR/state/cloudreve-db-snapshot-last" 2>/dev/null || echo "")
+fi
+if [ -z "$CR_TS" ] || ! echo "$CR_TS" | grep -qE '^[0-9]+$'; then
+  cond CRIT cloudreve_db_snapshot "Snapshot cloudreve.db: sem registro de ultimo sucesso"
+elif [ "$CR_NUM" -eq 0 ]; then
+  cond CRIT cloudreve_db_snapshot "Snapshot cloudreve.db: diretorio sem arquivos de snapshot"
+else
+  CR_NEW=$(ls -t /var/backups/cloudreve/cloudreve-*.db 2>/dev/null | head -1)
+  CR_SZ=$([ -f "$CR_NEW" ] && stat -c %s "$CR_NEW" 2>/dev/null || echo 0)
+  CR_AGE=$(( $(date +%s) - CR_TS ))
+  if [ "$CR_SZ" -lt 4096 ]; then
+    cond CRIT cloudreve_db_snapshot "Snapshot cloudreve.db mais recente invalido (${CR_SZ} B < 4096)"
+  elif [ "$(head -c 16 "$CR_NEW" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')" != "53514c69746520666f726d6174203300" ]; then
+    cond CRIT cloudreve_db_snapshot "Snapshot cloudreve.db mais recente invalido (cabecalho nao e SQLite)"
+  elif [ "$CR_AGE" -gt 187200 ]; then
+    cond CRIT cloudreve_db_snapshot "Snapshot cloudreve.db: ultimo ha $((CR_AGE/3600))h (> 52h)"
+  elif [ "$CR_AGE" -gt 100800 ]; then
+    cond WARN cloudreve_db_snapshot "Snapshot cloudreve.db: ultimo ha $((CR_AGE/3600))h (> 28h)"
+  else
+    cond OK cloudreve_db_snapshot "Snapshot cloudreve.db: ultimo ha $((CR_AGE/3600))h$(( (CR_AGE%3600)/60 ))m, ${CR_SZ} B"
+  fi
+fi
+
 # --------------------------------------------------------------- RESULTADO -
 STATUS="OK"; [ "$WORST" -eq 1 ] && STATUS="WARN"; [ "$WORST" -eq 2 ] && STATUS="CRIT"
 {

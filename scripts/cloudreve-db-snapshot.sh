@@ -23,7 +23,7 @@ DB=${CR_DB:-/opt/docker/data/cloudreve/cloudreve.db}
 SNAP_DIR=${CR_SNAP_DIR:-/var/backups/cloudreve}
 LOG_FILE=${CR_LOG:-/var/log/cloudreve-db-snapshot.log}
 LOCK_FILE=${CR_LOCK:-/run/lock/cloudreve-db-snapshot.lock}
-STAMP_FILE=${CR_STAMP:-/opt/docker/data/monitoring/state/cloudreve-db-snapshot-last}
+STAMP_FILE=/opt/docker/data/monitoring/state/cloudreve-db-snapshot-last
 RET=${CR_RET:-7}
 
 LOG_MSG() { printf '%s  %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG_FILE"; }

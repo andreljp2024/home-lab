@@ -41,6 +41,7 @@ Fonte real por arquivo/dado (inspecionado em 2026-10-07 — `git ls-files`,
 | LightNVR config + db | `data/lightnvr/` | **Restic + snapshot consistente** (Etapa 31.5; `database/` ativo fora do restic; **self-heal** Etapa 31.6) | ✅ | ❌ | ✅ | **snapshot `lightnvr-*.db` via Backup API** — restore **ENSAIADO** (integrity ok); **restore funcional do container 🟡** (doc 031.5 §14) |
 | Pi-hole (config) | `data/pihole/config/` | Restic + legado | ✅ | ❌ | ✅ | `gravity.db`/`FTL.db` regeneráveis → excluídos por design |
 | Mosquitto (`conf`,`acl`,`passwd`) | `config/automation/mosquitto/` | Git (`conf`) + restic (todos) + tar mosquitto | ✅ | parcial | ✅ | `passwd`/`acl` só restic/legado (Git ignora) |
+| Cloudreve config + db | `/opt/docker/data/cloudreve` | **Restic + snapshot consistente** (`cloudreve-*.db`, 05:35 timer) | ✅ | ❌ | ✅ | `conf.ini` e `uploads/` via restic; snapshot SQLite via timer (05:35) |
 | ESPHome (YAML+secrets) | `data/automation/esphome/` | Restic + legado + tar esphome | ✅ | ❌ | ✅ | cache `.esphome` excluído (regenerável) |
 | Traefik (acme) | `data/traefik/acme.json` | **Restic + legado** | ✅ | ❌ | ✅ | Git **não** versiona acme |
 | Scripts host `/opt/scripts` | `/opt/scripts/*.{sh,py}` | **Git `host/scripts/`** (31.x) + Restic + legado | ✅ | ✅ (`host/scripts/`) | ✅ | Versionado 2026-12-08 (`cmp` byte-a-byte); sem secrets |
