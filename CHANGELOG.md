@@ -20,9 +20,19 @@ Mudanças mais recentes primeiro.
   `stacks/dooria/patches/*.patch` como documentação (placeholders de formato de
   URL como `rtsp://[user:pass@]host`), evitando falso positivo no pre-commit
   sem afrouxar a checagem de valores reais.
+- **Precisão de fatos:** alinhados ao host em 2026-12-08 — Debian **13.8**,
+  kernel **`6.12.116`** em uso com **`6.12.121` instalado (reboot pendente)**,
+  Docker Engine **29.9.3**, Compose **5.7.1**, Buildx **0.39.0**, containerd
+  **2.4.2**; `SECURITY.md` corrige "10 containers base" → **14**; LightNVR com
+  **13 câmeras** (12 gravando; 11 com tile, `cam-16` desativada, `cam-99` sem
+  tile) confirmado no `lightnvr.db`.
 - **Sem mudança de runtime:** nenhuma configuração de serviço, firewall ou
   segredo foi alterada; é apenas consolidação documental e de versionamento.
-- **Docs:** `CHANGELOG.md`, `README-DOCUMENTATION.md`, `docs/README.md`.
+  O **reboot pendente** (kernel `6.12.121`) segue como ação manual, fora deste
+  commit.
+- **Docs:** `CHANGELOG.md`, `README-DOCUMENTATION.md`, `docs/README.md`,
+  `README.md`, `INVENTORY.md`, `HOME-SERVER.md`, `MAINTENANCE.md`,
+  `SECURITY.md`, `docs/services/inventory.md`.
 
 ## [Corrigido] — 2026-11-26 — LightNVR: áudio da `cam-108`
 

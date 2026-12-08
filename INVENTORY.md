@@ -21,8 +21,8 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 
 | Item | Valor |
 |------|-------|
-| SO | Debian GNU/Linux 13 (trixie) 13.7 |
-| Kernel | `6.12.111+deb13-amd64` |
+| SO | Debian GNU/Linux 13 (trixie) 13.8 |
+| Kernel | `6.12.116+deb13-amd64` em uso; `6.12.121` instalado (**reboot pendente**) |
 | Hostname / FQDN | `homelab` / `homelab.home.arpa` |
 | IP / Gateway | `192.168.18.254/24` **fixo** (`inet static`) / `192.168.18.1` |
 | DNS host | `94.140.14.14`, `94.140.15.15` (ifupdown `post-up`) |
@@ -35,9 +35,10 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 
 | Item | Valor |
 |------|-------|
-| Engine | 29.8.2 |
-| Compose | v5.6.0 |
-| Buildx | v0.37.1 |
+| Engine | 29.9.3 |
+| Compose | v5.7.1 |
+| Buildx | v0.39.0 |
+| containerd | 2.4.2 |
 | Root Dir | `/var/lib/docker` |
 | Storage driver | `overlay2` |
 | Cgroup | v2 |

@@ -49,8 +49,9 @@ alta capacidade.
 
 ## 3. Sistema operacional
 
-- Distribuição: Debian GNU/Linux 13 (trixie), `DEBIAN_VERSION_FULL=13.7`.
-- Kernel: `6.12.111+deb13-amd64`.
+- Distribuição: Debian GNU/Linux 13 (trixie), `DEBIAN_VERSION_FULL=13.8`.
+- Kernel: `6.12.116+deb13-amd64` em uso; `6.12.121` instalado (**reboot
+  pendente**).
 - Hostname: `homelab`; FQDN `homelab.home.arpa`.
 - Filesystem: ext4 sobre LVM sobre LUKS.
 - Arranjo de disco: SSD de sistema → partição 5 LUKS (`homelab-vg`; mapper `sda5_crypt`, nome histórico) → LVM
@@ -457,7 +458,7 @@ UUID do HDD: `204f585b-3f1d-4a77-b7fc-796ca8b1792c` (montado por UUID,
 
 ## 16. Docker
 
-- Engine 29.8.2; Compose v5.6.0; Buildx v0.37.1.
+- Engine 29.9.3; Compose v5.7.1; Buildx v0.39.0; containerd 2.4.2.
 - Docker Root Dir: `/var/lib/docker`; storage driver `overlay2`; cgroup v2;
   logging driver `json-file` (rotação 10m × 3 via `daemon.json`).
 - Redes: `proxy` (`172.18.0.0/16`), `automation` (`172.19.0.0/16`) +

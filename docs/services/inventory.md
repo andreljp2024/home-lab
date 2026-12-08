@@ -35,7 +35,8 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 
 ## Componentes do host (fora do Docker)
 
-- **Sistema:** Debian 13 (trixie), kernel `6.12.111+deb13-amd64`.
+- **Sistema:** Debian 13 (trixie) 13.8, kernel `6.12.116+deb13-amd64`
+  (6.12.121 instalado, reboot pendente).
 - **X11/console:** X.Org 1.21, Fluxbox, Chromium em kiosk (perfil de vídeo
   `extend` do monitor), autologin TTY1.
 - **Firewall:** `homelab-firewall.service` (nftables) + script

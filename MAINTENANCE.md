@@ -8,11 +8,11 @@ desconhecido. Upgrade de distribuição (Debian 13 → 14) **não** faz parte de
 
 | Componente | Versão/tag atual | Observação |
 |------------|------------------|------------|
-| Debian | 13 (trixie) | |
-| Kernel | 6.12.111+deb13-amd64 | em uso = mais novo instalado |
-| Docker Engine | 29.8.2 (repo oficial download.docker.com) | igual ao candidato APT |
-| Docker Compose | v5.6.0 (plugin) | |
-| containerd.io | 2.3.6 | |
+| Debian | 13 (trixie) 13.8 | |
+| Kernel | `6.12.116+deb13-amd64` em uso; `6.12.121` instalado | **reboot pendente** |
+| Docker Engine | 29.9.3 (repo oficial download.docker.com) | |
+| Docker Compose | v5.7.1 (plugin) | |
+| containerd.io | 2.4.2 | |
 | Traefik | `v3.7.13` (upgrade de 3.6.25 em 2026-10-03) | fixado por digest |
 | Pi-hole | `pihole/pihole@sha256:5b9c8cf5…` | digest fixado (v6.4.3) desde 2026-10-03 |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | atual |

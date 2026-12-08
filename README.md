@@ -26,7 +26,7 @@ apenas via **LAN** (sem exposição à WAN).
 
 ## Sistema operacional
 
-- **Debian GNU/Linux 13 (trixie)** — kernel `6.12.111+deb13-amd64`
+- **Debian GNU/Linux 13 (trixie)** — kernel `6.12.116+deb13-amd64` (6.12.121 instalado, reboot pendente)
 
 ## Infraestrutura
 
@@ -37,7 +37,7 @@ Debian 13 (homelab, 192.168.18.254)
   └── Docker
        ├── Traefik        proxy reverso (TLS local, *.home.arpa)
        ├── Pi-hole        DNS local + ad-block (53/tcp-udp)
-       ├── LightNVR       CFTV — 12 câmeras (HD 1 TB externo)
+       ├── LightNVR       CFTV — 13 câmeras (12 gravando; HD 1 TB externo)
        ├── Home Assistant automação residencial (ha.home.arpa)
        ├── ESPHome        Device Builder (firmware ESP)
        ├── Mosquitto      broker MQTT (rede automation, só interno)
@@ -69,8 +69,8 @@ Ver **`ROADMAP.md`**.
 
 # Home Server `homelab` — Documentação da Infraestrutura
 
-Atualizado: 2026-10-02
-Host: Debian 13 (trixie) — kernel 6.12.111+deb13-amd64 — x86_64
+Atualizado: 2026-12-08
+Host: Debian 13 (trixie) — kernel 6.12.116+deb13-amd64 (6.12.121 pendente) — x86_64
 
 ## Visão geral
 
