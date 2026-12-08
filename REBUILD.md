@@ -43,10 +43,10 @@ Fonte real por arquivo/dado (inspecionado em 2026-10-07 — `git ls-files`,
 | Mosquitto (`conf`,`acl`,`passwd`) | `config/automation/mosquitto/` | Git (`conf`) + restic (todos) + tar mosquitto | ✅ | parcial | ✅ | `passwd`/`acl` só restic/legado (Git ignora) |
 | ESPHome (YAML+secrets) | `data/automation/esphome/` | Restic + legado + tar esphome | ✅ | ❌ | ✅ | cache `.esphome` excluído (regenerável) |
 | Traefik (acme) | `data/traefik/acme.json` | **Restic + legado** | ✅ | ❌ | ✅ | Git **não** versiona acme |
-| Scripts host `/opt/scripts` | `/opt/scripts/*.sh` | **Restic + legado** (Git **não** os tem) | ✅ | ❌ | ✅ | `backup-home-server.sh` NÃO no Git |
+| Scripts host `/opt/scripts` | `/opt/scripts/*.{sh,py}` | **Git `host/scripts/`** (31.x) + Restic + legado | ✅ | ✅ (`host/scripts/`) | ✅ | Versionado 2026-12-08 (`cmp` byte-a-byte); sem secrets |
 | Reports operacionais | `/opt/reports/` | **Restic** (+ legado) | ✅ | ❌ | ✅ | Não são versionados no Git |
 | Crons de backup | `/etc/cron.d/backup-*` | Restic + legado | ✅ | ❌ | ✅ | Contêm horários PATH (sem segredo) |
-| Units systemd custom | `/etc/systemd/system/{homelab-*,lightnvr-storage-guard.*,postboot-validate,backup-restic.*,dooria-db-snapshot.*}` | **ver matriz de units abaixo** | parcial | só `backup-restic`/`*snapshot` | parcial | `homelab-health.*` só restic; kiosk em **nenhum** |
+| Units systemd custom | `/etc/systemd/system/{homelab-*,lightnvr-storage-guard.*,postboot-validate,backup-restic.*,dooria-db-snapshot.*}` | **Git `systemd/`** (backup/snapshot, operacionais, audit) + **`host/kiosk/`** | parcial | ✅ (maioria) | parcial | 2026-12-08: firewall/health/storage-guard/postboot-validate versionados; kiosk em `host/kiosk/` |
 | `/etc/fstab, crypttab, network/interfaces, dhcpcd.conf, sshd_config(.d), docker/daemon.json, sysctl.d, default/grub, logrotate.d, lvm` | `/etc/…` | **Legado (`backups/system/etc`)** — **NÃO no restic, NÃO no Git** | ❌ | ❌ | ✅ | Fonte única: tar/`backups/system/etc` |
 | Descanso HDD do NVR (UUID) | `/opt/lightnvr-recordings` (ext4) | **Legado `system/etc/fstab`** | ❌ | ❌ | ✅ | Montar por **UUID** `204f585b-…` (nunca `/dev/sdX`) |
 | **Console local (kiosk)** — unit + scripts + autologin + dotfiles + Fluxbox | `/etc/systemd/system/homelab-kiosk.service`, `…/getty@tty1.service.d/autologin.conf`, `/usr/local/sbin/homelab-kiosk-x11`, `/usr/local/bin/homelab-kiosk`, `/usr/local/bin/homelab-display`(+links), `/home/andreljp/{.xinitrc,.bash_profile,.fluxbox/*}` | **Git `host/`** (Etapa 31.4 — declarativo) | ❌ | ❌ | ❌ | Instalação **NÃO TESTADA** pós-desastre (🟡); perfil Chromium e CA do host = recriação manual |
@@ -55,7 +55,9 @@ Fonte real por arquivo/dado (inspecionado em 2026-10-07 — `git ls-files`,
 **Conclusão da matriz (atualizada na Etapa 31.4/31.5):** tudo que é **dado de
 aplicação** tem fonte em Restic/legado/tar; o que é **arquivo de construção
 reproduzível** tem fonte no Git — a partir da 31.4 **inclui o estado do host**
-(`host/`: kiosk + `/usr/local/sbin`). A lacuna real **restante** é o
+(`host/`: kiosk + `/usr/local/sbin`) e, desde 2026-12-08, os **scripts de
+`/opt/scripts`** (`host/scripts/`) e as **units operacionais** (`homelab-*`
+em `systemd/`). A lacuna real **restante** é o
 **perfil do Chromium** do kiosk (contém BasicAuth/ordem da grade — recriação
 manual, nunca versionar); o **snapshot consistente do `lightnvr.db`** foi
 **implementado e comprovado na Etapa 31.5** (🟢).
@@ -64,9 +66,9 @@ manual, nunca versionar); o **snapshot consistente do `lightnvr.db`** foi
 
 | # | Pergunta | Resposta |
 |---|---|---|
-| 1 | **O que vem do Git?** | Tudo que é **construção reproduzível**: `stacks/` (composes), `config/` (app), `configs/` (borda), docs, `scripts/*.sh`, `monitoring/`, units `backup-restic` (`systemd/`) e **estado do host** (`host/` — kiosk + `/usr/local/sbin`, novo na 31.4). |
+| 1 | **O que vem do Git?** | Tudo que é **construção reproduzível**: `stacks/` (composes), `config/` (app), `configs/` (borda), docs, `scripts/*.sh`, `monitoring/`, units de `systemd/` (backup/snapshot, operacionais `homelab-*`/`lightnvr-storage-guard`/`postboot-validate`, `audit-pos-reboot`) e **estado do host** (`host/` — kiosk + `/usr/local/sbin` na 31.4; `host/scripts/` em 2026-12-08). |
 | 2 | **O que vem do backup legado?** | **Configuração pura do host**: `fstab`, `crypttab`, `network/interfaces`, `dhcpcd.conf`, `ssh/sshd_config(.d)`, `docker/daemon.json`, `sysctl.d/*`, `default/grub`, `logrotate.d/*`, `lvm/lvmlocal.conf` — **só** no tar (`backups/system/home-server-*.tar.gz` → `system/etc/`). Não está no restic nem no Git. |
-| 3 | **O que vem do Restic?** | **Dados de aplicação + runtime**: `/opt/docker/data` (bancos, `config`, `acme.json`, Pi-hole config, LightNVR etc.), `config/automation/…/secrets.yaml`, `secrets/`, `.envs/`, `certs/`, `/opt/scripts`, `/opt/reports`, `/etc/cron.d` e as units custom (`homelab-*`, `lightnvr-storage-guard.*`, `postboot-validate`, `docker.service.d`). |
+| 3 | **O que vem do Restic?** | **Dados de aplicação + runtime**: `/opt/docker/data` (bancos, `config`, `acme.json`, Pi-hole config, LightNVR etc.), `config/automation/…/secrets.yaml`, `secrets/`, `.envs/`, `certs/`, `/opt/reports`, `/etc/cron.d` e o drop-in `docker.service.d` (`/opt/scripts` e as units `homelab-*`/`lightnvr-storage-guard`/`postboot-validate` também vêm do **Git** — `host/scripts/` e `systemd/`). |
 | 4 | **O que vem dos backups específicos de serviço?** | **Bancos consistentes**: `backups/homeassistant/ha-config-*.tar.gz` (HA `.backup`), `backups/uptime-kuma/*` (Kuma `.backup`), `backups/mosquitto/*`, `backups/esphome/*`. Para **dados** de HA/Kuma **use sempre o tar por serviço**, não o db bruto do restic. |
 | 5 | **O que precisa ser recriado manualmente?** | Perfil do Chromium do kiosk (`~/.config/chromium-kiosk/` — login/ordem da grade); CA do host (`/usr/local/share/ca-certificates/`) derivar de `certs/local/home.arpa.crt`; segredos não versionados (falta uma credencial RTSP/câmera, senha admin do painel, etc.); gravações do NVR (vazio). |
 | 6 | **O que depende de credencial externa?** | Senha do repo restic (papel/gestor), credenciais do destino off-site (**inexistente**), RTSP das câmeras, senhas dos serviços, chaves SSH, passphrase LUKS. |
@@ -93,8 +95,9 @@ manual, nunca versionar); o **snapshot consistente do `lightnvr.db`** foi
 | LightNVR | `data/lightnvr` (db ~95 MiB, SQLite/WAL) | ❌ | ✅ (**snapshot consistente** `lightnvr-*.db`, Etapa 31.5) | ✅ | ✅ `lightnvr/` (snapshot) | — | ✅ (integrity + restore ENSAIADO) | 🟢 |
 | DoorIA (Postgres) | `data/dooria` (data dir ativo) + `/var/backups/dooria` (dump) | ⚠︎ (`stacks/dooria/`) | ✅ (config/queries + `secrets/dooria`) | ❌ | ✅ `/var/backups/dooria/dooria-*.dump` (`pg_dump -Fc`) | — | ✅ (esquema + round-trip exato, `restore-test.sh`) | 🟢 |
 | Scripts host (`/usr/local/sbin`) | `net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh`, `homelab-kiosk-x11` | ✅ **`host/` (31.4)** | ❌ | ❌ | — | — | ⚠︎ instalação NÃO testada | 🟡 |
+| Scripts host (`/opt/scripts`) | `backup-home-server.sh`, `lightnvr-storage-guard.sh`, `postboot-validate.sh`, `pre-/post-maintenance-check.sh`, `cdp-eval.py` | ✅ **`host/scripts/` (2026-12-08)** | ✅ | ✅ | — | — | ✅ (`cmp`, `bash -n`, `py`) | 🟡 |
 | Kiosk (cadeia completa) | `homelab-kiosk.service`, `getty@tty1…/autologin.conf`, `~/.xinitrc`, `~/.bash_profile`, `.fluxbox/*`, `homelab-kiosk`, `homelab-display`+links | ✅ **`host/` (31.4)** | ❌ | ❌ | — | perfil `chromium-kiosk` + CA | ⚠︎ instalação NÃO testada | 🟡 |
-| Systemd (units custom) | `backup-restic.*` → Git; demais → restic/legado | ✅ (backup-restic) | ✅ | ⚠︎ (parcial) | — | — | ✅ (`verify`) | 🟢/🟡 |
+| Systemd (units custom) | backup/snapshot, `homelab-*`, `lightnvr-storage-guard.*`, `postboot-validate`, `audit-pos-reboot` → **Git `systemd/`**; kiosk → **`host/kiosk/`**; `docker.service.d` → legado | ✅ (maioria) | ✅ | ✅ | — | — | ✅ (`verify`, `diff -q`) | 🟢/🟡 |
 | Cron (backups) | `/etc/cron.d/backup-*`, `backup-home-server` | ❌ | ✅ | ❌ | — | — | ✅ | 🟢 |
 | Firewall | `homelab-firewall.service` + script | ⚠︎ (script em `scripts/`) | ✅ | ✅ | — | — | ✅ (nft check) | 🟢 |
 | Rede (IP fixo `.254`) | `network/interfaces` (+ `host/sbin/net-*.sh`) | ⚠︎ scripts em `host/` | ❌ | ✅ (`system/etc`) | — | — | ⚠︎ | 🟡 |
@@ -179,13 +182,17 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
    install -m 644 systemd/backup-restic.service /etc/systemd/system/
    install -m 644 systemd/backup-restic.timer  /etc/systemd/system/
    ```
-4. Estado do host **versionado na 31.4** em `host/` (kiosk + `/usr/local/sbin`)
-    — instalar a partir do **Git** (ver `host/README.md`; passos de instalação
-    **NÃO TESTADOS** de ponta a ponta):
+4. Estado do host **versionado** em `host/` (kiosk + `/usr/local/sbin` na
+    31.4; **`host/scripts/` → `/opt/scripts` em 2026-12-08**) — instalar a
+    partir do **Git** (ver `host/README.md`; instalação **NÃO TESTADA** de
+    ponta a ponta):
     ```bash
-    # kiosk (unit, autologin, X, fluxbox, bin, sbin) e scripts de rede/boot
-    # -> seguir host/README.md (install das 16 cópias + symlinks homelab-display-*).
+    # kiosk (unit, autologin, X, fluxbox, bin, sbin), scripts de rede/boot
+    # e scripts de operação em /opt/scripts
+    # -> seguir host/README.md (instalação + symlinks homelab-display-*).
     ```
+    As units operacionais (`homelab-*`, `lightnvr-storage-guard.*`,
+    `postboot-validate`, `audit-pos-reboot`) vêm de `systemd/` — ver tabela 2.1.
  5. Recarregar `systemd`: `systemctl daemon-reload`; depois **ativar** as units
     conforme a tabela abaixo.
 
@@ -197,18 +204,20 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 | `backup-restic.timer` | **Git** `systemd/backup-restic.timer` | `install -m 644 … /etc/systemd/system/` | 644 | idem | `systemctl enable --now backup-restic.timer` | `systemctl list-timers backup-restic.timer` | `After=homelab-health.timer` |
 | `dooria-db-snapshot.service` | **Git** `systemd/dooria-db-snapshot.service` | `install -m 644 …` + `install -d -m 700 /var/backups/dooria` + `install -m 600 /dev/null /var/log/dooria-db-snapshot.log` | 644 | idem | (oneshot, pelo timer) | `systemctl status dooria-db-snapshot.service` | `stacks/dooria/scripts/db-snapshot.sh`; `After=docker.service` |
 | `dooria-db-snapshot.timer` | **Git** `systemd/dooria-db-snapshot.timer` | `install -m 644 …` | 644 | idem | `systemctl enable --now dooria-db-snapshot.timer` | `systemctl list-timers dooria-db-snapshot.timer` | 05:33 (antes do restic 05:37) |
-| `homelab-health.service` | **restic** `/etc/systemd/system/homelab-health.service` | `install -m 644` | 644 | idem | (oneshot, pelo timer) | `systemctl status homelab-health.service` | `monitoring/alert-engine.sh` |
-| `homelab-health.timer` | **restic** (idem) | 644 | idem | `systemctl enable --now homelab-health.timer` | `systemctl list-timers homelab-health.timer` | `After=docker.service network-online.target`; `/opt/docker/monitoring` |
-| `homelab-firewall.service` | **restic** (também no legado) | 644 | idem | `systemctl enable --now homelab-firewall.service` | `systemctl status` + `nft list ruleset` | `scripts/firewall.sh apply`; `After=docker.service` |
-| `lightnvr-storage-guard.service` | **restic** (também no legado) | 644 | idem | (oneshot, pelo timer) | `systemctl status` | `lightnvr-storage-guard.sh`; `After=…mount` |
-| `lightnvr-storage-guard.timer` | **restic** (também no legado) | 644 | idem | `systemctl enable --now` | `systemctl list-timers` | `OnBootSec=2min` / `OnUnitActiveSec=2min` |
-| `postboot-validate.service` | **restic** (também no legado) | 644 | idem | `systemctl enable --now postboot-validate.service` | `systemctl status` | `/opt/scripts/postboot-validate.sh`; `After=…mount` |
+| `homelab-health.service` | **Git** `systemd/homelab-health.service` | `install -m 644 systemd/homelab-health.service /etc/systemd/system/` | 644 | idem | (oneshot, pelo timer) | `systemctl status homelab-health.service` | `monitoring/alert-engine.sh` |
+| `homelab-health.timer` | **Git** `systemd/homelab-health.timer` | `install -m 644 systemd/homelab-health.timer /etc/systemd/system/` | 644 | idem | `systemctl enable --now homelab-health.timer` | `systemctl list-timers homelab-health.timer` | `After=docker.service network-online.target`; `/opt/docker/monitoring` |
+| `homelab-firewall.service` | **Git** `systemd/homelab-firewall.service` | `install -m 644 systemd/homelab-firewall.service /etc/systemd/system/` | 644 | idem | `systemctl enable homelab-firewall.service` | `systemctl status` + `nft list ruleset` | `scripts/firewall.sh apply`; `After=docker.service` |
+| `lightnvr-storage-guard.service` | **Git** `systemd/lightnvr-storage-guard.service` | `install -m 644 systemd/lightnvr-storage-guard.service /etc/systemd/system/` | 644 | idem | (oneshot, pelo timer) | `systemctl status` | `/opt/scripts/lightnvr-storage-guard.sh`; `After=…mount` |
+| `lightnvr-storage-guard.timer` | **Git** `systemd/lightnvr-storage-guard.timer` | `install -m 644 systemd/lightnvr-storage-guard.timer /etc/systemd/system/` | 644 | idem | `systemctl enable --now lightnvr-storage-guard.timer` | `systemctl list-timers` | `OnBootSec=2min` / `OnUnitActiveSec=2min` |
+| `postboot-validate.service` | **Git** `systemd/postboot-validate.service` | `install -m 644 systemd/postboot-validate.service /etc/systemd/system/` | 644 | idem | `systemctl enable postboot-validate.service` | `systemctl status` | `/opt/scripts/postboot-validate.sh`; `After=…mount` |
 | `docker.service.d/10-lightnvr-mount.conf` | **restic** | `install -m 644 -D` no drop-in dir | 644 | idem | (drop-in automático; `systemctl edit` não) | `systemctl show docker -p After` | apenas `After=` (não `RequiresMountsFor`) |
 | `homelab-kiosk.service` | **Git** `host/kiosk/homelab-kiosk.service` | `install -m 644 -D` | 644 | idem | `systemctl enable homelab-kiosk.service` *(opcional)* | status | `host/sbin/homelab-kiosk-x11` |
 | `getty@tty1.service.d/autologin.conf` | **Git** `host/kiosk/getty-tty1-autologin.conf` | `install -m 644 -D` no drop-in dir | 644 | idem | (autologin) | agetty/`loginctl` | autologin do kiosk |
 
-> Units do host instaladas: `homelab-health.timer`(5min),
-> `lightnvr-storage-guard.timer`(2min), `backup-restic.timer`(diário 05:37),
+> Units do host instaladas: `homelab-firewall.service` (oneshot no boot),
+> `homelab-health.timer`(5min), `lightnvr-storage-guard.timer`(2min),
+> `postboot-validate.service` (oneshot no boot), `audit-pos-reboot.service`
+> (oneshot no boot), `backup-restic.timer`(diário 05:37),
 > `lightnvr-db-snapshot.timer`(diário 05:29, Etapa 31.5) e
 > `dooria-db-snapshot.timer`(diário 05:33, ADR-027).
 > `backup-restic.service`/`lightnvr-db-snapshot.*`/`dooria-db-snapshot.*` NÃO
@@ -275,9 +284,10 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 - Imagens Docker (baixar novamente; fixar digests se possível).
 - Passphrase LUKS e segredos (guardar separadamente).
 - Senhas de câmeras, HA, MQTT (reconfigurar).
-- **Estado do host** (agora **versionado** em `host/` desde a **Etapa 31.4** —
-  kiosk + `/usr/local/sbin`): disponível no **Git**; a **instalação** em máquina
-  nova **NÃO foi testada** de ponta a ponta (🟡). Recriação manual restrita ao
+- **Estado do host** (agora **versionado** em `host/` — kiosk + `/usr/local/sbin`
+  desde a **Etapa 31.4**; `/opt/scripts` via `host/scripts/` em 2026-12-08):
+  disponível no **Git**; a **instalação** em máquina nova **NÃO foi testada** de
+  ponta a ponta (🟡). Recriação manual restrita ao
   perfil `~/.config/chromium-kiosk/` (credenciais + ordem da grade) e ao CA do
   host (derivável de `certs/local`).
 - **Configuração pura do host**: `fstab`, `crypttab`, `network/interfaces`,

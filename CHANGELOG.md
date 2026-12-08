@@ -20,7 +20,10 @@ Mudanças mais recentes primeiro.
   permissões, instalação, sincronia).
 - **Sem mudança de runtime:** os arquivos do host não foram alterados; apenas
   versionados no repositório.
-- **Docs:** `CHANGELOG.md`, `systemd/README.md`, `host/README.md`.
+- **Docs:** `CHANGELOG.md`, `systemd/README.md`, `host/README.md` e
+  `REBUILD.md` (matriz de fontes, §"de onde vem cada coisa", matriz final §13
+  e tabela de units 2.1 agora apontam `host/scripts/` e `systemd/` como origem
+  no Git).
 
 ## [Corrigido] — 2026-12-08 — audit-pos-reboot: kernel esperado não fixo
 
