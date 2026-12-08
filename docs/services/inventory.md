@@ -20,7 +20,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `homeassistant` | `homeassistant/home-assistant:2026.9.4` | `proxy` | automação residencial | `https://ha.home.arpa` |
 | `esphome` | `ghcr.io/esphome/esphome:2026.9.1` | `proxy` | device builder (firmware ESP) | `https://esphome.home.arpa` |
 | `mosquitto` | `eclipse-mosquitto:2.1.2-alpine` | `automation` | broker MQTT (somente interno) | — (sem URL) |
-| `painel-traefik` | `nginx` | `proxy` | UI de status do Traefik | `https://traefik.home.arpa/status` (via `painel-traefik`) |
+| `painel-traefik` | `nginx` (digest fixado) | `proxy` | UI de status do Traefik | `https://traefik.home.arpa/status` (via `painel-traefik`) |
 | `dooria-postgres` | `postgres:16-alpine` (digest fixado) | `dooria-net` | banco do DoorIA (Drizzle) | — (interno) |
 | `dooria-app` | `dooria-app:homolog` (build local) | `dooria-net` + `proxy` | app/painel do porteiro | `https://portaria.home.arpa` |
 | `dooria-asterisk` | `andrius/asterisk:20-alpine` (digest fixado) | `dooria-net` | SIP/PJSIP (ramais, totem) | IP interno (SIP `5060/udp` na LAN) |

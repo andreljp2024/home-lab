@@ -51,7 +51,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 |------|--------|-----------|-------------|--------|
 | traefik | `traefik:v3.7.13@sha256:24841fe2…` (3.7.13) | proxy / .2 | 80, 443 | ATIVO |
 | pihole | `pihole/pihole@sha256:5b9c8cf5…` (v6.4.3, pinado) | proxy / .6 | 53/tcp+udp | ATIVO |
-| painel-traefik | `nginx` | proxy / dinâmico | via Traefik | ATIVO |
+| painel-traefik | `nginx` (digest fixado) | proxy / dinâmico | via Traefik | ATIVO |
 | homeassistant | `homeassistant/home-assistant:2026.9.4` | proxy .8; automation .2 | via Traefik | ATIVO |
 | mosquitto | `eclipse-mosquitto:2.1.2-alpine` | automation / .3 | — (interna) | ATIVO |
 | esphome | `ghcr.io/esphome/esphome:2026.9.1` | proxy / .3 | via Traefik | ATIVO |

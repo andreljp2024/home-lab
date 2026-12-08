@@ -1,4 +1,4 @@
-# docs/ — Documentação estruturada (Etapa 30.1)
+# docs/ — Documentação estruturada
 
 Índice da documentação organizada deste repositório. Docs legadas (planas na
 raiz) continuam válidas e apontadas pelo `README.md`.
