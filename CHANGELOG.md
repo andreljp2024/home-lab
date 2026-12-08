@@ -4,6 +4,25 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Publicado] — 2026-12-08 — `main` consolidada (fast-forward) + validação
+
+- **Repo:** `main` estava 70 commits atrás de `feat/dooria-integration`
+  (ancestral direto, sem divergência). `main` foi avançada por **fast-forward**
+  até `feat/dooria-integration` e publicada em `origin`, alinhando o
+  repositório remoto ao estado real e validado do host. O trabalho continua na
+  branch `feat/dooria-integration` (mesmo commit). Reversão, se necessário:
+  `git push --force origin dfd1bb9:main`.
+- **Validação (2026-12-08):** **18/18** containers `healthy`; `docker compose
+  config -q` **OK** nos 12 stacks; `bash -n` **OK** em todos os scripts;
+  `systemd-analyze verify` **OK** em todas as units versionadas; rotas via
+  Traefik **OK** (`nasnet/health` 200, `mikrodash/healthz` 200, `nvr/api/health`
+  200, `pihole/` 301→`/admin/`, `home` 401 e `ha`/`uptime` 302 como esperado);
+  `health-check.sh` só com o **WARN crônico de CPU** (kiosk/grade), restante OK
+  (SMART SSD/HDD, restic, snapshots LightNVR/MikroDash).
+- **Fora deste item:** o **reboot pendente** (kernel `6.12.121`) permanece ação
+  manual em janela controlada (derruba a sessão SSH) — não executado aqui.
+- **Docs:** `CHANGELOG.md`.
+
 ## [Documentado] — 2026-12-08 — Consolidação da documentação e do repositório
 
 - **Objetivo:** alinhar os índices de documentação ao estado real do host
