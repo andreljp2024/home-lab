@@ -2,8 +2,8 @@
 
 Guia operacional para agentes (opencode ou outro) que trabalham neste
 repositório. Raiz do projeto: **`/opt/docker`**. O sistema é um Home Server
-`homelab` (Debian 13, host físico único) que roda **18 containers Docker**
-(14 base + 4 do stack **DoorIA** em homologação, `stacks/dooria/`).
+`homelab` (Debian 13, host físico único) que roda **19 containers Docker**
+(15 base + 4 do stack **DoorIA** em homologação, `stacks/dooria/`).
 O **MikroDash** (`stacks/management/mikrodash/`) é o serviço de gestão de
 RouterOS 7, implantado em 2026-11-13; três RBs gerenciados (leitura e escrita
 de configuração; `RB-Sevila` ativo, `RB-Anjo` e `RB-SFO-Enlace` secundários)
@@ -67,7 +67,7 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 2. Faça backup/rollback do que será tocado (ex.: `/root/<servico>-upgrade-<data>/`).
 3. Validar sintaxe: `docker compose config` no stack afetado.
 4. Aplicar (`docker compose up -d` / `docker restart`) e validar:
-   - `docker ps` → **18/18 `healthy`** (14 base + 4 DoorIA);
+   - `docker ps` → **19/19 `healthy`** (15 base + 4 DoorIA);
    - `docker logs <container> --since 5m` (procurar `error`);
    - rotas via Traefik (`curl -sk --resolve nome:443:127.0.0.1 https://nome/`).
 5. Rodar `/opt/docker/monitoring/health-check.sh` e conferir

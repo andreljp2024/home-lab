@@ -4,6 +4,40 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Adicionado] — 2026-12-08 — Cloudreve (`drive.home.arpa`) + snapshot SQLite
+
+- **Serviço:** stack `stacks/cloudreve/` com `cloudreve/cloudreve:4.19.1`
+  fixada por digest (`5c6c5baf…ea2`), **SQLite** (sem Redis), rede `proxy`,
+  **sem portas publicadas**; acesso `https://drive.home.arpa` via Traefik
+  (`websecure`, TLS do CA local, `secure-headers`/`default-headers`, sem
+  `basicAuth`). Hardening `no-new-privileges` + `cap_drop: ALL`; dados em
+  `/opt/docker/data/cloudreve` (700). ADR-033.
+- **Backup:** `scripts/cloudreve-db-snapshot.sh` (SQLite Online Backup API,
+  `quick_check`/`integrity_check`, retenção 7) + units
+  `systemd/cloudreve-db-snapshot.{service,timer}` (diário 05:35). Restic passa a
+  incluir `/var/backups/cloudreve` e exclui o DB ativo; `uploads/` segue no
+  restic.
+- **DNS:** `host-record=drive.home.arpa,192.168.18.254` em
+  `data/pihole/dnsmasq/99-local.conf` e em `dns.hosts` do `pihole.toml`
+  (Pi-hole reiniciado; `dig` validado).
+- **Docs:** `docs/services/cloudreve/{README,INSTALL,OPERATIONS,SECURITY,
+  BACKUP-RESTORE,AUDIT-REPORT}.md`; `docs/README.md`,
+  `README-DOCUMENTATION.md`, `INVENTORY.md`, `docs/services/inventory.md`,
+  `config/management/homepage/services.yaml` (grupo "Arquivos").
+- **Monitoramento:** `health-check.sh` inclui `cloudreve` (WARN) e checagem
+  HTTP de `drive.home.arpa`.
+
+## [Corrigido] — 2026-12-08 — contagem de containers 18 → 19
+
+- Cloudreve elevou o total para **19** (15 base + 4 DoorIA). Atualizados:
+  `scripts/audit-pos-reboot.sh` (`EXPECTED_CONTAINERS` 19),
+  `AGENTS.md`, `README.md`, `INVENTORY.md`, `HOME-SERVER.md`, `SECURITY.md`,
+  `SERVICES.md`, `RECOVERY.md`, `REBUILD.md`, `RESILIENCE.md`,
+  `FAILURE-SCENARIOS.md`, `INCIDENT-CHECKLIST.md`,
+  `MAINTENANCE-CHECKLIST.md`, `REBOOT-CHECKLIST.md`, `docs/README.md` e
+  `docs/services/inventory.md`. Históricos (CHANGELOG, ADRs anteriores,
+  `docs/stages/`) preservados.
+
 ## [Versionado] — 2026-12-08 — units operacionais + `/opt/scripts` no repo
 
 - **Units:** `systemd/` passa a versionar, além das de backup/snapshot e

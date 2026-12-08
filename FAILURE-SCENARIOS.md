@@ -9,7 +9,7 @@ Matriz preenchida **somente com evidências reais** dos testes da Etapa 24
 |---------------------------|----------|-------------|-------------------|---------|
 | Container parado          | `container_esphome`/`service_esphome` CRITICAL via health-check (timer 5 min) | `docker start` (automático se `restart: unless-stopped`) | Sim | Sim — ESPHome CRIT→RECOVERED em ~35 s |
 | Docker reiniciado         | Saude do daemon; alertas de container | Daemon volta em ~8 s; containers preservados pelo containerd | Sim | Sim |
-| Servidor reiniciado       | `system_reboot` WARNING (novo `boot_id`) | `restart: unless-stopped` sobe 18/18 (14 base + 4 DoorIA) | Sim | Sim — boot ~36 s, completo em ~2–3 min |
+| Servidor reiniciado       | `system_reboot` WARNING (novo `boot_id`) | `restart: unless-stopped` sobe 19/19 (15 base + 4 DoorIA) | Sim | Sim — boot ~36 s, completo em ~2–3 min |
 | DNS indisponível          | Serviço `pihole`; consultas falham | `docker restart pihole`; conferir 53/tcp+udp | Sim (config) | Sim (verificado funcional pós-reboot) |
 | Traefik indisponível      | Container `traefik` unhealthy / rotas 502 | `docker restart traefik` | Sim | Sim (rotas 200/302/401) |
 | LightNVR reiniciado       | `container_lightnvr`, `service_lightnvr`, `nvr_cam_*` | `docker restart lightnvr` (~7 s) | Sim | Sim — +9 arquivos em 75 s, no HDD |

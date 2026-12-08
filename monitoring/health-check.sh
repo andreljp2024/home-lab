@@ -38,7 +38,7 @@ LOAD_CRIT_FACTOR=200                  # load5 > 2.0 x threads
 TEMP_WARN=85; TEMP_CRIT=95            # temperatura maxima (C)
 CONTAINERS_CRIT="traefik painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage uptime-kuma mikrodash nasnet-panel nasnet-proxy-sevila nasnet-proxy-anjo nasnet-proxy-sfo"
 # DoorIA em homologacao (ADR-027): monitorado, mas WARN (nao pagina) ate o go-live.
-CONTAINERS_WARN="dooria-postgres dooria-app dooria-asterisk dooria-go2rtc"
+CONTAINERS_WARN="dooria-postgres dooria-app dooria-asterisk dooria-go2rtc cloudreve"
 # ---------------------------------------------------------------------------
 
 WORST=0
@@ -360,6 +360,7 @@ http_check esphome esphome.home.arpa / 200401
 http_check uptime  uptime.home.arpa  / 200302
 http_check mikrodash mikrodash.home.arpa /healthz 200
 http_check nasnet  nasnet.home.arpa  /health 200
+http_check cloudreve drive.home.arpa / 200302
 http_check home    home.home.arpa    / 200401
 http_check pihole  pihole.home.arpa  / 200301403302
 http_check portaria portaria.home.arpa / 200 WARN

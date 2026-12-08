@@ -27,6 +27,8 @@ RET_MONTHLY=3      # manter 3 backups mensais
 #                          (stacks/dooria/scripts/db-snapshot.sh);
 # /var/backups/mikrodash = snapshots consistentes do SQLite do MikroDash
 #                          (scripts/mikrodash-db-snapshot.sh);
+# /var/backups/cloudreve = snapshots consistentes do SQLite do Cloudreve
+#                          (scripts/cloudreve-db-snapshot.sh);
 # os bancos ATIVOS nao sao fonte (excluidos abaixo).
 RESTIC_SOURCES=(
   /opt/docker
@@ -35,6 +37,7 @@ RESTIC_SOURCES=(
   /var/backups/lightnvr
   /var/backups/dooria
   /var/backups/mikrodash
+  /var/backups/cloudreve
   /etc/cron.d
   /etc/systemd/system/homelab-health.timer
   /etc/systemd/system/homelab-health.service
@@ -67,6 +70,11 @@ RESTIC_EXCLUDES=(
   '/opt/docker/data/management/mikrodash/mikrodash.db'
   '/opt/docker/data/management/mikrodash/mikrodash.db-wal'
   '/opt/docker/data/management/mikrodash/mikrodash.db-shm'
+  # Cloudreve: o SQLite ATIVO fica em voo; a fonte e o snapshot consistente em
+  # /var/backups/cloudreve. uploads/ continua sendo fonte (dados do usuario).
+  '/opt/docker/data/cloudreve/cloudreve.db'
+  '/opt/docker/data/cloudreve/cloudreve.db-wal'
+  '/opt/docker/data/cloudreve/cloudreve.db-shm'
   # Nasnet Panel: cache SQLite por RB, regeneravel e gravado em voo (WAL);
   # a fonte de verdade e o RouterOS. Config/compose seguem no /opt/docker.
   '/opt/docker/data/management/nasnet-panel/*.db'

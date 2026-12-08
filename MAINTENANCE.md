@@ -9,7 +9,7 @@ desconhecido. Upgrade de distribuição (Debian 13 → 14) **não** faz parte de
 | Componente | Versão/tag atual | Observação |
 |------------|------------------|------------|
 | Debian | 13 (trixie) 13.8 | |
-| Kernel | `6.12.116+deb13-amd64` em uso; `6.12.121` instalado | **reboot pendente** |
+| Kernel | `6.12.121+deb13-amd64` em uso | sem reboot pendente |
 | Docker Engine | 29.9.3 (repo oficial download.docker.com) | |
 | Docker Compose | v5.7.1 (plugin) | |
 | containerd.io | 2.4.2 | |

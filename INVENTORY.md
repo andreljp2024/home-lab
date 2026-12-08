@@ -22,7 +22,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | Item | Valor |
 |------|-------|
 | SO | Debian GNU/Linux 13 (trixie) 13.8 |
-| Kernel | `6.12.116+deb13-amd64` em uso; `6.12.121` instalado (**reboot pendente**) |
+| Kernel | `6.12.121+deb13-amd64` em uso (atualizado; **sem reboot pendente**) |
 | Hostname / FQDN | `homelab` / `homelab.home.arpa` |
 | IP / Gateway | `192.168.18.254/24` **fixo** (`inet static`) / `192.168.18.1` |
 | DNS host | `94.140.14.14`, `94.140.15.15` (ifupdown `post-up`) |
@@ -45,7 +45,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | Logging | `json-file` (10m × 3) |
 | Redes | `proxy` 172.18.0.0/16; `automation` 172.19.0.0/16; `dooria-net` 172.28.0.0/24 (DoorIA); `nasnet-routers` 172.31.0.0/24 (Nasnet) |
 
-## Containers (18/18)
+## Containers (19/19)
 
 | Nome | Imagem | Rede / IP | Portas host | Status |
 |------|--------|-----------|-------------|--------|
@@ -63,6 +63,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | nasnet-proxy-anjo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .12 | — (interna) | ATIVO |
 | nasnet-proxy-sfo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .13 | — (interna) | ATIVO |
 | lightnvr | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2, pinado) | proxy / .7 | 8556/tcp+udp (WebRTC) | ATIVO |
+| cloudreve | `cloudreve/cloudreve@sha256:5c6c5baf…` (4.19.1, pinado) | proxy / dinâmico | via Traefik | ATIVO |
 | dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (homolog) |
 | dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (homolog) |
 | dooria-asterisk | `andrius/asterisk:20-alpine@sha256:6a016b13…` (pinado) | dooria-net | 5060/udp, 10000-10100/udp, 8089/tcp | ATIVO |
@@ -72,7 +73,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 > `stacks/dooria/`, perfil **homologação**). Detalhes em §32 de
 > `HOME-SERVER.md`, ADR-027 e `stacks/dooria/README.md`.
 
-> **Hardening:** todos os 18 usam `no-new-privileges:true` e `cap_drop: ALL`
+> **Hardening:** todos os 19 usam `no-new-privileges:true` e `cap_drop: ALL`
 > com `cap_add` mínimas por serviço (DoorIA desde 2026-10-09; ver ADR-027 e
 > `SECURITY.md`).
 

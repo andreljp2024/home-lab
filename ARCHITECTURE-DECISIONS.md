@@ -918,6 +918,47 @@ Descartada · Adiada.
   `8729` não são afetados. Detalhes em
   `stacks/management/nasnet-panel/README.md`.
 
+## ADR-033 — Cloudreve (armazenamento em nuvem pessoal) com SQLite, sem portas publicadas
+
+- **Contexto:** havia demanda por armazenamento/compartilhamento de arquivos
+  próprio (`drive.home.arpa`). O host é um i3 com 8 GB e load alto; o SSD raiz
+  tinha ~58 G livres. O HD USB de 1 TB é **exclusivo do LightNVR** (não pode ser
+  usado). O Compose oficial do Cloudreve publica `5212/6888`, usa
+  `POSTGRES_HOST_AUTH_METHOD=trust` e `redis:latest` — incompatível com as
+  regras de ouro.
+- **Decisão (2026-12-08):** implantar `cloudreve` em `stacks/cloudreve/` com:
+  imagem `cloudreve/cloudreve:4.19.1` fixada por digest
+  (`sha256:5c6c5baf…ea2`); **SQLite embutido** e **sem Redis** (baixa
+  concorrência, zero RAM extra, sem `trust`); rede `proxy` e **nenhuma porta
+  publicada** (acesso só via Traefik, `Host(\`drive.home.arpa\`)`, `websecure`,
+  TLS do CA local); middlewares `secure-headers@file,default-headers@file`
+  **sem** `basicAuth` (a auth é a do Cloudreve, necessária a
+  compartilhamentos/WebDAV); bind `/opt/docker/data/cloudreve` (700) →
+  `/cloudreve/data`; `no-new-privileges` + `cap_drop: ALL`; cota inicial
+  sugerida **10 GB**. DNS: `host-record=drive.home.arpa,192.168.18.254`
+  (exige entrada explícita — sem wildcard). Backup: snapshot SQLite consistente
+  (`scripts/cloudreve-db-snapshot.sh`, timer 05:35, retenção 7) consumido pelo
+  restic (05:37), com `uploads/` também no restic. Firewall, `fstab`/LUKS/LVM e
+  o HD do NVR **intocados**.
+- **Alternativas:** (a) Compose oficial — rejeitado (trust, `redis:latest`,
+  portas publicadas); (b) reusar `dooria-postgres` — rejeitado (quebra de
+  isolamento/credenciais); (c) Postgres/Redis dedicados — rejeitado por ora
+  (RAM apertada; migrar só se a concorrência exigir); (d) usar o HD de 1 TB —
+  proibido (reservado ao LightNVR); (e) `basicAuth` no Traefik — rejeitado
+  (quebraria compartilhamentos/WebDAV).
+- **Consequências:** +1 container (**19/19** no total: 15 base + 4 DoorIA);
+  ~135 MiB RAM em repouso; nova entrada DNS e novo timer de snapshot; dados no
+  SSD sob cota. A imagem oficial roda como **root** no container — mitigado por
+  `cap_drop: ALL`, `no-new-privileges` e ausência de portas de host.
+- **Validação:** `compose config` OK; container `healthy`; `docker port` vazio;
+  HTTPS `drive.home.arpa` 200 (via `--resolve`), HTTP→301, HSTS; `dig` via
+  Pi-hole → `192.168.18.254`; snapshot SQLite `quick/integrity=ok`; timer
+  `enabled/active`; `health-check` integrado (container WARN + HTTP).
+- **Rollback:** `docker compose -f stacks/cloudreve/compose.yaml down`
+  (preserva `data/cloudreve/`); remover `host-record` do Pi-hole e as entradas
+  de inventário/Homepage/monitoramento. Detalhes em
+  `docs/services/cloudreve/`.
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).

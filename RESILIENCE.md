@@ -51,7 +51,7 @@ redundância que não existe. Legenda: **SPOF** (ponto único de falha),
 | Swap usado | 256 KiB | 0 |
 | SSD `/` | 8,6 G / 9% | 8,6 G / 9% |
 | HDD `/opt/lightnvr-recordings` | 44 G / 6% | 45 G / 6% |
-| Docker | active, 8/8 healthy *(na data do teste; hoje 18/18 — 14 base + 4 DoorIA)* | active, 8/8 healthy *(na data do teste; hoje 18/18 — 14 base + 4 DoorIA)* |
+| Docker | active, 8/8 healthy *(na data do teste; hoje 19/19 — 15 base + 4 DoorIA)* | active, 8/8 healthy *(na data do teste; hoje 19/19 — 15 base + 4 DoorIA)* |
 | Containers | 6 | 6 |
 | Unidades falhas | 0 | 0 |
 | IP / gateway | 192.168.18.254 / .1 | idênticos |

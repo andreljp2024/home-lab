@@ -18,6 +18,8 @@ nenhum secret**.
 | `mikrodash-db-snapshot.timer` | `/etc/systemd/system/mikrodash-db-snapshot.timer` |
 | `dooria-db-snapshot.service` | `/etc/systemd/system/dooria-db-snapshot.service` |
 | `dooria-db-snapshot.timer` | `/etc/systemd/system/dooria-db-snapshot.timer` |
+| `cloudreve-db-snapshot.service` | `/etc/systemd/system/cloudreve-db-snapshot.service` |
+| `cloudreve-db-snapshot.timer` | `/etc/systemd/system/cloudreve-db-snapshot.timer` |
 | `audit-pos-reboot.service` | `/etc/systemd/system/audit-pos-reboot.service` |
 | `homelab-firewall.service` | `/etc/systemd/system/homelab-firewall.service` |
 | `homelab-health.service` | `/etc/systemd/system/homelab-health.service` |
@@ -37,6 +39,8 @@ install -m 644 systemd/mikrodash-db-snapshot.service /etc/systemd/system/
 install -m 644 systemd/mikrodash-db-snapshot.timer  /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.service /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.timer  /etc/systemd/system/
+install -m 644 systemd/cloudreve-db-snapshot.service /etc/systemd/system/
+install -m 644 systemd/cloudreve-db-snapshot.timer  /etc/systemd/system/
 install -m 644 systemd/audit-pos-reboot.service /etc/systemd/system/
 install -m 644 systemd/homelab-firewall.service /etc/systemd/system/
 install -m 644 systemd/homelab-health.service /etc/systemd/system/
@@ -47,20 +51,23 @@ install -m 644 systemd/postboot-validate.service /etc/systemd/system/
 # dirs/arquivo exigidos pelo sandbox (ReadWritePaths) — precisam existir ANTES:
 install -d -m 700 /var/backups/mikrodash
 install -d -m 700 /var/backups/dooria
+install -d -m 700 /var/backups/cloudreve
 install -m 600 /dev/null /var/log/mikrodash-db-snapshot.log
 install -m 600 /dev/null /var/log/dooria-db-snapshot.log
+install -m 600 /dev/null /var/log/cloudreve-db-snapshot.log
 systemctl daemon-reload
 systemctl enable --now backup-restic.timer
 systemctl enable --now lightnvr-db-snapshot.timer
 systemctl enable --now mikrodash-db-snapshot.timer
 systemctl enable --now dooria-db-snapshot.timer
+systemctl enable --now cloudreve-db-snapshot.timer
 # operacionais do host (Etapa 16/18/23 + validação de boot)
 systemctl enable homelab-firewall.service
 systemctl enable --now homelab-health.timer
 systemctl enable --now lightnvr-storage-guard.timer
 systemctl enable postboot-validate.service
 systemctl enable audit-pos-reboot.service
-systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer mikrodash-db-snapshot.timer dooria-db-snapshot.timer homelab-health.timer lightnvr-storage-guard.timer
+systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer mikrodash-db-snapshot.timer dooria-db-snapshot.timer cloudreve-db-snapshot.timer homelab-health.timer lightnvr-storage-guard.timer
 ```
 
 > A service depende de `/opt/docker/scripts/backup-restic.sh` (versionado em
@@ -86,6 +93,13 @@ systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer mikrodash-d
 > consistente do Postgres do DoorIA) e é **fonte** do `backup-restic.service`
 > (o data dir ativo `/opt/docker/data/dooria/postgres/` é **excluído**). Requer
 > `/var/backups/dooria` (700) e o log pré-criados — ver `stacks/dooria/README.md`.
+>
+> A service `cloudreve-db-snapshot` depende de
+> `/opt/docker/scripts/cloudreve-db-snapshot.sh` (SQLite Online Backup API do
+> `cloudreve.db`, `quick_check`/`integrity_check`, retenção 7) e é **fonte** do
+> `backup-restic.service`; o banco ativo/`-wal`/`-shm` é **excluído**, enquanto
+> `uploads/` continua no restic. Requer `/var/backups/cloudreve` (700) e o log
+> pré-criados — ver `docs/services/cloudreve/BACKUP-RESTORE.md`.
 
 ## Verificar sincronia host ↔ repo
 
@@ -98,6 +112,8 @@ diff -q /etc/systemd/system/mikrodash-db-snapshot.service systemd/mikrodash-db-s
 diff -q /etc/systemd/system/mikrodash-db-snapshot.timer  systemd/mikrodash-db-snapshot.timer
 diff -q /etc/systemd/system/dooria-db-snapshot.service systemd/dooria-db-snapshot.service
 diff -q /etc/systemd/system/dooria-db-snapshot.timer  systemd/dooria-db-snapshot.timer
+diff -q /etc/systemd/system/cloudreve-db-snapshot.service systemd/cloudreve-db-snapshot.service
+diff -q /etc/systemd/system/cloudreve-db-snapshot.timer  systemd/cloudreve-db-snapshot.timer
 diff -q /etc/systemd/system/audit-pos-reboot.service  systemd/audit-pos-reboot.service
 diff -q /etc/systemd/system/homelab-firewall.service  systemd/homelab-firewall.service
 diff -q /etc/systemd/system/homelab-health.service    systemd/homelab-health.service

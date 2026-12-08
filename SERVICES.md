@@ -116,7 +116,7 @@ Portainer, Cockpit (Etapa 16 §30).
   pela aplicação; mitigado com `:ro`, `cap_drop: ALL`, LAN + BasicAuth.
 - Verificação: `401` sem credencial e `200` com credencial;
   `/api/docker/statuses?server=homelab` (status dos containers em execução —
-  18 com o stack DoorIA em homologação, o MikroDash e o Nasnet Panel).
+  19 com o stack DoorIA em homologação, o MikroDash, o Nasnet Panel e o Cloudreve).
 
 ## Uptime Kuma
 

@@ -26,11 +26,11 @@ apenas via **LAN** (sem exposição à WAN).
 
 ## Sistema operacional
 
-- **Debian GNU/Linux 13 (trixie)** — kernel `6.12.116+deb13-amd64` (6.12.121 instalado, reboot pendente)
+- **Debian GNU/Linux 13 (trixie)** — kernel `6.12.121+deb13-amd64` (atualizado; sem reboot pendente)
 
 ## Infraestrutura
 
-Composição real encontrada no ambiente (18 containers Docker, 7 redes):
+Composição real encontrada no ambiente (19 containers Docker, 7 redes):
 
 ```text
 Debian 13 (homelab, 192.168.18.254)
@@ -45,6 +45,7 @@ Debian 13 (homelab, 192.168.18.254)
        ├── Uptime Kuma    monitoramento de serviços
        ├── MikroDash      gestão/monitoramento de RouterOS 7 (mikrodash.home.arpa)
        ├── Nasnet Panel   consulta RouterOS 7 read-only (nasnet.home.arpa)
+       ├── Cloudreve      armazenamento em nuvem pessoal (drive.home.arpa)
        ├── painel-traefik UI de status do Traefik (nginx)
        └── DoorIA (homologação) — porteiro/interfone IP (4 containers:
                     dooria-postgres, dooria-app, dooria-asterisk, dooria-go2rtc)
@@ -58,11 +59,13 @@ timers e crons de backup. Ver `SERVICES.md` / `INVENTORY.md`.
 
 Base estável: **Etapa 31.7** concluída (endurecimento da validação do snapshot
 do LightNVR). O backup **local** cifrado (restic) e os snapshots consistentes
-dos bancos (LightNVR, MikroDash, DoorIA) estão ativos; o destino **off-site
-continua bloqueado (A1)** por falta de credenciais/destino reais. A gestão de
-RouterOS 7 roda em dois painéis (MikroDash e Nasnet Panel, ADR-031/032) e o
-**DoorIA** segue em homologação (SIP do XPE pendente para go-live). Há um
-**reboot pendente** para o kernel `6.12.121`.
+dos bancos (LightNVR, MikroDash, DoorIA, Cloudreve) estão ativos; o destino
+**off-site continua bloqueado (A1)** por falta de credenciais/destino reais. A
+gestão de RouterOS 7 roda em dois painéis (MikroDash e Nasnet Panel,
+ADR-031/032), o **Cloudreve** (`drive.home.arpa`, ADR-033) foi implantado em
+2026-12-08 com SQLite e backup consistente, e o **DoorIA** segue em homologação
+(SIP do XPE pendente para go-live). O reboot para o kernel `6.12.121` foi
+**concluído** (kernel em uso: `6.12.121`).
 
 ## Próximos objetivos
 
@@ -73,7 +76,7 @@ Ver **`ROADMAP.md`**.
 # Home Server `homelab` — Documentação da Infraestrutura
 
 Atualizado: 2026-12-08
-Host: Debian 13 (trixie) — kernel 6.12.116+deb13-amd64 (6.12.121 pendente) — x86_64
+Host: Debian 13 (trixie) — kernel 6.12.121+deb13-amd64 (sem reboot pendente) — x86_64
 
 ## Visão geral
 

@@ -50,8 +50,7 @@ alta capacidade.
 ## 3. Sistema operacional
 
 - Distribuição: Debian GNU/Linux 13 (trixie), `DEBIAN_VERSION_FULL=13.8`.
-- Kernel: `6.12.116+deb13-amd64` em uso; `6.12.121` instalado (**reboot
-  pendente**).
+- Kernel: `6.12.121+deb13-amd64` em uso (atualizado; **sem reboot pendente**).
 - Hostname: `homelab`; FQDN `homelab.home.arpa`.
 - Filesystem: ext4 sobre LVM sobre LUKS.
 - Arranjo de disco: SSD de sistema → partição 5 LUKS (`homelab-vg`; mapper `sda5_crypt`, nome histórico) → LVM
@@ -466,7 +465,7 @@ UUID do HDD: `204f585b-3f1d-4a77-b7fc-796ca8b1792c` (montado por UUID,
 - IPs de container são **dinâmicos** (Docker reatribui na ordem de criação ao
   recriar); referenciar serviços sempre pelos **nomes**, nunca pelos IPs.
 - Stacks em `/opt/docker/stacks/`; política de restart
-  `unless-stopped` em todos os 18 containers (14 base + 4 DoorIA).
+  `unless-stopped` em todos os 19 containers (15 base + 4 DoorIA).
 - Comandos: `docker ps`, `docker compose ls`, `docker stats`,
   `docker logs <c>`, `docker restart <c>`, `docker inspect <c>`.
 
@@ -531,7 +530,7 @@ Somente o necessário para o Home Server:
 - Logs/estado: `/opt/docker/data/monitoring/` (`active-conditions.tsv`,
   `logs/alerts.log`, `logs/events.jsonl`, `logs/lightnvr-guard.log`).
   - Indicadores verificados: CPU/load, RAM disponível, swap, SSD, HDD,
-    temperatura, Docker/containers (18), DNS (`*.home.arpa` + aliases
+    temperatura, Docker/containers (19), DNS (`*.home.arpa` + aliases
     `.homelab.local`), rede, serviços HTTP via Traefik, LightNVR e câmeras.
 - **Uptime Kuma** (Etapa 28): camada **visual** de disponibilidade em
   `uptime.home.arpa` (8 monitores, inclui MikroDash e Nasnet Panel), complementar a este monitoramento —
@@ -619,7 +618,7 @@ Não apresentar este equipamento como servidor de alta capacidade.
 ### Comprovado
 - 6 câmeras 1080p30 H.264 contínuas (~4,03 Mbps cada; ~236 GB/dia) com
   6/6 gravando e HDD com folga (≈10% usado: ~82 GB de 916 GB).
-- Reinício/recuperação de Docker, dos 18 containers (14 base + 4 DoorIA) e do servidor (Etapa 24).
+- Reinício/recuperação de Docker, dos 19 containers (15 base + 4 DoorIA) e do servidor (Etapa 24).
 - Conjunto de serviços simultâneos em ~7,6 GiB sem swap significativo.
 
 ### Provável

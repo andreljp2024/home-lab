@@ -1,0 +1,66 @@
+# =========================================================================
+# Cloudreve 4.19.1 — armazenamento e compartilhamento de arquivos
+# (integração Cloudreve; ver docs/services/cloudreve/AUDIT-REPORT.md)
+#
+# Decisões de arquitetura:
+#   - Imagem oficial fixada por tag+digest (multi-arch). NUNCA :latest.
+#   - SQLite embutido (padrão); SEM Redis. Adequado à baixa concorrência e ao
+#     hardware limitado (i3, 8 GB). Migrar para Postgres dedicado só se preciso.
+#   - Rede `proxy`; SEM portas publicadas: acesso exclusivo pelo Traefik
+#     (Host drive.home.arpa, websecure, TLS do CA local *.home.arpa).
+#   - Sem basicAuth: a autenticação é a própria do Cloudreve (login/admin);
+#     basicAuth quebraria compartilhamentos/WebDAV.
+#   - Persistência única em /opt/docker/data/cloudreve (700 root) => /cloudreve/data.
+#   - Hardening: no-new-privileges + cap_drop ALL (escuta em 5212 > 1024).
+#   - NÃO expor 6888 (Aria2/BitTorrent) — fora de escopo.
+# =========================================================================
+services:
+  cloudreve:
+    image: cloudreve/cloudreve:4.19.1@sha256:5c6c5baf7fa5bc6e1bb9a7509c09dde00e80b618d180244eb1d5f7e36b358ea2
+    container_name: cloudreve
+    hostname: cloudreve
+    restart: unless-stopped
+
+    networks:
+      - proxy
+
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/data/cloudreve:/cloudreve/data:rw
+
+    environment:
+      - TZ=America/Fortaleza
+      # Atrás do Traefik (único acesso): registra o IP real do cliente.
+      - CR_CONF_System.ProxyHeader=X-Forwarded-For
+
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.cloudreve.rule: "Host(`drive.home.arpa`)"
+      traefik.http.routers.cloudreve.entrypoints: "websecure"
+      traefik.http.routers.cloudreve.tls: "true"
+      traefik.http.routers.cloudreve.service: "cloudreve"
+      traefik.http.services.cloudreve.loadbalancer.server.port: "5212"
+      traefik.http.routers.cloudreve.middlewares: "secure-headers@file,default-headers@file"
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5212/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true

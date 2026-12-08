@@ -15,7 +15,7 @@ set -uo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 EXPECTED_KERNEL="${EXPECTED_KERNEL:-$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#.*/vmlinuz-##' | sort -V | tail -1)}"
-EXPECTED_CONTAINERS="${EXPECTED_CONTAINERS:-18}"
+EXPECTED_CONTAINERS="${EXPECTED_CONTAINERS:-19}"
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id)
 OUT="/opt/reports/pos-reboot-audit-${BOOT_ID:0:8}.txt"
 NVR=/opt/lightnvr-recordings

@@ -13,7 +13,7 @@ Procedimento genérico de resposta a incidentes. Ordem: conter → diagnosticar
 
 ## 2. Triagem rápida
 
-- [ ] `docker ps --format '{{.Names}}\t{{.Status}}'` — 18/18 esperado (14 base + 4 DoorIA).
+- [ ] `docker ps --format '{{.Names}}\t{{.Status}}'` — 19/19 esperado (15 base + 4 DoorIA).
 - [ ] `systemctl --failed`.
 - [ ] `uptime`; `free -h`; `df -h / /opt/lightnvr-recordings`.
 - [ ] `findmnt /opt/lightnvr-recordings` — HDD montado?
@@ -48,7 +48,7 @@ Procedimento genérico de resposta a incidentes. Ordem: conter → diagnosticar
 
 ## 6. Verificação e encerramento
 
-- [ ] 18/18 containers `healthy` (14 base + 4 DoorIA); HDD montado; DNS resolvendo.
+- [ ] 19/19 containers `healthy` (15 base + 4 DoorIA); HDD montado; DNS resolvendo.
 - [ ] LightNVR gravando novamente (segmento novo em minutos).
 - [ ] `alerts.log` com `[RECOVERED]`; estado normal no `health-current.txt`.
 - [ ] Espaço em disco voltou ao esperado.

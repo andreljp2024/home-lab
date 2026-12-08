@@ -64,6 +64,14 @@
         server: homelab
         container: pihole
 
+- Arquivos:
+    - Cloudreve:
+        icon: mdi-cloud-upload
+        href: https://drive.home.arpa
+        description: Armazenamento em nuvem pessoal
+        server: homelab
+        container: cloudreve
+
 - Automação:
     - Home Assistant:
         icon: home-assistant.png

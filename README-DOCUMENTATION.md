@@ -74,6 +74,7 @@ atualizado ao criar/remover documentos.
 | `docs/services/traefik.md` | Traefik (TLS, middlewares, painel, kiosk) |
 | `docs/services/homepage.md` | Homepage (painel central, kiosk) |
 | `docs/services/uptime-kuma.md` | Uptime Kuma (monitoramento) |
+| `docs/services/cloudreve/README.md` | Cloudreve — armazenamento em nuvem pessoal: arquitetura, operação, segurança e backup |
 | `docs/network/current-network.md` | Topologia de rede real + tabela CFTV |
 | `backups/README.md` | Estrutura de backups |
   | `backups/PLANO-EVOLUCAO.md` | Plano de evolução |

@@ -3,7 +3,7 @@
 Inventário consolidado do estado em operação (Etapa 30.1). Atualização manual
 ao mudar qualquer serviço — nunca confiar no "visto por último".
 
-## Containers (18/18 `healthy`)
+## Containers (19/19 `healthy`)
 
 | Container | Imagem (fixada) | Rede | Função | URL |
 |---|---|---|---|---|
@@ -12,6 +12,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.48.2) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
 | `homepage` | `ghcr.io/gethomepage/homepage:v2.4.0` | `proxy` | painel central | `https://home.home.arpa` |
 | `uptime-kuma` | `louislam/uptime-kuma:2.5.5` | `proxy` | monitor de disponibilidade | `https://uptime.home.arpa` |
+| `cloudreve` | `cloudreve/cloudreve:4.19.1` (digest fixado) | `proxy` | armazenamento em nuvem pessoal (SQLite) | `https://drive.home.arpa` |
 | `mikrodash` | `ghcr.io/secops-7/mikrodash:0.8.82` (digest fixado) | `proxy` | gestão/monitoramento de RouterOS 7 | `https://mikrodash.home.arpa` (auth própria) |
 | `nasnet-panel` | `ghcr.io/nasnet-community/nasnet-panel:1.4.1` (digest fixado) | `proxy` + `nasnet-routers` | painel de consulta RouterOS 7 (read-only) | `https://nasnet.home.arpa` (sem login; allowlist) |
 | `nasnet-proxy-sevila` | `alpine/socat:1.8.1.3` (digest fixado) | `nasnet-routers` | proxy TLS do `RB-Sevila` | — (interna) |
@@ -35,16 +36,16 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 
 ## Componentes do host (fora do Docker)
 
-- **Sistema:** Debian 13 (trixie) 13.8, kernel `6.12.116+deb13-amd64`
-  (6.12.121 instalado, reboot pendente).
+- **Sistema:** Debian 13 (trixie) 13.8, kernel `6.12.121+deb13-amd64`
+  (atualizado; sem reboot pendente).
 - **X11/console:** X.Org 1.21, Fluxbox, Chromium em kiosk (perfil de vídeo
   `extend` do monitor), autologin TTY1.
 - **Firewall:** `homelab-firewall.service` (nftables) + script
   `/opt/docker/scripts/firewall.sh`.
 - **Backups (cron):** HA/Mosquitto 04:23, ESPHome 04:33, Uptime Kuma 04:43,
   sistema 04:53 (`/etc/cron.d/backup-*`).
-- **Snapshots consistentes:** LightNVR 05:29, MikroDash 05:31, DoorIA 05:33;
-  restic local diário 05:37.
+- **Snapshots consistentes:** LightNVR 05:29, MikroDash 05:31, DoorIA 05:33,
+  Cloudreve 05:35; restic local diário 05:37.
 - **Monitoramento:** `monitoring/health-check.sh` por `homelab-health.timer`
   (5 min) + `alert-engine.sh`; guard de storage do NVR
   (`lightnvr-storage-guard.timer`).
@@ -68,6 +69,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `/opt/docker/config/automation/mosquitto` | config do broker |
 | `/opt/docker/data/automation/esphome` | `/config` do ESPHome |
 | `/opt/docker/data/management/mikrodash` | `/data` do MikroDash (`.secret`, `users.json`, `settings.json`, `routers.json`, `mikrodash.db`) |
+| `/opt/docker/data/cloudreve` | `/cloudreve/data` do Cloudreve (`cloudreve.db`, `conf.ini`, `uploads/`) |
 | `/opt/docker/data/management/nasnet-panel` | `/data` do Nasnet (cache SQLite por RB; 700 `65534:65534`) |
 | `/opt/docker/data/dooria/postgres` | dados do Postgres do DoorIA |
 
