@@ -1,7 +1,7 @@
 # systemd/ — Units versionadas (Etapa 31.1)
 
-Representação **declarativa/versionada** das units do `backup-restic` no
-repositório (melhoria arquitetural da Etapa 31.1). As cópias aqui são
+Representação **declarativa/versionada** das units de backup/snapshot no
+repositório (Etapa 31.1; MikroDash desde ADR-031). As cópias aqui são
 byte-a-byte idênticas às units instaladas em `/etc/systemd/system/` — **sem
 nenhum secret**.
 
@@ -13,6 +13,8 @@ nenhum secret**.
 | `backup-restic.timer` | `/etc/systemd/system/backup-restic.timer` |
 | `lightnvr-db-snapshot.service` | `/etc/systemd/system/lightnvr-db-snapshot.service` |
 | `lightnvr-db-snapshot.timer` | `/etc/systemd/system/lightnvr-db-snapshot.timer` |
+| `mikrodash-db-snapshot.service` | `/etc/systemd/system/mikrodash-db-snapshot.service` |
+| `mikrodash-db-snapshot.timer` | `/etc/systemd/system/mikrodash-db-snapshot.timer` |
 | `dooria-db-snapshot.service` | `/etc/systemd/system/dooria-db-snapshot.service` |
 | `dooria-db-snapshot.timer` | `/etc/systemd/system/dooria-db-snapshot.timer` |
 
@@ -23,16 +25,21 @@ install -m 644 systemd/backup-restic.service /etc/systemd/system/
 install -m 644 systemd/backup-restic.timer  /etc/systemd/system/
 install -m 644 systemd/lightnvr-db-snapshot.service /etc/systemd/system/
 install -m 644 systemd/lightnvr-db-snapshot.timer  /etc/systemd/system/
+install -m 644 systemd/mikrodash-db-snapshot.service /etc/systemd/system/
+install -m 644 systemd/mikrodash-db-snapshot.timer  /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.service /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.timer  /etc/systemd/system/
 # dirs/arquivo exigidos pelo sandbox (ReadWritePaths) — precisam existir ANTES:
+install -d -m 700 /var/backups/mikrodash
 install -d -m 700 /var/backups/dooria
+install -m 600 /dev/null /var/log/mikrodash-db-snapshot.log
 install -m 600 /dev/null /var/log/dooria-db-snapshot.log
 systemctl daemon-reload
 systemctl enable --now backup-restic.timer
 systemctl enable --now lightnvr-db-snapshot.timer
+systemctl enable --now mikrodash-db-snapshot.timer
 systemctl enable --now dooria-db-snapshot.timer
-systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer dooria-db-snapshot.timer
+systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer mikrodash-db-snapshot.timer dooria-db-snapshot.timer
 ```
 
 > A service depende de `/opt/docker/scripts/backup-restic.sh` (versionado em
@@ -45,6 +52,13 @@ systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer dooria-db-s
 > `lightnvr.db`) e é **consumida** pelo `backup-restic.service` (que, sem
 > snapshot recente, gera um —**self-heal**, Etapa 31.6 — e só aborta se não
 > conseguir). Ver `docs/stages/031.5-lightnvr-db-backup.md`.
+>
+> A service `mikrodash-db-snapshot` depende de
+> `/opt/docker/scripts/mikrodash-db-snapshot.sh` (SQLite Online Backup API do
+> `mikrodash.db`, `quick_check`/`integrity_check`, retenção 7) e é **fonte** do
+> `backup-restic.service`; o banco ativo/`-wal`/`-shm` é **excluído**. Requer
+> `/var/backups/mikrodash` (700) e o log pré-criados — ver
+> `stacks/management/mikrodash/README.md` e ADR-031.
 >
 > A service `dooria-db-snapshot` depende de
 > `/opt/docker/stacks/dooria/scripts/db-snapshot.sh` (dump `pg_dump -Fc`
@@ -59,6 +73,8 @@ diff -q /etc/systemd/system/backup-restic.service systemd/backup-restic.service
 diff -q /etc/systemd/system/backup-restic.timer  systemd/backup-restic.timer
 diff -q /etc/systemd/system/lightnvr-db-snapshot.service systemd/lightnvr-db-snapshot.service
 diff -q /etc/systemd/system/lightnvr-db-snapshot.timer  systemd/lightnvr-db-snapshot.timer
+diff -q /etc/systemd/system/mikrodash-db-snapshot.service systemd/mikrodash-db-snapshot.service
+diff -q /etc/systemd/system/mikrodash-db-snapshot.timer  systemd/mikrodash-db-snapshot.timer
 diff -q /etc/systemd/system/dooria-db-snapshot.service systemd/dooria-db-snapshot.service
 diff -q /etc/systemd/system/dooria-db-snapshot.timer  systemd/dooria-db-snapshot.timer
 sha256sum /etc/systemd/system/backup-restic.service systemd/backup-restic.service
@@ -91,6 +107,16 @@ sha256sum /etc/systemd/system/backup-restic.service systemd/backup-restic.servic
   `RandomizedDelaySec=60`) — produtor **preemptivo** do fluxo normal; termina
   antes do `backup-restic` (05:37), que **exige** o snapshot recente (≤ 26 h)
   ou **self-heal** (Etapa 31.6).
+- `mikrodash-db-snapshot.service` (ADR-031): `Type=oneshot`,
+  `ProtectSystem=strict`, `NoNewPrivileges`, `ReadOnlyPaths` sobre
+  `/opt/docker/data/management/mikrodash`, escrita restrita a
+  `/var/backups/mikrodash`, `…/monitoring/state`, `/run` e
+  `/var/log/mikrodash-db-snapshot.log`; `flock` via script. Executa
+  `mikrodash-db-snapshot.sh` (backup online, `journal_mode=DELETE`, retenção
+  7, stamp só após sucesso, mínimo 4 KiB no health-check).
+- `mikrodash-db-snapshot.timer`: diário às **05:31** (`Persistent=true`,
+  `RandomizedDelaySec=60`) — entre LightNVR (05:29) e DoorIA/restic. O
+  `backup-restic` consome `/var/backups/mikrodash` às 05:37.
 - `dooria-db-snapshot.service` (ADR-027): `Type=oneshot`, hardening idêntico
   (`ProtectSystem=strict`, `NoNewPrivileges`, escrita restrita a
   `/var/backups/dooria`, `…/monitoring/state`, `/run`,

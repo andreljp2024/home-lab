@@ -7,7 +7,7 @@ ambiente e à decisão de NÃO usar stack pesada (Etapa 19/§36).
 
 - [ ] `cat /opt/reports/health-current.txt` — ver o último resultado.
 - [ ] `tail -n 20 /opt/docker/data/monitoring/logs/alerts.log`.
-- [ ] `docker ps --format '{{.Names}}\t{{.Status}}'` — 13/13 (9 base + 4 DoorIA).
+- [ ] `docker ps --format '{{.Names}}\t{{.Status}}'` — 18/18 (14 base + 4 DoorIA).
 - [ ] `df -h / /opt/lightnvr-recordings`; `findmnt /opt/lightnvr-recordings`.
 - [ ] Confirmar timers ativos:
       `systemctl is-active homelab-health.timer lightnvr-storage-guard.timer`.
@@ -17,10 +17,13 @@ ambiente e à decisão de NÃO usar stack pesada (Etapa 19/§36).
 - [ ] `docker stats --no-stream` — CPU/RAM por container.
 - [ ] `free -h` e `uptime` — swap e load.
 - [ ] Espaço do HDD do NVR (`df -h /opt/lightnvr-recordings`) e nº de
-      gravações recentes (6 câmeras ativas).
+      gravações recentes (12 câmeras ativas; 11 com tile).
 - [ ] `journalctl -p err --since '7 days ago' | tail -n 50`.
 - [ ] `docker logs --since 168h lightnvr 2>&1 | grep -i error | tail` —
       conferir erros `MP4Writer` (pré-existentes; investigar se aumentarem).
+- [ ] Áudio da `cam-108`: `ffprobe` do segmento mais recente deve mostrar
+      `aac,16000,1`; no Live View o áudio inicia mudo e é ativado no menu do
+      tile (um tile por vez).
 - [ ] Verificar backups recentes em `/opt/docker/backups/` e cron
       (`/etc/cron.d/backup-*`).
 

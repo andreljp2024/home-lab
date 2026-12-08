@@ -22,9 +22,11 @@ RET_WEEKLY=4       # manter 4 backups semanais
 RET_MONTHLY=3      # manter 3 backups mensais
 
 # --- fontes (categorias B: criticas e nao reproduziveis pelo Git) -----------
-# /var/backups/lightnvr = snapshots consistentes do LightNVR (Etapa 31.5);
-# /var/backups/dooria   = snapshots consistentes do Postgres do DoorIA
-#                         (stacks/dooria/scripts/db-snapshot.sh);
+# /var/backups/lightnvr  = snapshots consistentes do LightNVR (Etapa 31.5);
+# /var/backups/dooria    = snapshots consistentes do Postgres do DoorIA
+#                          (stacks/dooria/scripts/db-snapshot.sh);
+# /var/backups/mikrodash = snapshots consistentes do SQLite do MikroDash
+#                          (scripts/mikrodash-db-snapshot.sh);
 # os bancos ATIVOS nao sao fonte (excluidos abaixo).
 RESTIC_SOURCES=(
   /opt/docker
@@ -32,6 +34,7 @@ RESTIC_SOURCES=(
   /opt/reports
   /var/backups/lightnvr
   /var/backups/dooria
+  /var/backups/mikrodash
   /etc/cron.d
   /etc/systemd/system/homelab-health.timer
   /etc/systemd/system/homelab-health.service
@@ -61,6 +64,14 @@ RESTIC_EXCLUDES=(
   '/opt/docker/data/lightnvr/var-lib/lightnvr/www/'
   '/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/'
   '/opt/docker/data/dooria/postgres/'
+  '/opt/docker/data/management/mikrodash/mikrodash.db'
+  '/opt/docker/data/management/mikrodash/mikrodash.db-wal'
+  '/opt/docker/data/management/mikrodash/mikrodash.db-shm'
+  # Nasnet Panel: cache SQLite por RB, regeneravel e gravado em voo (WAL);
+  # a fonte de verdade e o RouterOS. Config/compose seguem no /opt/docker.
+  '/opt/docker/data/management/nasnet-panel/*.db'
+  '/opt/docker/data/management/nasnet-panel/*.db-wal'
+  '/opt/docker/data/management/nasnet-panel/*.db-shm'
   '/opt/docker/data/management/uptime-kuma/error.log'
   '*.bak-*'
   '*.backups'

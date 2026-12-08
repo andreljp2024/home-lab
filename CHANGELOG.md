@@ -4,6 +4,1442 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Documentado] — 2026-12-08 — Consolidação da documentação e do repositório
+
+- **Objetivo:** alinhar os índices de documentação ao estado real do host
+  (**18 containers**: 14 base + 4 do DoorIA) e versionar os artefatos de gestão
+  que ainda estavam fora do Git (MikroDash, Nasnet Panel, scripts de
+  auditoria/snapshot, units systemd e rotas Traefik).
+- **Índice:** `README-DOCUMENTATION.md` passa a listar
+  `stacks/dooria/FIELD-CHECKLIST.md`,
+  `stacks/management/mikrodash/ROUTEROS-FIRST-RB.md`, `regen-patches.sh` e os
+  scripts do host (`audit-pos-reboot.sh`, `mikrodash-db-snapshot.sh`,
+  `mikrodash-observe-24h.sh`). `docs/README.md` corrige a contagem de
+  containers (9 → 18) e inclui as Etapas 31/31.5 e os painéis de gestão.
+- **Guarda de segredos:** `scripts/check-secrets.sh` trata
+  `stacks/dooria/patches/*.patch` como documentação (placeholders de formato de
+  URL como `rtsp://[user:pass@]host`), evitando falso positivo no pre-commit
+  sem afrouxar a checagem de valores reais.
+- **Sem mudança de runtime:** nenhuma configuração de serviço, firewall ou
+  segredo foi alterada; é apenas consolidação documental e de versionamento.
+- **Docs:** `CHANGELOG.md`, `README-DOCUMENTATION.md`, `docs/README.md`.
+
+## [Corrigido] — 2026-11-26 — LightNVR: áudio da `cam-108`
+
+- **Sintoma:** áudio da câmera Mibo não passava.
+- **Causa:** o cadastro inicial ficou com `record_audio=0`; a câmera e o
+  go2rtc tinham AAC-LC 16 kHz mono válido, mas o MP4Writer abria a saída
+  apenas com vídeo (`audio packets: 0`).
+- **Correção:** `UPDATE streams SET record_audio=1 WHERE name='cam-108'` +
+  `docker compose restart lightnvr`. Segmentos novos contêm faixa AAC-LC
+  16 kHz mono (ex.: 468/469 pacotes de áudio em 30 s); `cam-108` e
+  `cam-108_sub` expõem áudio no go2rtc.
+- **Live View:** o player inicia **mudo por tile**; usar o menu do tile →
+  “Ativar áudio”. No Chromium/kiosk o autoplay pode exigir interação; somente
+  um tile fica com áudio por vez.
+- **Validação extra:** `volumedetect` no segmento: `mean_volume=-35.3 dB`,
+  `max_volume=-10.9 dB` (não é silêncio); o usuário `admin` tem `audio.listen`
+  via papel `Administrator`.
+- **Rollback:** `record_audio=0` + restart; snapshot anterior em
+  `/var/backups/lightnvr/lightnvr-20261126-153421.db`. Snapshot pós-correção:
+  `/var/backups/lightnvr/lightnvr-20261126-160626.db` (777 MB, quick/integrity
+  `ok`); o pré-cadastro `...-150154.db` também foi preservado.
+- **Docs:** `stacks/lightnvr/README.md`, `HOME-SERVER.md`, `SERVICES.md`,
+  `INVENTORY.md`, `MAINTENANCE-CHECKLIST.md`, `CHANGELOG.md`.
+
+## [Configurado] — 2026-11-26 — LightNVR: câmera Mibo `cam-108` (192.168.18.108)
+
+- **Solicitação:** revisar, configurar e validar a câmera Intelbras Mibo.
+- **Dispositivo:** Intelbras `iM3B-C` (`iM3B-C-9845`), serial
+  `DHA0006599845`, firmware `2.800.00IB007.0.R` build `2026-08-04`, MAC
+  `54:ba:d9:29:85:a4`, IP `192.168.18.108`. Portas abertas: `80`, `554`,
+  `37777`; web `/` 404; CGI/ONVIF exigem autenticação. ONVIF SOAP
+  `GetDeviceInformation`/`GetProfiles` retornou `400`; não foi usado.
+- **RTSP (validado por `ffprobe`, TCP e UDP):** principal
+  `rtsp://admin:<senha>@192.168.18.108:554/cam/realmonitor?channel=1&subtype=0`
+  (h264 1920x1080 20 fps + AAC); substream `subtype=1` (640x480 15 fps + AAC).
+- **Credencial:** usuário `admin`; senha em
+  `/opt/docker/secrets/mibo/access_key.txt` (600 root) e usuário em
+  `.../username.txt`; não versionada nem ecoada.
+- **Cadastro no LightNVR:** `streams.id=14`, `name=cam-108`, `enabled=1`,
+  `record=1`, `streaming_enabled=1`, `width=1920`, `height=1080`, `fps=20`,
+  `codec=h264`, `protocol=0` (RTSP), `is_onvif=0`, `record_audio=0`
+  (inicialmente; áudio habilitado na entrada `[Corrigido]` acima),
+  `segment_duration=30`, `retention_days=-1`, `playback_transport=webrtc_only`;
+  `go2rtc_source_override` e `sub_stream_url` com
+  `#transport=tcp#timeout=30`; `camera_uuid=67b58799-f7a8-415e-91a8-f831aead6d7d`;
+  `location_uuid=85340f99-…` (Unassigned). Áudio AAC disponível; ficou
+  inicialmente em `record_audio=0` (padrão de sessão única) e foi habilitado
+  na entrada `[Corrigido]` acima.
+- **Validação:** `docker compose restart lightnvr`; `cam-108` e `cam-108_sub`
+  presentes no `go2rtc.yaml`; gravação contínua iniciada; segmento fechado
+  h264 `1920x1080`, 20 fps, `30,05 s`; `ffprobe` via
+  `rtsp://localhost:8554/cam-108` e `/cam-108_sub` OK; `cam-108_sub` com 1
+  consumidor (grade); logs sem erro; **12 câmeras gravando** e **11 com tile**
+  (`cam-99` sem tile); `health-check.sh` segue apenas com CRIT crônico de
+  CPU/SWAP.
+- **Rollback:** `DELETE FROM streams WHERE name='cam-108'` + restart; snapshot
+  pré-cadastro `/var/backups/lightnvr/lightnvr-20261126-150154.db`.
+- **Docs:** `stacks/lightnvr/README.md`, `HOME-SERVER.md`, `SERVICES.md`,
+  `README.md`, `docs/network/current-network.md`,
+  `docs/services/inventory.md`.
+
+## [Atualizado] — 2026-11-26 — LightNVR 0.44.3 → 0.48.2 (mídia autenticada)
+
+- **Solicitação:** atualizar e validar o LightNVR.
+- **Imagem:** `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (**0.48.2**, build
+  2026-11-13), substituindo `0.44.3` (`72e308a7…`). Runtime `10001:10001`;
+  `latest` continua não usado.
+- **Backup/rollback:** `/root/lightnvr-upgrade-20261126/` (700) com compose,
+  `etc-lightnvr`, digest anterior e `lightnvr-pre-upgrade.db` (768 MB,
+  `quick_check=ok`; sha256 `f5bdbde4…`). Snapshot pós-upgrade:
+  `/var/backups/lightnvr/lightnvr-20261126-150154.db` (770 MB, OK).
+- **Proxy de mídia:** removida a rota Traefik `PathPrefix(/go2rtc) → 1984` e o
+  middleware `nvr-go2rtc-origin`. O go2rtc API (`1984`) e RTSP (`8554`) ficam em
+  loopback; MSE/WebRTC/HLS/snapshots passam pelo proxy autenticado do LightNVR
+  na 8080. `8556/tcp+udp` continua publicada para o WebRTC.
+- **Config:** `pid_file` movido para `/var/run/lightnvr/lightnvr.pid` (diretório
+  já existente, `10001:10001`). O `override.yaml` legado ainda tem
+  `api.listen: 0.0.0.0:1984`, mas a política gerenciada da 0.48.2 é aplicada
+  depois e força loopback (validado).
+- **Migrações:** 0090–0096 aplicadas; 96/96. O boot gerou config go2rtc antes
+  das migrações e logou `no such column: observation_evidence_enabled`; após as
+  migrações o config foi refeito e as streams subiram.
+- **Validação:** `LightNVR v0.48.2`; 18/18 containers `healthy`, 0 restarts;
+  11 câmeras gravando (`cam-12..26, cam-98, cam-99` naquele momento); `/api/health` 200;
+  `/go2rtc/api/streams` e `/go2rtc/api/webrtc` 401 sem sessão;
+  `/go2rtc/api/config` 404; WebSocket sem login 401; Traefik e host não
+  alcançam 1984; `health-check.sh` mantém apenas o CRIT crônico de CPU.
+- **Observação:** o start ainda loga `Failed to start ONVIF discovery` /
+  deprecated, mas o módulo inicializa e o inventário tem 12 dispositivos; o
+  cadastro por botão continua sendo o caminho.
+- **Docs:** `stacks/lightnvr/README.md`, `HOME-SERVER.md`, `SERVICES.md`,
+  `INVENTORY.md`, `MAINTENANCE.md`, `ARCHITECTURE.md`, `README.md`,
+  `docs/network/current-network.md`, `docs/services/inventory.md` e
+  `backups/system/recovery/RECONSTRUCTION.md`.
+
+## [Corrigido] — 2026-11-26 — Auditoria: monitor Traefik, pós-reboot e portas
+
+- **Health-check:** o teste do Traefik passou de `traefik.home.arpa` (404,
+  falso OK) para `traefik.homelab.local`, esperando `401`.
+- **Auditoria pós-reboot:** passa a esperar **18 containers** (14 base + 4
+  DoorIA) e não trata mais `cam-99` como “deveria estar desativada”; a câmera
+  está habilitada de propósito e voltou a gravar. Alerta de `cam-99` é
+  registrado como condição conhecida, sem mascarar outras câmeras em CRIT.
+- **Permissões:** `go2rtc.yaml` do LightNVR em `600 10001:10001` e o da
+  DoorIA em `600 65534:65534` (container `nobody` continua lendo; removida a
+  leitura por terceiros).
+- **Docs:** portas publicadas no host e contagens de containers corrigidas em
+  `HOME-SERVER.md`, `SECURITY.md` e no RTO de `docs/stages/031`.
+- **Validação:** 18/18 containers `healthy`; `health-check.sh` passou a marcar
+  Traefik `401` como OK e `cam-99` voltou a gravar; `audit-pos-reboot.sh`
+  concluiu com `rc=0` (resta apenas o CRIT crônico de CPU do quiosque).
+- **Mibo:** detectada em `192.168.18.108` (Intelbras `iM3B-C-9845`, MAC
+  `54:ba:d9:29:85:a4`) via ONVIF/WS-Discovery; chave de acesso obtida e
+  cadastro no LightNVR concluído em 2026-11-26 (ver entrada
+  `[Configurado]` acima).
+
+## [Alterado] — 2026-11-18 — MikroDash: leitura+escrita nos 3 RBs
+
+- **RBAC:** criado o grupo `mikrodash-manage` com
+  `policy=read,write,api,test` e comentário de monitoramento+alteração; o
+  usuário `mikrodash` foi movido de `mikrodash-read` para esse grupo nos três
+  RBs (`RB-Sevila`, `RB-Anjo` e `RB-SFO-Enlace`). Origens, senha e API-SSL
+  `8729` não mudaram. O grupo `mikrodash-read` foi preservado para rollback.
+- **Escopo:** não foram concedidos `ftp`, `reboot`, `policy` ou `sensitive`;
+  backup de configuração RouterOS e reboot continuam fora do escopo.
+- **Backup:** estado anterior de grupos/usuários em
+  `/root/mikrodash-rbac-before-20261118/{sevila,sfo,anjo}.txt` (diretório 700,
+  arquivos 600).
+- **Validação:** container reiniciado `healthy`; `/healthz` e login `200`; as
+  três sessões (`RB-SFO-Enlace`, `RB-Anjo`, `RB-Sevila`) conectaram; o
+  Terminal do app reportou `mayRun=true`; em cada RB foi adicionada, impressa
+  e removida uma entrada temporária `mikrodash-rbac-test` em address-list. A
+  remoção foi confirmada e não restou entrada de teste.
+- **Observação:** a série de 3 RBs iniciada em 2026-11-17 19:10 foi encerrada
+  em 2026-11-18 03:44 para validar o novo RBAC (102 amostras, 0 não-200,
+  **WARN** por 1 linha de erro de conectividade, sem restart contabilizado).
+  Nova observação de 24 h em
+  `/opt/reports/mikrodash-observe-20261118-034412/`.
+- **Auditoria:** os 12 comandos de teste (add/print/remove por RB) aparecem em
+  `audit_events` como `terminal.run`, `outcome=ok`, ator `admin`, com o
+  `router_id` correto; `/api/audit?action=terminal.run` retorna `200`.
+- **Causa dos blips:** não é o MikroDash. A NIC do host `enp6s0` (Marvell
+  88E8040, driver `sky2`) perde o link em quatro rajadas diárias por volta de
+  03:39, com `rx error` no kernel e ASPM L0s/L1 habilitado; as sessões dos 3
+  RBs caem juntas e reconectam em segundos. Correção de NIC/cabo/ASPM fica
+  pendente de teste em janela controlada; **decisão de 2026-11-18: apenas
+  monitorar, sem alteração de rede/NIC agora**.
+- **Rollback:** `/user set [find name=mikrodash] group=mikrodash-read` em cada
+  RB (ou remover usuário/grupo). Sem commit.
+
+## [Corrigido] — 2026-11-18 — Nasnet: 3/3 RBs; Anjo liberado via ZeroTier
+
+- **Diagnóstico:** o firewall do Anjo ainda aceitava SSH/API-SSL apenas de
+  `200.80.127.70/32`; a WAN residencial mudou para `179.51.177.149`. O card
+  ONLINE não provava leitura porque `/api/scan/verify` só testa o proxy local
+  `8728`.
+- **Acesso:** gestão pelo ZeroTier `10.87.66.173` com a chave
+  `id_ed25519_routeros`; export anterior em
+  `/root/anjo-export-before-20261118-024856.rsc` (600). O caminho público via
+  SFO não foi usado porque o TCP a `22`/`8729` não respondeu.
+- **Alteração no Anjo:** `179.51.177.149/32` incluído em `hmlab-mgmt`,
+  `api-ssl available-from`, `user nasnet` e `user mikrodash`; as origens
+  antigas `200.80.127.70/32` foram preservadas. Sem alteração de senhas ou
+  grupos.
+- **Validação:** os cinco endpoints (`/api/system/info`,
+  `/api/system/identity`, `/api/system/resources`,
+  `/api/interface/interfaces`, `/api/net/status`) responderam `200` nos três
+  RBs; Anjo com 26 interfaces. Login nativo e proxy `172.31.0.12:8728`
+  retornaram `RB-Anjo`/`7.25`; `/api/scan/verify` agora retorna
+  `isOnline:true`. O SFO continua registrando `connection is closed` no
+  monitor persistente, sem afetar as leituras.
+- **Pendência:** trocar o `/32` da WAN residencial por DDNS para evitar nova
+  quebra em mudança de IP. Sem commit.
+
+## [Validado] — 2026-11-18 — Nasnet: 2/3 RBs; Anjo bloqueado por mudança de WAN
+
+- **Método:** leitura direta pelo painel com `Authorization: Basic` e
+  `X-RouterOS-Host` para `172.31.0.11/.12/.13`, nos endpoints
+  `/api/system/info`, `/api/system/identity`, `/api/system/resources`,
+  `/api/interface/interfaces` e `/api/net/status`; sem escrita nos RBs.
+- **Passou:** `RB-Sevila` (hEX PoE, RouterOS 7.24.5, 10 interfaces) e
+  `RB-SFO-Enlace` (RB3011UiAS, 7.25.1, 28 interfaces), todos `200`. O painel
+  registra `connection is closed` ao buscar interfaces do SFO a cada ~10 s,
+  apesar de as leituras diretas seguirem `200`.
+- **Falhou:** `RB-Anjo` retornou `504` em todos os endpoints; o proxy registra
+  `connect(168.181.252.86:8729): Operation timed out`. Ping ao IP público:
+  0% de perda, mas `22`/`8729` bloqueados. A WAN local mudou de
+  `200.80.127.70` para `179.51.177.149` e a allowlist do Anjo continua na
+  origem antiga; o L2L `10.10.86.1` não respondeu.
+- **Falso positivo:** o card do Anjo mostra `ONLINE` porque
+  `/api/scan/verify` só testa a porta `8728` do proxy local. O firewall do
+  Anjo **não** foi alterado; falta atualizar a origem permitida (idealmente
+  DDNS) e revalidar.
+- **UI:** perfil limpo abriu `/`, terminou em `/?seeded=1` e mostrou os três
+  cards; login `nasnet` na Sevila abre `/router/rb-sevila/config` (wizard,
+  não dashboard read-only). Sem commit.
+
+## [Alterado] — 2026-11-18 — Nasnet: URL principal configura os RBs sozinha
+
+- **Motivo:** o usuário abriu `https://nasnet.home.arpa/` e continuou vendo a
+  lista vazia; o `/seed` só funcionava se fosse visitado manualmente.
+- **Implementação:** router Traefik `nasnet-seed-bootstrap`
+  (`Host(nasnet.home.arpa) && Path('/') && !Query('seeded','1')`) responde
+  `302` para `/seed`. O `/seed` só grava
+  `nasnet-panel.router-store.v1` quando a lista está vazia e devolve para
+  `/?seeded=1`; essa query carrega o app direto, sem loop. Se já houver
+  lista, ela é preservada.
+- **Validação:** perfil limpo abriu `/`, terminou em
+  `https://nasnet.home.arpa/?seeded=1` e mostrou os três cards; uma segunda
+  abertura manteve a lista. `/seed` e `/health` seguem `200`; sem novo
+  container.
+
+## [Validado] — 2026-11-18 — Nasnet no fluxbox/Chromium (3 cards e wizard)
+
+- **Método:** Chromium separado no `DISPLAY=:0` (fluxbox), perfil novo, com
+  `--remote-debugging-port`; o kiosk/NVR não foi alterado e foi restaurado ao
+  final.
+- **Resultado:** os três cards (`RB-Sevila`, `RB-Anjo`, `RB-SFO-Enlace`)
+  apareceram com os proxies corretos; todos exibiram `ONLINE` (o Anjo era
+  falso positivo, confirmado em 2026-11-18). O
+  login com `nasnet` na Sevila foi aceito e abriu
+  `/router/rb-sevila/config` — o **wizard de configuração** (Setup mode), não
+  um dashboard read-only. Não foi clicado Next.
+- **Instabilidade do badge:** chamadas repetidas a `POST /api/scan/verify`
+  retornaram `isOnline:false` intermitente para os três RBs, mesmo com proxy
+  saudável, ping `0%` e TLS direto OK. O SFO teve um burst
+  `Host is unreachable` às 04:15 e voltou. É falso negativo do verificador,
+  não queda dos três RBs; validar com ping/TLS/MikroDash.
+- **Evidências:** `/tmp/nasnet-final-cards.png` e
+  `/tmp/nasnet-router-after-login3.png`. O perfil temporário do Chromium foi
+  removido.
+
+## [Adicionado] — 2026-11-17 — Nasnet: `/seed` configura os 3 RBs no navegador
+
+- **Motivo:** a lista de roteadores do Nasnet é local ao navegador; semear só
+  o kiosk não ajuda quem abre o painel em outro navegador.
+- **Implementação:** `static/traefik-dashboard/seed.html` e
+  `configs/traefik/dynamic/nasnet-seed.yml`; rota
+  `Host(nasnet.home.arpa) && PathPrefix(/seed)` para `painel-traefik@file`,
+  com `replacePath` para `/seed.html` e a mesma allowlist do Nasnet
+  (`192.168.18.0/24`, `10.87.66.0/24`, `172.18.0.1/32`). Sem container novo,
+  sem basicAuth (a página só grava hosts/portas, não credenciais).
+- **Uso:** a página `/seed` grava `nasnet-panel.router-store.v1` com
+  `RB-Sevila` (`172.31.0.11`), `RB-Anjo` (`172.31.0.12`) e
+  `RB-SFO-Enlace` (`172.31.0.13`) e volta para `/?seeded=1`. Desde a entrada
+  mais recente, abrir `https://nasnet.home.arpa/` já redireciona para ela.
+- **Validação:** `/seed` retornou `200` por LAN e ZeroTier; em perfil limpo o
+  navegador redirecionou para `/` e mostrou os três cards; `/health` seguiu
+  `200`. O seed do kiosk não vale para outro navegador; cada navegador precisa
+  passar pelo `/seed` (hoje isso ocorre automaticamente ao abrir `/`).
+
+## [Corrigido] — 2026-11-17 — RB-Anjo: caminho público recuperado
+
+- **Estado:** às 20:26 as portas públicas `22`/`8729` do `RB-Anjo`
+  (`168.181.252.86`) davam timeout; às 22:20 voltaram a abrir. O SSH entrega
+  `SSH-2.0-ROSSSH` e o TLS de `8729` apresenta `CN=mikrodash-api` (certificado
+  com `NotBefore` 2026-11-17 21:40 UTC). Os três cards do Nasnet ficaram
+  online.
+- **Causa:** não confirmada; o episódio foi transitório no caminho
+  público/NAT ou no management. Nenhuma alteração foi feita no RB e não há
+  fallback configurado. Manter o monitoramento; o L2L via SFO
+  (`10.10.86.1`) segue como caminho de diagnóstico.
+
+## [Alterado] — 2026-11-17 — Kiosk: lista dos 3 RBs no Nasnet
+
+- **Interface:** a lista de roteadores do Nasnet é local ao navegador
+  (`localStorage`, chave `nasnet-panel.router-store.v1`), não ao servidor.
+  O Chromium do kiosk foi semeado com `RB-Sevila` (`172.31.0.11`),
+  `RB-Anjo` (`172.31.0.12`) e `RB-SFO-Enlace` (`172.31.0.13`), usando os
+  proxies existentes e o usuário `nasnet` read-only. Backup do perfil antes:
+  `/root/nasnet-panel-20261117/chromium-kiosk-localstorage-before-20261117-213946.tar`
+  (600). O kiosk foi reiniciado e voltou ao NVR; a lista foi validada em
+  perfil de teste.
+
+## [Adicionado] — 2026-11-17 — Usuário NOC na RB-SFO
+
+- **Acesso:** criado o usuário `noc` na `RB-SFO-Enlace` com grupo **`full`**,
+  sem restrição de origem, a pedido do proprietário. Login SSH por senha
+  validado em `10.0.18.1:2222` (LAN) e `10.87.66.15:2222` (ZeroTier).
+  A senha **não** é versionada. O IP público `200.80.127.70:2222` continua
+  fechado.
+
+## [Adicionado] — 2026-11-17 — Nasnet Panel 1.4.1 read-only (3 RBs)
+
+- **Stack:** `stacks/management/nasnet-panel/compose.yaml`; imagem
+  `ghcr.io/nasnet-community/nasnet-panel:1.4.1` fixada por digest
+  `sha256:d027212d…`; `read_only`, non-root `65534:65534`, `cap_drop: ALL`,
+  `no-new-privileges`, `/tmp` tmpfs, sem portas publicadas, sem `docker.sock`
+  e sem WAN. Dados/cache em `/opt/docker/data/management/nasnet-panel` (700).
+- **TLS:** o Nasnet só fala API RouterOS nativa em `8728` sem TLS; criados 3
+  proxies `alpine/socat` (digest fixado) na rede `nasnet-routers`
+  (`172.31.0.0/24`) que abrem TLS para `8729` com `snihost=mikrodash-api` e
+  `verify=0` (certificados autoassinados). A `api` `8728` permanece
+  desabilitada nos três RBs.
+- **Credenciais:** grupo `nasnet-read` (`read,api,test`, sem `write`) e usuário
+  `nasnet` nos três RBs, restrito à origem NAT: `192.168.18.254/32`
+  (`RB-Sevila`), `200.80.127.70/32` (`RB-Anjo`) e `10.0.18.99/32`
+  (`RB-SFO-Enlace`). Senhas em `/opt/docker/secrets/nasnet/readonly.txt`
+  (600; diretório 700). Backups pré-mudança em
+  `/root/nasnet-panel-20261117/RB-*-before.txt` (600).
+- **Acesso:** `https://nasnet.home.arpa` via Traefik com allowlist
+  `192.168.18.0/24`, `10.87.66.0/24` e `172.18.0.1/32`; **sem login próprio**
+  (Basic Auth repassa as credenciais RouterOS read-only). Sentry ativo por
+  padrão (desabilitar no navegador).
+- **Validação:** `docker compose config -q` OK; 4 containers `healthy`;
+  `/health` retornou `{"status":"healthy","server":"nasnet-panel",
+  "version":"v1.4.1"}`; `https://nasnet.home.arpa/` 200; `/api/system/identity`,
+  `/api/system/resources`, `/api/interface/interfaces` e `/api/net/status` 200
+  nos 3 RBs. Teste de escrita `PUT /api/system/identity` retornou
+  `500 ... not enough permissions` e o nome do RB não mudou.
+- **Estado posterior (20:26):** `RB-Anjo` (`168.181.252.86`) passou a
+  responder ping mas com **timeout** em `22` e `8729` (todos os testes TCP),
+  inclusive para o MikroDash; os outros dois RBs seguem `200`. Não é falha do
+  Nasnet: o proxy apenas reporta timeout de conexão. Pelo link L2L via
+  `RB-SFO-Enlace` (`10.10.86.1`, rota temporária via ZeroTier), ping e TCP
+  `22`/`8729` respondem, mas o SSH dá `auth timeout` e o TLS de `8729` fecha
+  sem handshake; o RB está vivo, o problema é o caminho público/NAT ou o
+  management. Nenhuma alteração foi feita no Anjo e não foi configurado
+  fallback. **Resolvido às 22:20:** os `22`/`8729` voltaram a abrir e o TLS
+  passou a apresentar certificado válido; ver entrada mais recente.
+- **Integrações:** DNS `nasnet.home.arpa` em `pihole.toml` (`dns.hosts`) +
+  `/etc/hosts` do kiosk; Homepage (grupo Monitoramento, `customapi /health`);
+  Uptime Kuma id 15 (`http://nasnet-panel:8080/health`, backup prévio
+  `kuma-before-nasnet.db`); `health-check.sh` valida containers, DNS e HTTP.
+- **Backup:** o SQLite por RB é cache regenerável; `*.db`/`-wal`/`-shm` ativos
+  foram excluídos do restic. Não há timer de snapshot. Config/README entram no
+  restic; snapshot `f1f5a049` (2026-11-17) confirmado com os arquivos do stack
+  e **sem** os bancos ativos.
+- **Rollback:** `docker compose -f
+  stacks/management/nasnet-panel/compose.yaml down`; remover DNS/Homepage/Kuma
+  e, opcionalmente, `nasnet`/`nasnet-read` dos RBs. Detalhes em
+  `stacks/management/nasnet-panel/README.md` e **ADR-032**.
+
+## [Adicionado] — 2026-11-17 — Terceiro RouterOS 7 (RB-SFO-Enlace) no MikroDash
+
+- **Acesso:** `RB-SFO-Enlace` (`10.0.18.1` / `10.10.0.1`, RB3011UiAS, RouterOS
+  7.24.5) via SSH `2222`; export salvo antes em
+  `/root/mikrodash-rb-sfo-20261117-220745/rb-sfo-export.rsc` (600). A chave do
+  host foi adicionada ao usuário `andreljp` para acesso de emergência e o login
+  por chave foi validado. Revalidado em 2026-11-17 via LAN
+  (`10.0.18.1:2222`) e ZeroTier (`10.87.66.15:2222`); público
+  `200.80.127.70:2222` fechado.
+- **Usuário read-only:** o usuário `mikrodash` foi criado inicialmente como
+  `full` pelo proprietário; após o setup foi movido para `mikrodash-read`
+  (`read,api,test`) e restrito a `10.0.18.99/32` (origem NAT do enlace), sem
+  `write`/`ftp`/`ssh`/`winbox`.
+- **TLS/API:** criado certificado `mikrodash-api` (RSA 2048/SHA-256, válido até
+  2036-11-14, fingerprint `9D:55:...:69:9B`) e habilitada `api-ssl` em `8729`
+  com `available-from=10.0.18.99/32`.
+- **Cadastro:** teste `POST /api/routers/test` retornou
+  `{"boardName":"RB3011UiAS","ok":true}`; RB salvo com id
+  `b69616ba-09ce-46b2-afef-53d468e0de10`, label `RB-SFO-Enlace (RB3011UiAS)`,
+  `defaultIf=bridge65-LinkSFO`, `tls=true`, `tlsInsecure=true`. **Não ativado**:
+  `activeId` permanece `e32115a2-bac6-4719-a911-dde95b6cd852` (`RB-Sevila`).
+- **Validação:** `[session] RB-SFO-Enlace (RB3011UiAS) connected`; `/healthz`
+  200; Kuma id 14 `200 - OK`; `routers.json` 600 com os três RBs; consumo
+  ~85,4 MiB com 3 RBs. Snapshot `mikrodash-20261117-191048.db` + restic
+  `26c12421` contêm o estado pós-mudança.
+- **Observação:** iniciada em 2026-11-17 19:10 em
+  `/opt/reports/mikrodash-observe-20261117-191027/` (24 h, 5 min, 3 rotas); a
+  observação de 2 RBs em `185319` foi interrompida ao cadastrar o SFO.
+- **Rollback:** remover/desabilitar o RB na UI; com a chave `andreljp`, remover
+  usuário/grupo/certificado ou devolver `mikrodash` ao grupo `full` e
+  desabilitar `api-ssl`. Não restaurar o estado inseguro anterior
+  (`mikrodash` full sem restrição e API-SSL desabilitada). Detalhes em
+  `ROUTEROS-FIRST-RB.md` §9.
+- **Docs:** `stacks/management/mikrodash/README.md`, `ROUTEROS-FIRST-RB.md`,
+  `ARCHITECTURE-DECISIONS.md` (ADR-031), `SERVICES.md`, `HOME-SERVER.md` §33,
+  `SECURITY.md`, `AGENTS.md` e `README-DOCUMENTATION.md`.
+
+## [Adicionado] — 2026-11-17 — Segundo RouterOS 7 (RB-Anjo) no MikroDash
+
+- **Acesso:** `RB-Anjo` (`168.181.252.86`, RB3011UiAS, RouterOS 7.25) via chave
+  dedicada `/root/.ssh/id_ed25519_routeros`; export de configuração salvo antes
+  em `/root/mikrodash-rb-anjo-20261117-213815/rb-anjo-export.rsc` (600).
+- **Correção de segurança no RB:** a `api-ssl` estava habilitada em `8729` sem
+  certificado e com `available-from=""` (aberta). Criado certificado
+  `mikrodash-api` (RSA 2048/SHA-256, válido até 2036-11-14, fingerprint
+  `E6:D4:...:B2:B1`) e restringido o serviço a `200.80.127.70/32`.
+- **Usuário read-only:** grupo `mikrodash-read` (`read,api,test`) e usuário
+  `mikrodash` restrito a `200.80.127.70/32` (origem NAT do enlace); sem
+  `write`/`ftp`/`ssh`/`winbox`.
+- **Cadastro:** `POST /api/routers/test` retornou `{"boardName":"RB3011UiAS","ok":true}`;
+  RB salvo com id `a85efad3-8c75-4a2a-bd85-e39f615c5835`, label
+  `RB-Anjo (RB3011UiAS)`, `defaultIf=vlan203_Link-86`, `tls=true` e
+  `tlsInsecure=true` (somente este RB). **Não ativado**: `activeId` continua
+  `e32115a2-bac6-4719-a911-dde95b6cd852` (`RB-Sevila`).
+- **Validação:** `[session] RB-Anjo (RB3011UiAS) connected`; `/healthz` 200;
+  Kuma id 14 `200 - OK`; `routers.json` 600 com os dois RBs; consumo ~78,6 MiB
+  com os dois (baseline de 1 RB ~57,8 MiB). Snapshot SQLite
+  `mikrodash-20261117-184918.db` + restic `5f9f6071` (2026-11-17) contêm o
+  estado pós-mudança; o snapshot `mikrodash-20261117-183819.db` foi o
+  pré-mudança.
+- **Rollback:** remover/desabilitar o RB na UI; no RouterOS remover usuário,
+  grupo, certificado e desabilitar `api-ssl`. Não restaurar o estado anterior
+  sem certificado/restrição. Detalhes em `ROUTEROS-FIRST-RB.md` §8.
+- **Observação:** iniciada em 2026-11-17 18:53 em
+  `/opt/reports/mikrodash-observe-20261117-185319/` (24 h, 5 min, 2 rotas);
+  interrompida ao cadastrar o RB-SFO e substituída pela observação de 3 RBs
+  em `191027`.
+- **Docs:** `stacks/management/mikrodash/README.md`, `ROUTEROS-FIRST-RB.md`,
+  `ARCHITECTURE-DECISIONS.md` (ADR-031), `SERVICES.md`, `HOME-SERVER.md` §33,
+  `SECURITY.md` e `AGENTS.md`.
+
+## [Corrigido] — 2026-11-13 — LightNVR: `cam-99` (NVR .99) sem gravar havia 5 dias
+
+- **Sintoma:** DB `streams` com `cam-99` em `enabled=0`, `streaming_enabled=1`,
+  `record=0` e último segmento em **2026-11-08 15:01** — 5 dias sem gravação,
+  sem alarme no painel.
+- **Causa raiz:** `streams.url` estava truncada em
+  `rtsp://<user>:<senha>@192.168.18.99:554/`, **sem o caminho do canal**;
+  nenhum `ffprobe` abre stream nessa URL.
+- **Correção (com o container parado):** `url = …/cam/realmonitor?channel=1&subtype=0`
+  (mesmas credenciais já no DB, validada por `ffprobe` → h264 1920x1080 30 fps),
+  `enabled=1`, `record=1`, `streaming_enabled=0`. Backup prévio em
+  `/root/lightnvr-cam99-20261113-203418/lightnvr.db` (700).
+- **`streaming_enabled=0` (decisão medida):** o tile ao vivo do NVR não tem
+  substream e decodifica 1080p30 em software — subia o renderer do kiosk de
+  **81% → 121%** de um core e o total de 71% → 81% (4 threads). Sem o tile a
+  gravação continua (o stream permanece no `go2rtc.yaml`; o `MP4Writer` lê de
+  `rtsp://localhost:8554/cam-99`), validado com segmentos fechados de 30 s.
+- **Validação:** segmentos novos desde 20:35 (`recording_20261113_203904.mp4` =
+  h264 1920x1080, 30,8 s); 11 streams gravando; `lightnvr` `running/healthy`,
+  0 restarts; `load5` 4,18 e **`health-check` sem alertas**.
+- **Rollback:** restaurar o `lightnvr.db` do backup acima e `docker compose
+  restart lightnvr`.
+- **Docs:** `stacks/lightnvr/README.md` (tabela, bullet do `cam-99`, uso de
+  disco e medição de CPU).
+
+## [Corrigido] — 2026-11-13 — Doc do LightNVR: substreams da grade e CPU real do kiosk
+
+- **Defeito de documentação:** `stacks/lightnvr/README.md` afirmava que
+  `sub_stream_url` estava vazio em todas as streams e que a grade usava a stream
+  principal — contradizia a seção de 2026-11-09 e o próprio `go2rtc.yaml`
+  (10 entradas `cam-NN_sub`).
+- **Verificação (somente leitura):** cópia de `data/database/lightnvr.db`,
+  tabela `streams` — as **10** câmeras habilitadas têm
+  `sub_stream_url = …/Streaming/Channels/102`; `cam-16` (desabilitada) e
+  `cam-99` (sem rota) sem substream, como esperado.
+- **Medição de CPU (60 s, kiosk 4×3):** 70% de 4 threads (~2,8 cores);
+  chromium gpu-process 75%, renderer 81%, go2rtc 43%, Xorg 13%, lightnvr 9%.
+  Sem agente na janela, `load5` fica em 4,5–5,0; o `WARN` de `load5 > 6` do
+  health-check aparece durante uso interativo e é esperado.
+- **Sem mudança de configuração:** a grade já usa substreams; o custo é
+  intrínseco (`--disable-gpu` + Ironlake sem VA-API H.264). Nada em
+  `compose`, DB ou câmeras foi alterado; `health-check.sh` continua com seu
+  limiar intacto.
+- **Docs:** `stacks/lightnvr/README.md` (bullet do substream reescrito +
+  nova seção “Medição de CPU do kiosk”).
+
+## [Alterado] — 2026-11-13 — Senha do `admin` do MikroDash redefinida
+
+- **Motivo:** pedido do proprietário; a senha aleatória do setup inicial deixou
+  de ser usada.
+- **Método:** API autenticada do próprio app, sem tocar no SQLite nem em
+  `users.json`: `POST /api/auth/login` (conta atual) → `POST /api/account/password`
+  com `currentPassword`/`newPassword`. Resposta `{"ok":true,"revokedOtherSessions":5}`
+  — 5 sessões antigas foram revogadas.
+- **Segredo:** `/opt/docker/secrets/mikrodash/admin.txt` reescrito de forma
+  atômica na mesma janela (600, `root:root`, duas linhas `username=`/`password=`);
+  nada em `compose`, docs ou relatórios.
+- **Validação:** login com a senha nova → `200` (`role=admin`); senha anterior
+  → `401 Invalid username or password`; `/healthz` `200`; container
+  `running/healthy`, 0 restarts; log `[account] password changed — user="admin"`.
+- **Rollback:** redefinir a senha pela mesma API usando a credencial vigente do
+  `admin.txt`; não há backup de senha anterior (hash não é reversível).
+- **Docs:** `stacks/management/mikrodash/README.md` § Primeiro acesso (procedimento
+  de troca).
+
+## [Adicionado] — 2026-11-13 — Primeiro RouterOS 7 (RB-Sevila) cadastrado no MikroDash
+
+- **Acesso:** habilitado com a chave dedicada `/root/.ssh/id_ed25519_routeros`
+  como `andreljp@192.168.18.1` (sem senha em texto claro). O RB é um
+  **hEX PoE** (`RB-Sevila`, RouterOS 7.24.5).
+- **Certificado:** `/certificate add name=mikrodash-api` + `sign`, RSA 2048,
+  SHA-256, `trusted=yes`, válido até 2036-11-10; usado pela API-SSL.
+- **Usuário read-only:** grupo `mikrodash-read` com `policy=read,api,test` e
+  `!write,!policy,!ssh,!telnet,!ftp,!reboot,!winbox,!password,!web,!sniff,!sensitive,!romon`;
+  usuário `mikrodash` restrito a `192.168.18.254/32`, senha aleatória de 40
+  caracteres (não registrada em texto claro; os temporários foram removidos).
+- **Serviço:** `api-ssl` habilitada em `8729/tcp` com
+  `certificate=mikrodash-api` e `available-from=192.168.18.254/32`. `telnet`,
+  `ftp`, `www` e `api` (8728) já estavam desabilitados; `ssh` e `winbox`
+  preservados. Firewall de input já aceitava a LAN, sem regra nova.
+- **Cadastro:** teste `POST /api/routers/test` retornou `ok`/`hEX PoE`; RB salvo
+  com id `e32115a2-bac6-4719-a911-dde95b6cd852`, label `RB-Sevila (hEX PoE)`,
+  `tls`/`tlsInsecure` e `defaultIf=ether1`. **Salvar não ativou o RB**: o
+  `/healthz` respondeu **503** até `POST /api/routers/<id>/activate`
+  (`{"ok":true,"switching":true}`); depois voltou a **200** com `activeId`
+  preenchido e modelo/OS/serial (`7253063D50D1`) detectados.
+- **Validação:** `[session] RB-Sevila (hEX PoE) connected`; `/healthz` 200;
+  `/api/devices/overview` 200; `health-check.sh` **OK** com
+  `mikrodash -> 200`; 0 restarts, ~0,22% CPU e 57,8 MiB RAM; sem erros no log.
+- **Observação de 24 h:** concluída em **2026-11-14 10:06** em
+  `/opt/reports/mikrodash-observe-20261113-100604/` (5 min, somente leitura):
+  **288 amostras, 0 não-200, 0 restarts, 0 erros**, 1 rota, memória
+  49,2–83,6 MiB e CPU média 0,568%; `RESULTADO: OK`. O processo não sobrevive a
+  reboot e não gera notificação automática ao final.
+- **Rollback:** desabilitar/remover o RB na UI do MikroDash; no RouterOS,
+  `/user remove [find name=mikrodash]`, `/user group remove mikrodash-read`,
+  `/ip service set api-ssl disabled=yes` e `/certificate remove mikrodash-api`;
+  remover o diretório da observação (se ainda existir) e não apagar
+  `routers.json` sem antes remover o RB pela UI.
+- **Docs:** `stacks/management/mikrodash/ROUTEROS-FIRST-RB.md` (passo 3.1 de
+  ativação), `AGENTS.md`, `ARCHITECTURE-DECISIONS.md` (ADR-031) e README do
+  stack.
+
+## [Adicionado] — 2026-11-13 — Preparação do primeiro RouterOS 7 e observação de 24 h
+
+- **Runbook:** `stacks/management/mikrodash/ROUTEROS-FIRST-RB.md` — pré-flight,
+  criação do usuário read-only (`read,api,test`) restrito a
+  `192.168.18.254/32`, habilitação da API-SSL `8729`, tratamento do
+  certificado autoassinado, cadastro pela UI/API, validação imediata,
+  observação de 24 h, falhas comuns e rollback. **Nada foi executado no
+  RouterOS**; o cadastro depende da conta de administração do RB.
+- **Pré-flight (2026-11-13):** `192.168.18.1` responde em `22` e `8291`, mas
+  **recusa `8729`** — API-SSL desabilitada, coerente com o passo 1 do runbook.
+  MikroDash segue `healthy`, `/healthz` 200 e `routers.json=[]`.
+- **Coletor:** `scripts/mikrodash-observe-24h.sh` (750, somente leitura);
+  amostra a cada 5 min por 24 h em `/opt/reports/mikrodash-observe-<data>/`
+  (`samples.csv`, `run.log`, `summary.txt`), com veredito OK/WARN/FAIL para
+  HTTP do `/healthz`, estado/health/restarts, CPU, memória, nº de rotas e
+  linhas de erro no log. Testado com duração curta; CSV em ponto decimal
+  (`LC_NUMERIC=C`).
+- **Não alterado:** containers, compose, firewall, RouterOS e
+  `routers.json`. O runbook não cria timer/serviço permanente; a observação é
+  pontual via `setsid nohup` e não sobrevive a reboot.
+- **Rollback:** remover o runbook e o script; nenhum serviço é afetado.
+- **Docs:** `stacks/management/mikrodash/README.md` (link para o runbook e o
+  coletor).
+
+## [Auditado] — 2026-11-13 — Homelab e estabilidade do MikroDash
+
+- **Escopo:** auditoria somente leitura (host, Docker, stack MikroDash, dados,
+  backup/restic, monitoramento e borda). Nenhum container, configuração,
+  firewall ou RouterOS foi alterado; sem restart e sem `compose up/down`.
+- **MikroDash — estável:** container `healthy` com 0 restarts e sem OOM;
+  `/healthz` `{"ok":true}` no loopback e `200` via Traefik; login real
+  `POST /api/auth/login` `200` (admin) com cookie `mikrodash_sid`
+  `Secure`/`HttpOnly`/`SameSite=Strict`; `/api/routers` `200` autenticado
+  (`routers: []`) e `401` sem sessão; logs sem `error`/`panic`/`warn`; digest
+  da imagem confere com o pin; rootfs read-only, non-root `65534`, `cap_drop`
+  `ALL`, sem portas publicadas.
+- **Dados e backup:** banco ativo com `quick_check`/`integrity_check=ok`;
+  timer 05:31 com 4 snapshots (último 499.712 B, 600); restic de 05:39 inclui
+  `.secret`, `routers.json`, `settings.json`, `users.json` e `admin.txt`,
+  excluindo o DB ativo; Uptime Kuma monitor 14 com `200 - OK`.
+- **Host:** 14/14 containers `healthy`, nenhuma unidade systemd falha, SMART
+  SSD/HDD `PASSED`, `/` 31% e NVR 21%, restic com 19 snapshots. WARN de CPU
+  intermitente (`load5` 6,78) atribuído ao Chromium do kiosk + go2rtc/LightNVR
+  (Live View); MikroDash ~0,02% de CPU; verificação seguinte voltou a **OK**
+  (`load5` 4,80).
+- **Achados:** integração RouterOS **não exercitada** (nenhum RB cadastrado);
+  backup off-site (A1) pendente com restic local; restore funcional do
+  container ainda não ensaiado; build cache Docker ~4,0 GB recuperável
+  (política proíbe `prune`).
+- **Registro:** relatório completo em `/opt/reports/auditoria-20261113.md`;
+  resumo de uma linha em `/opt/reports/last-audit.txt`, agora exibido no topo
+  de `/opt/reports/health-current.txt` pelo `monitoring/health-check.sh`
+  (arquivo opcional; ausência não altera o resultado).
+- **Rollback:** remover a linha “Última auditoria” do `health-check.sh` e o
+  arquivo `/opt/reports/last-audit.txt`; nenhum serviço é afetado.
+- **Docs:** `monitoring/README.md` (cabeçalho do relatório e arquivo de
+  resumo).
+
+## [Adicionado] — 2026-11-13 — MikroDash para gestão de RouterOS 7
+
+- **Stack:** `stacks/management/mikrodash/` (`compose.yaml`, `README.md`);
+  imagem `ghcr.io/secops-7/mikrodash:0.8.82` fixada pelo digest
+  `sha256:e67f3e33…`; Go + SQLite, porta interna `3081`.
+- **Rede/exposição:** rede `proxy`, **sem portas publicadas**, sem WAN e sem
+  `13231/udp`. Traefik em `https://mikrodash.home.arpa` (auth própria,
+  `secure-headers` + `default-headers`, sem BasicAuth); dados em
+  `data/management/mikrodash` (bind `700`).
+- **Integrações:** DNS no Pi-hole (`pihole.toml`, `99-local.conf`,
+  `custom.list`, validado em `127.0.0.1` e `192.168.18.254`); `/etc/hosts` do
+  kiosk (`mikrodash.home.arpa` → `127.0.0.1`); Homepage (Monitoramento,
+  `customapi /healthz`); Uptime Kuma (monitor id 14); `health-check.sh`
+  (container/DNS/HTTP/snapshot).
+- **Backup:** `scripts/mikrodash-db-snapshot.sh` (SQLite Online Backup API,
+  `quick_check` + `integrity_check`, retenção 7) → `/var/backups/mikrodash`;
+  `mikrodash-db-snapshot.timer` diário **05:31**; restic 05:37 inclui o
+  diretório e exclui `mikrodash.db`/`-wal`/`-shm` ativos.
+- **Segurança:** `cap_drop: ALL`, `no-new-privileges`, sem `docker.sock` e sem
+  privilégios extras; rootfs **read-only**, `/tmp` em `tmpfs`, non-root
+  **`65534:65534`**, `/data` 700 e `routers.json` sempre presente (600) para
+  impedir o seed legado de `192.168.88.1`; admin em
+  `secrets/mikrodash/admin.txt` (600, linhas
+  `username=`/`password=`); `/data/.secret` (600) cifra credenciais RouterOS.
+  RouterOS: usuário read-only `read,api,test` via API-SSL `8729`, restrito a
+  `192.168.18.254/32`, sem `write`/`ftp`; backup de config RouterOS fora do
+  escopo inicial.
+- **Validação:** 14/14 containers `healthy`; rota `200`; setup/login `200`;
+  `authMode=modern`/`firstRun=false`; DNS OK; Kuma `200 - OK`; snapshot
+  `mikrodash-20261113-003248.db` válido, incluído no restic (snapshot
+  `b6e41c18`) e restaurado com `quick_check`/`integrity_check=ok`; banco ativo
+  ausente do snapshot. Endurecimento validado em 2026-11-13: com
+  `read_only`+`65534`, `/healthz`/login 200 e escrita SQLite OK; novo snapshot
+  consistente `mikrodash-20261113-013846.db` e backup restic `07cbef38`.
+  Restore funcional em 2026-11-15: snapshot `mikrodash-20261115-053124.db` +
+  `/data` copiado subiu em container descartável com `/healthz` 200, login 200,
+  `GET /api/routers` 200 (`RB-Sevila` ativo) e `/api/devices/overview` 200;
+  restic diário `f51bd48e` contém o RB. Consumo ~40–51 MiB RAM e ~0,25% CPU.
+  `health-check` geral continua **CRIT por CPU pré-existente**
+  (LightNVR/kiosk), não pelo MikroDash.
+- **Rollback:** `docker compose -f stacks/management/mikrodash/compose.yaml
+  down`; remover timer/unit; restaurar
+  `/root/mikrodash-install-20261113/` (Pi-hole, Homepage, health-check, restic
+  common, Kuma DB e `/etc/hosts`). Detalhes no README do stack.
+- **Pendente:** revalidar `read_only`/non-root e repetir o restore funcional a
+  cada upgrade; sem benchmark de 10 RBs. O primeiro RB (`RB-Sevila`) e o
+  restore funcional foram concluídos nas entradas posteriores.
+- **Docs:** `ARCHITECTURE-DECISIONS.md` (ADR-031), `HOME-SERVER.md`,
+  `SERVICES.md`, `INVENTORY.md`, `docs/services/inventory.md`, `SECURITY.md`,
+  `AGENTS.md`, `ARCHITECTURE.md`, `REBUILD.md`, `README-DOCUMENTATION.md`,
+  `monitoring/README.md`, `docs/services/uptime-kuma.md`, `systemd/README.md`
+  e docs de backup.
+
+## [Adicionado] — 2026-11-11 — VPN ZeroTier (`vpn_vps_enlace`)
+
+- **Instalação:** `zerotier-one` **1.16.2** pelo repositório oficial Debian
+  trixie; serviço `zerotier-one` **enabled/active**.
+- **Rede:** `vpn_vps_enlace` (`3b19b3a716b4b8a4`), nó `d2b56ded47`, IP
+  `10.87.66.73/24`; `allowDefault=false` (sem rota padrão),
+  `allowManaged=true`, `allowDNS=false`; rota apenas `10.87.66.0/24`.
+- **Firewall:** `scripts/firewall.sh` libera `9993/udp` e `10.87.66.0/24` →
+  TCP `{22,53,80,443}`/UDP `53` (IPv6: `9993/udp`); `DOCKER-USER` não foi
+  ampliado (VPN alcança o SSH do host e só portas publicadas via DNAT/DOCKER,
+  sem rotear para a LAN). Sem NAT/forward WAN.
+- **Validação:** rede OK; peers P2P diretos (`73a8043301` ~5 ms,
+  `3b19b3a716` ~182 ms, `1538e7d952`); ICMP OK em `10.87.66.15/.24/.173/.207`;
+  TLS `.24:443` = `CN=3dguard.test`; 13/13 containers healthy; Traefik `200`;
+  rota padrão inalterada. Entrada validada por netns/veth: ZT→22 abriu,
+  não-ZT→22 bloqueou; ZT→Traefik `200`; DNS TCP/UDP OK (peer real não
+  exercitado por falta de credenciais). Após restart do `zerotier-one`,
+  reingressou OK; ICMP/TCP reais para `.15/.24/.173`; firewall reaplicado
+  idempotente.
+- **Segurança:** rede PRIVATE; controlador **self-hosted** `3b19b3a716`
+  (VPS `35.208.49.147`) — revisar auto-authorize/membros nele. Membros
+  alcançam o SSH do host e **somente portas publicadas**
+  (DNAT/DOCKER), não containers internos nem a LAN; nada exposto direto à
+  WAN.
+- **Rollback:** `zerotier-cli leave ...` + `systemctl disable --now
+  zerotier-one` + `apt-get remove zerotier-one` + restaurar
+  `/root/zerotier-install-20261111/firewall.sh.before` e `firewall.sh apply`.
+- **Docs:** `ARCHITECTURE-DECISIONS.md` (ADR-030), `HOME-SERVER.md`,
+  `SERVICES.md`, `SECURITY.md`, `docs/network/current-network.md`,
+  `AGENTS.md` e `ROADMAP.md`.
+
+## [Corrigido] — 2026-11-09 — DoorIA: câmera online visível na grade de Câmeras
+
+- **Sintoma:** em `/cameras`, o único stream online (`cam-totem-xpe`) ficava
+  abaixo da dobra atrás dos 4 placeholders offline no grid 2×2; parecia "sem
+  imagem".
+- **Correção:** `CamerasGrid.tsx` ordena `status === 'online'` primeiro
+  (`useMemo`) e o rodapé offline passa a **"sem stream"** (remove 32 ms /
+  4.2 Mbps sintéticos).
+- **Validação:** `tsc` + `vite build` OK; regressão **478/478**; smoke **26
+  OK**; preflight **24 OK**; screenshot do totem no primeiro card. Imagem
+  `dooria-app:homolog` = `sha256:da9fe7f1…`; patch `0002` = **5.912 linhas**.
+- **Docs:** `stacks/dooria/README.md`.
+
+## [Corrigido] — 2026-11-09 — LightNVR: Live View WebRTC de baixa latência
+
+- **Sintoma:** imagens ao vivo do LightNVR com atraso perceptível (HLS desde
+  2026-11-03); kiosk da TV com tiles pretas/“Iniciando o stream…”.
+- **Causa:** WebRTC desabilitado e candidato `*:8555` inalcançável; o host
+  8555 já é do `dooria-go2rtc`.
+- **Correção:** LightNVR publica `8556:8555/udp+tcp`; `webrtc_disabled=false`;
+  candidato persistido em `system_settings.go2rtc_config_override`
+  (`192.168.18.254:8556`, `ice_servers: []`); `playback_transport='webrtc_only'`
+  nas 11 streams; `sub_stream_url=/Streaming/Channels/102` nas 10 câmeras
+  alcançáveis (a grade usa 640×360/480); kiosk em grade **4×3** com um único
+  Chromium (sem consumers duplicados).
+- **Validação:** SDP só com `192.168.18.254:8556` (sem `*:8555`/srflx);
+  10/10 câmeras com **1** consumer `webrtc/whep` cada; kiosk real com 10 tiles
+  ao vivo; `cam-99` segue fora da LAN; gravação na stream principal; CPU do
+  renderer ~135% (sem VA-API no Ironlake, como antes).
+- **Rollback:** restaurar
+  `/root/lightnvr-webrtc-fix-20261109/lightnvr.db` + `docker-compose.yml`,
+  `lightnvr.ini` e `override.yaml`; para desfazer só os substreams, usar
+  `db-before-substreams.db`; `docker compose up -d` e recarregar o kiosk.
+- **Docs:** `stacks/lightnvr/README.md`; `AGENTS.md` (pendência resolvida).
+
+## [Corrigido] — 2026-11-03 — LightNVR: tiles pretas no Live View (MSE → HLS)
+
+- **Sintoma:** `cam-14` (e depois `cam-18`) sem imagem no kiosk, apesar de frame
+  JPEG `200`, gravação e consumer no go2rtc. O defeito migrava de câmera ao
+  recarregar a página.
+- **Causa observada:** no modo **Auto/MSE**, o tile preto acumulava **dois
+  consumers `mse/fmp4`** no go2rtc; os tiles com imagem tinham um. Recarregar o
+  Chromium do kiosk criava o consumer da `cam-14`, mas deixava outra câmera preta.
+- **Correção:** `UPDATE streams SET playback_transport='hls_only' WHERE
+  enabled=1 AND streaming_enabled=1` (11 streams). O `CHECK` do schema exige
+  `'hls_only'`, não `'hls'`.
+- **Validação:** grade 2×2 paginada (4+4+3) no kiosk; 11/11 câmeras com imagem
+  nas páginas 1–3, incluindo `cam-14`; 4 consumers HLS por página, sem duplicata
+  MSE.
+- **Rollback:** restaurar
+  `/root/lightnvr-camfix-20261103/lightnvr.db.bak-hls-20261103` ou voltar
+  `playback_transport='auto'` e recarregar o Chromium (sem restart do container).
+- **Docs:** `stacks/lightnvr/README.md` atualizado com a causa e o rollback.
+
+## [Corrigido] — 2026-11-03 — LightNVR: `cam-99` sem gravação e `cam-16` fantasma
+
+- **`cam-99` (BVR .99) sem gravação:** a câmera ficou fora da LAN desde
+  2026-11-01; quando voltou, o `MP4Writer` permaneceu em cooldown e não criava
+  segmentos (último `.mp4` de 2026-11-01). `docker restart lightnvr` refez o
+  writer; validado frame JPEG `200` e segmentos novos de 30 s.
+- **`cam-16` (.16) sem imagem:** sem resposta em 80/443/554/8000, `recv=0`,
+  nenhum `.mp4` e loop de recuperação a cada 30 s. Marcada no DB como
+  `enabled=0`, `streaming_enabled=0`, `record=0` para remover o tile preto e o
+  ruído; reabilitar só após probe RTSP `200 OK`.
+- **Validação:** 11 streams ativas com frame JPEG `200`; 11 com segmento novo
+  (≤2 s); `cam-16` responde `404` no go2rtc; `health-check` sem alertas
+  `nvr_cam` (resta o CRIT de CPU do kiosk). `lightnvr` `healthy`.
+- **Docs:** `stacks/lightnvr/README.md` atualizado para 0.44.3
+  (`72e308a7…`), inventário real de 12 streams (11 ativas + `cam-16`),
+  segmentos de 30 s, retenção herdada (`-1`) e observação de que `cam-10`
+  (Axis .10) responde na LAN mas não está cadastrada no DB atual.
+- **Backup/rollback:** DB e config em `/root/lightnvr-camfix-20261103/`;
+  reverter com o DB pré-fix + `docker restart lightnvr`.
+
+## [Corrigido] — 2026-10-31 — DoorIA: refresh de perfil e player CFTV
+
+- **Perfil/token:** os botões de perfil do `LoginScreen` agora chamam
+  `POST /api/v1/auth/switch-role`, gravam o token correspondente e só então
+  montam a sessão. Antes o token continuava `morador` mesmo escolhendo
+  Super Admin/Síndico (o admin via só 4 câmeras e o perfil errado).
+- **Refresh do navegador:** ao restaurar o usuário demo, o App valida o
+  payload do token (role + `expiresAt`) e reemite o token do perfil correto
+  se houver divergência; `logout` limpa o token. F5 mantém o perfil e as
+  câmeras permitidas.
+- **Player CFTV:** efeitos deixaram de depender do objeto `camera` inteiro
+  (recriado a cada poll de 3 s). O fallback sintético não reinicia mais a
+  cada atualização, e a transição `offline ↔ online` renegocia/derruba o
+  stream corretamente.
+- **Polling:** `refreshAllData` ganhou guarda de concorrência; os 18 GETs
+  não se sobrepõem mais quando uma rodada demora >3 s.
+- **Validação Chromium:** admin **5 câmeras** (1 vídeo real 640×480
+  `readyState=4` + 4 tiles offline), morador/operador **4**; vídeo continuou
+  fluindo após F5; fallback forçado manteve `captureStream=1` por 8 s (antes
+  reiniciava a cada poll).
+- **Auditoria CFTV:** as 4 câmeras sem imagem são placeholders
+  intencionalmente `offline` (`CAMERA_GARAGEM/HALL/GOURMET_ENABLED=false`,
+  sem RTSP/go2rtc; `cam-guarita-interna` sem stream próprio). Só o XPE
+  `192.168.18.98` tem imagem real; para exibir as demais é necessário
+  configurar RTSP/go2rtc e marcar o status como `online`.
+- **Imagem:** `dooria-app:homolog` = `sha256:a59dd6a3…`; anterior preservada
+  como `dooria-app:homolog-pre-p1e-20261031` (`sha256:95ff301f…`).
+- **Patches:** `0002` regenerado (**4.788 linhas**), `0001+0002` reproduzem
+  `/opt/dooria` com `diff` zero; smoke **26 OK/0 FAIL**.
+
+## [Corrigido] — 2026-10-29 — DoorIA: status sem campos sintéticos
+
+- **`uptime` real:** o evento AMI `FullyBooted` (`Uptime` em segundos) passa a
+  alimentar `asteriskAmi.getUptimeSeconds()`; o `/system/status` devolve, por
+  exemplo, `2d 2h 21m` em vez de `99.98%`.
+- **`rulesActive`:** passou a usar `PolicyEngine.ACTIVE_POLICY_RULES` (7 ações
+  canônicas com regra própria), em vez do valor fixo 28.
+- **`lastDecisionLatencyMs`:** `PolicyEngine.evaluate()` mede a latência real
+  de cada decisão (`performance.now()`) e expõe o último valor; validado
+  `0.01 ms` após uma avaliação de câmeras.
+- **Validação:** `tsc` OK; status `online / 4 endpoints / 0 canais /
+  uptime 2d 2h 21m / XPE offline / 7 regras / 0.01 ms`; smoke **26 OK/0 FAIL**;
+  4 containers `healthy`.
+- **Na etapa P1d:** imagem `dooria-app:homolog` = `sha256:95ff301f…`; anterior
+  preservada como `dooria-app:homolog-pre-p1d-20261029` (`sha256:2f3181de…`).
+- **Patches na etapa P1d:** `0002-homelab-local-changes.patch` regenerado (**4.559
+  linhas**), `0001+0002` reproduzem `/opt/dooria` com `diff` zero.
+- **Remanescente:** apenas `health-check` CRIT por load5 do kiosk em Live View
+  e `cam-16` físico; go-live do XPE depende de habilitar a conta SIP no device.
+
+## [Corrigido] — 2026-10-29 — DoorIA: fontes locais e CSP sem Google
+
+- **Local-First/offline:** removidos `preconnect` e stylesheet do Google
+  Fonts do `index.html`; a UI passa a usar a stack local do sistema
+  (`Segoe UI`/Roboto/`-apple-system`/DejaVu) com fallback para títulos. Nenhuma
+  requisição a `fonts.googleapis.com`/`gstatic.com` em runtime.
+- **CSP:** Report-Only endurecida para `style-src 'self' 'unsafe-inline'` e
+  `font-src 'self' data:` (sem domínios Google).
+- **Validação:** build sem referências a Google Fonts; SPA **200**
+  (`index-B8W6z2NL.js`); header CSP sem domínios externos; smoke **26 OK/0
+  FAIL**; 4 containers `healthy`.
+- **Na etapa P1c:** imagem `dooria-app:homolog` = `sha256:2f3181de…`; anterior
+  preservada como `dooria-app:homolog-pre-p1c-20261029` (`sha256:958de27b…`). Rollback:
+  reaplicar a tag e `docker compose up -d --no-deps dooria-app`.
+- **Patches na etapa P1c:** `0002-homelab-local-changes.patch` regenerado (**4.468
+  linhas**), `0001+0002` reproduzem `/opt/dooria` com `diff` zero.
+- **Remanescente:** `uptime`/`rulesActive`/`lastDecisionLatencyMs` estáticos;
+  `health-check` segue CRIT por kiosk/cam-16.
+
+## [Corrigido] — 2026-10-29 — DoorIA: Asterisk não-root/read-only e status real via AMI
+
+- **Asterisk sem root/rootfs gravável:** `dooria-asterisk` agora roda como
+  `1000:1000` (asterisk) com `read_only: true`, `cap_drop: ALL` e **sem**
+  `cap_add`; escritas ficam nos volumes (`/etc/asterisk`, `/var/log`,
+  `/var/spool`) ou em tmpfs (`/run/asterisk`, `/var/cache/asterisk`, `/tmp`).
+  O `astdb` foi movido para `/var/spool/asterisk` e o entrypoint remove
+  `.conf` gerados por execuções antigas como root antes de recriá-los.
+- **Logs:** `messages.log`/`queue_log`/`CDR` antigos pertenciam a root e
+  causavam `Permission denied`; foram copiados para
+  `/root/dooria-audit-20261029/p1b/logs-before-p1b/` e recriados como uid 1000.
+- **`pjsip.conf`:** comentários gerados passaram de `#` para `;` (sintaxe
+  Asterisk). `res_pjsip_refer.so` foi `noload` (transferência SIP não é usada
+  pelo DoorIA; DTMF/portões não dependem dela), eliminando o erro
+  `Too many modules registered` do pjproject.
+- **`/system/status` real:** `PJSIPShowEndpoints` + `CoreShowChannels` via AMI
+  substituem os valores fixos. Validado **4 endpoints / 0 canais** (antes
+  14/2); `xpe3115.status` agora deriva do estado real do endpoint 100
+  (**offline** até o XPE registrar) e `asterisk.status` do AMI. Sem fallback
+  sintético quando o AMI está indisponível.
+- **Validação:** 4 containers `healthy`; `ps` mostra `asterisk` (não root);
+  rootfs read-only confirmado; endpoints 100/101/102/201 preservados; smoke
+  **26 OK/0 FAIL**; E2E SIP `REGISTER` digest **200**, contact `Avail`,
+  callback DTMF **202** e sem segredo **401**; sem `Too many modules` nem
+  `Permission denied` nos logs recentes.
+- **Imagem:** `dooria-app:homolog` = `sha256:ca560e3810bf…`; anterior
+  preservada como `dooria-app:homolog-pre-p1b-20261029`
+  (`sha256:5b5933b6…`). Rollback: reaplicar essa tag (ou
+  `homolog-pre-p1-20261029` para o estado anterior ao P1) e
+  `docker compose up -d --no-deps dooria-app`.
+- **Patches:** `0002-homelab-local-changes.patch` regenerado (**4.439
+  linhas**), `0001+0002` reproduzem `/opt/dooria` com `diff` zero.
+- **Remanescente na etapa:** fontes Google externas (corrigidas no P1c);
+  `uptime`, `rulesActive` e `lastDecisionLatencyMs` do status ainda são
+  estáticos; `health-check` segue CRIT por kiosk/cam-16.
+
+## [Corrigido] — 2026-10-29 — DoorIA: hardening P1 (RBAC, privacidade, chamadas e headers)
+
+- **Solicitação:** corrigir os P1 da auditoria, assumindo as decisões e validando sem quebrar o modo LAN-only/homologação.
+- **Decisão:** corrigir no código (`server.ts`/`Header.tsx`) e remontar a imagem **offline** sobre `dooria-app:homolog` (sem `npm ci`/rede). A imagem anterior foi preservada como `dooria-app:homolog-pre-p1-20261029` (`sha256:d11946d6a17e…`) para rollback.
+- **RBAC/privacidade corrigidos:**
+  - `GET /api/v1/devices/cameras` agora aplica o mesmo `PolicyEngine.ACESSAR_CAMERA` de `/cameras`: morador **4 câmeras**, admin **5**; `cam-guarita-interna` deixou de aparecer para o morador.
+  - `GET /api/v1/units`: morador recebe **somente a própria unidade** (validado `1` unidade, `101`); perfis administrativos seguem recebendo todas.
+  - `GET /api/v1/gates`: `relayIp`/`relayPin` só para `super_admin`/`sindico`/`admin_sistema`/`admin_condominio` (admin `2/2` com relé; morador `0/2`). O frontend não usava esses campos.
+  - `GET /api/v1/system/status`: não privilegiados recebem `xpe3115.ip='LAN'`, `localNetwork.ipRange='LAN'` e banco `host='local'`, `port=0`; admin continua vendo `192.168.18.98`/`dooria-postgres`/`192.168.18.0/24`.
+  - `GET /api/v1/finance/summary`: passou a exigir papel administrativo (`403` para morador; `200` para admin). O módulo financeiro do morador continua exibindo apenas os próprios boletos.
+- **Chamadas em produção:** `POST /api/v1/calls/{xpe,qr}/start` agora bloqueia com `NODE_ENV=production` (antes só `DEPLOY_TARGET=guarita`/`STRICT_PRODUCTION_AUDIT`). XPE aceita IP confiável **ou** sessão `super_admin`/`sindico`/`admin_sistema`/`admin_condominio`/`operador`/`portaria`; QR aceita IP confiável **ou** sessão autenticada (inclui `morador`). **Efeito assumido:** visitante anônimo não inicia QR virtual em produção (não há validação criptográfica de `qrToken`); o totem físico continua via SIP/PJSIP.
+- **Headers/UI:** `app.disable('x-powered-by')`; adicionados `Referrer-Policy: no-referrer`, `Permissions-Policy` (camera/microphone self) e `Content-Security-Policy-Report-Only` (WebRTC; o Traefik já fornece HSTS/X-Frame/nosniff). Fallback do IP XPE no header trocado de `192.168.1.150` para `—`. Na etapa P1c as fontes Google foram removidas e a CSP passou a `self`/`data:`.
+- **Validação (homologação):** typecheck `tsc --noEmit` OK; `vite build` + `esbuild` OK; smoke-test **26 OK / 0 FAIL** (1 SKIP `alpine:3.20`); SPA nova (`index-Cnu3e7Pw.js`) **200**; WebRTC/go2rtc `camera_portaria` com **2 produtores**; `frame.jpeg` **12.782 bytes** (`ff d8`); 4 containers DoorIA `healthy`; headers efetivos via Traefik.
+- **Guarda de produção validada em container efêmero** (`NODE_ENV=production`, mesma rede/DB, chamadas a partir de IP não confiável): sem auth XPE/QR = **403**; morador XPE = **403**; morador QR = **200**; admin XPE = **200**; `/system/status` sem auth = **401**. Container removido após o teste.
+- **Patches:** `0002-homelab-local-changes.patch` regenerado por `scripts/regen-patches.sh` (**4.297 linhas**) e validado em worktree limpo (`0001+0002` reproduzem `/opt/dooria`, `diff` zero).
+- **Rollback:** `docker tag dooria-app:homolog-pre-p1-20261029 dooria-app:homolog && docker compose up -d --no-deps dooria-app`; para reverter também o código, restaurar os patches antigos em `/root/dooria-audit-20261029/patches.bak-20261029/` e reconstruir.
+- **Pendências remanescentes:** corrigidas nas entradas P1b/P1c/P1d (Asterisk não-root/read-only, `pjsip.conf`/módulos, contagens/uptime/latência reais e fontes locais). Resta `health-check` **CRIT** por load5 do kiosk em Live View e `cam-16` físico.
+
+## [Corrigido/Auditado] — 2026-10-29 — DoorIA: WebRTC restaurado, patches reprodutíveis e auditoria funcional
+
+- **Solicitação:** auditar o DoorIA e validar todas as funcionalidades e menus (assumir, decidir e validar).
+- **Achado P0 (WebRTC quebrado em todas as câmeras):** `secrets/dooria/go2rtc.yaml` estava `600 root:root`, mas o `dooria-go2rtc` roda como `65534:65534`. O go2rtc subia **sem streams** (`/api/streams` = `{}`) e o app devolvia **502 `stream not found`**; o healthcheck antigo só consultava a API e permanecia `healthy`. Os logs provavam que o config não era lido (`rtsp :8554` em vez de `127.0.0.1:8554`).
+- **Correção P0:** `chmod 644` no runtime (modo já previsto por `gen-go2rtc-config.sh`; `secrets/` continua `700`), healthcheck do compose passou a exigir `"producers"` em `/api/streams`, e `dooria-go2rtc` foi recriado.
+- **Validação P0:** `POST /cameras/cam-totem-xpe/webrtc` → **200** com answer SDP; `frame.jpeg` real do XPE → **13.593 bytes** (`ff d8`); `/api/streams` lista `camera_portaria` (2 produtores); logs `rtsp 127.0.0.1:8554` e `webrtc :8555`; smoke-test sem regressão.
+- **Achado P0-2 (build não reprodutível):** o patch `0002` falhava em `68c155a` (`server.ts:2090`), o `0003` não tinha cabeçalho de diff e dois arquivos (`CondominiumContext.tsx`, migration `0001_amenities_reservations.sql`) estavam fora dos patches.
+- **Correção P0-2:** novo `0002-homelab-local-changes.patch` (diff completo, 4.140 linhas) + `scripts/regen-patches.sh` (inclui untracked, aborta se achar segredo conhecido e valida em worktree limpo com `diff` zero). `0001+0002` reproduzem `/opt/dooria`; antigos `0002`/`0003` foram substituídos (backup em `/root/dooria-audit-20261029/patches.bak-20261029/`).
+- **Auditoria funcional:** 75 rotas; GETs do super admin = 200; sem token = 401; RBAC bloqueia `xpe/config`, `audit`, `events`, `discovery`, `condominium/reset`, `xpe/trigger-relay` e gravações; câmeras 5→4 para morador; stream da câmera técnica 403; E2E `start→answer→*07→hangup` OK (“atendida”); Asterisk 4 endpoints/ACL/DTMF/AMI OK; Postgres 18 tabelas/2 migrations; 3 dumps + timer ativos; PWA/SPA e deep links 200.
+- **Pendências P1:** RBAC/privacidade/chamadas/headers corrigidos no P1; Asterisk não-root/read-only e contagens reais no P1b; Google Fonts removido no P1c; `uptime`/`rulesActive`/latência reais no P1d. Resta o `health-check` CRIT por kiosk/cam-16. Ver `stacks/dooria/README.md` §Hardening.
+- **Contexto:** `health-check` segue **CRIT** por load5 9,48 (kiosk em Live View) e `cam-16` físico; o DoorIA em si usa pouco recurso (app 2,8%, go2rtc 8,4%, Asterisk 1%, Postgres 0%).
+- **Rollback:** restaurar `docker-compose.yml` de `/root/dooria-audit-20261029/` e `chmod 600 secrets/dooria/go2rtc.yaml` (volta a quebrar o WebRTC); patches antigos no backup citado.
+
+## [Diagnosticado] — 2026-10-29 — Carga de CPU do kiosk (Live View) e retry do cam-16
+
+- **Contexto:** o `health-check` passou a acusar `CRIT: CPU load5>8` de forma sustentada após o kiosk ser posto em Live View 2×2 (ADR-025).
+- **Causa raiz (medida):** o Chromium do kiosk abre **MSE/HLS para ~10 câmeras**, não só as 4 visíveis do `cols=2&rows=2` (a UI embutida no binário não limita o carregamento por grade). Resultado: `renderer` ~**135%** de CPU (decodificação por software; Ironlake sem VA-API), `go2rtc` ~31% e **33 consumidores** no go2rtc (`preload` + `rtsp` de gravação + `mse/fhl`). Load5 fica ~8,5 em 4 threads; PSI CPU `some` ~50–58%, `full` = 0 (não há travamento total).
+- **cam-16 offline:** além do `MP4Writer` (retry a cada ~25 s), o monitor do go2rtc registra `appears STUCK` a cada ~30 s. **Decisão:** manter `record=1` e `streaming_enabled=1` para a câmera **voltar a gravar sozinha** quando o PoE/cabo for restaurado; o `CRIT` de frescor do cam-16 é o sinal correto da falha **física** (não suprimido).
+- **Decisão sobre CPU:** preservar a escolha do usuário (Live View em tela cheia). **Não** foi alterada a grade nem o `HOMELAB_KIOSK_URL`. Enquanto o kiosk estiver em Live View, o `health-check` seguirá **CRIT** por CPU; a **Homepage** (`HOMELAB_KIOSK_URL=https://kiosk.home.arpa/`, ADR-025) leva o Chromium a ~45% e devolve o relatório a **OK** (exceto o cam-16 físico).
+- **Validação:** 13/13 containers healthy; **11/11 câmeras** com segmento novo (≤4 s); `cam-16` confirmada `record=1` no DB e na API.
+- **Sincronização de drift:** fonte `/opt/docker/host/kiosk/homelab-kiosk.service` (ainda 3×4) igualada ao `/etc` em **2×2** (`diff` vazio); comentário de "lazy-load" corrigido (a UI **não** limita); `stacks/lightnvr/README.md`, `SERVICES.md` (grade 2×2 + digest LightNVR 0.44.3), `docs/network/current-network.md` e `AGENTS.md` atualizados.
+- **Rollback/ajustes:** nenhuma mudança destrutiva. Para trocar o kiosk: editar `HOMELAB_KIOSK_URL` em `/etc/systemd/system/homelab-kiosk.service` e `systemctl restart homelab-kiosk`.
+
+## [Atualizado] — 2026-10-29 — Pi-hole v6: auditoria, atualização, bloqueio religado e DNS de câmeras
+
+- **Solicitação do usuário:** verificar se o Pi-hole está devidamente configurado, atualizado e validado; assumir, decidir e validar.
+- **Achados da auditoria:**
+  1. **Bloqueio DESABILITADO** (`pihole status` → `blocking is disabled`), apesar de a estrutura de listas existir.
+  2. **Desatualizado:** Core 6.4.3 / Web 6.6 / FTL 6.7.1. O upstream publicou digest novo (`latest` → `sha256:d3413471…`).
+  3. **`kiosk.home.arpa` ausente do Pi-hole** — porém isso é **proposital** (só `/etc/hosts`; rota protegida por allowlist em `configs/traefik/dynamic/kiosk.yml`). Não foi adicionado.
+  4. Câmeras sem nome DNS (`cam-*.home.arpa` falhavam).
+  5. Raiz `pihole.home.arpa` respondia **404** (Pi-hole v6 serve a UI em `/admin/`).
+- **Mudanças:**
+  1. `docker-compose.yml` do Pi-hole: digest `5b9c8cf5…` → `d3413471…` (Core **6.5**, Web **6.6.1**, FTL **6.8**, todas as últimas).
+  2. Bloqueio religado (`pihole enable`); persistido em `pihole.toml` (`dns.blocking.active=true`).
+  3. Novos `host-record` das câmeras em **`pihole.toml` (`dns.hosts`) e `99-local.conf`** (espelhados, conforme `AGENTS.md`): `cam-12`…`cam-19`, `cam-22`, `cam-26`, `cam-98`→`.98`, `cam-99`→`.99`.
+  4. Novo `configs/traefik/dynamic/pihole-redirect.yml`: 301 de `https://pihole.home.arpa/` → `/admin/`.
+  5. `monitoring/health-check.sh`: o check do Pi-hole passa a aceitar **301** (`200301403302`); antes o redirect legítimo era contado como indisponível.
+- **Validação:**
+  - `pihole -v` → Core 6.5 / Web 6.6.1 / FTL 6.8; `blocking is enabled`; container `healthy`.
+  - 23 hosts no TOML (11 serviços + 12 câmeras); 23 `host-record` no `99-local.conf`; `kiosk.home.arpa` segue **NXDOMAIN** de propósito.
+  - 22 nomes testados via `dig @192.168.18.254` → 0 falhas; bloqueio retorna `0.0.0.0` para `doubleclick.net`, `googlesyndication.com` etc.; upstream externo OK.
+  - `https://pihole.home.arpa/` → **301** → `/admin/login` → **200**; Homepage já apontava para `/admin/`.
+- **Rollback:** reverter o digest no compose para `5b9c8cf5…` e `docker compose up -d`; remover `pihole-redirect.yml`; restaurar `/root/pihole-20261029/99-local.conf.bak-*` e `data/pihole/config/pihole.toml.bak-20261029-*`.
+- **Observação (fora do escopo):** o `health-check` geral segue **CRIT** por dois motivos conhecidos — `cam-16` offline (físico) e load5 ~9 (kiosk em **Live View 2×2**, trade-off do ADR-025; a Homepage é o padrão de baixo CPU). Nenhum dos dois é regressão do Pi-hole.
+
+## [Configurado] — 2026-10-28 — Kiosk da TV exibe o Live View do LightNVR em tela cheia
+
+- **Solicitação do usuário:** as imagens do LightNVR em tela cheia (kiosk da TV) não estavam exibindo; corrigir e validar, usando Chromium + Fluxbox.
+- **Estado anterior:** o quiosque exibia a **Homepage** (`kiosk.home.arpa`, estática, sem vídeo) desde a Etapa 35/ADR-025 para economizar CPU do notebook (Chromium ~126% → ~45%).
+- **Correção:**
+  1. Definido `HOMELAB_KIOSK_URL="https://nvr.home.arpa/?cols=3&rows=4&controls=0"` no `homelab-kiosk.service` (e na fonte em `stacks/lightnvr/../homelab-kiosk.service`): grade 3×4, sem controles, lazy-load (só as tiles visíveis abrem stream no go2rtc).
+  2. O kiosk foi re-iniciado (Xorg :0 + Fluxbox + Chromium --kiosk); a janela abre em **fullscreen** com o título "Live View - LightNVR".
+  3. O go2rtc escutava apenas em `127.0.0.1:1984` dentro do container, então o Traefik (fora do container) não alcançava `/go2rtc` (Bad Gateway) e as tiles ficavam brancas. Definido `go2rtc_config_override` (`api.listen: 0.0.0.0:1984`) via API de settings do LightNVR; agora o Traefik alcança o go2rtc (HTTP 200) e serve playlist HLS válida.
+- **Validação:**
+  - Chromium em fullscreen mostrando o Live View do NVR.
+  - go2rtc com consumidores ativos vindos do kiosk (23 consumidores totais; cada câmera visível consome stream).
+  - HLS (`/go2rtc/api/stream.m3u8?src=cam-13`) HTTP 200 com playlist válida via Traefik.
+  - Container lightnvr `running | healthy`; todos os containers do stack healthy (health-check OK).
+- **Trade-off:** grade ao vivo decodifica vídeo por software (CPU do kiosk sobe; era ~126% com 10 câmeras). Conforme ADR-025, a Homepage segue como padrão; o Live View fica disponível via `HOMELAB_KIOSK_URL`.
+- **Docs:** entrada neste `CHANGELOG.md`; comportamento documentado em `stacks/lightnvr/README.md`, `SERVICES.md`, `AGENTS.md` e `ARCHITECTURE-DECISIONS.md` (HOMELAB_KIOSK_URL).
+
+## [Configurado] — 2026-10-28 — LightNVR: inventário completo das câmeras Hikvision e correção do volume de banco
+
+- **Solicitação do usuário:** revisar, corrigir e validar que **todas** as câmeras Hikvision estejam configuradas e exibindo imagem na aba *Live View*.
+- **Descoberta (scan `192.168.18.0/24`, porta 554):** 12 câmeras Hikvision físicas acessíveis com RTSP — `.12` (Cam-Portao), `.13` (Cam_Rua_Avenida), `.14`, `.15`, `.17`, `.18`, `.19` (Portao-Interno-2), `.22`, `.26` (Piscina), `.98` (640x480), `.99`; `.16` **offline** (sem ARP/ping, portas 80/443/554 fechadas). `.10` responde na 554 mas não autentica com as credenciais das câmeras (não é destas).
+- **Adicionadas/configuradas:** `cam-12`, `cam-19`, `cam-22`, `cam-26`, `cam-99` (as demais já existiam). Todas com `admin` + senha RTSP das câmeras.
+- **Causa raiz de configuração enganosa:** a **imagem** declara `VOLUME /var/lib/lightnvr/data/database`, então o Docker criava um **volume anônimo** que *sobrepunha* o bind mount do host nesse subdiretório. Por isso edições no `lightnvr.db` do host não tinham efeito (havia dois bancos divergentes: host obsoleto de 226 MB e volume anônimo em uso, com credencial antiga `admin:12345` em `cam-13/15/16/17/18`).
+  - **Correção:** bind explícito adicionado ao `stacks/lightnvr/docker-compose.yml`:
+    `- /opt/docker/data/lightnvr/var-lib/lightnvr/data/database:/var/lib/lightnvr/data/database:rw`
+    (sobrepõe o `VOLUME` da imagem). DB real sincronizado para o host e container recriado; `database` agora aponta para o caminho do host.
+- **Causa raiz de lockout/erros RTSP:** o LightNVR abria **3 sessões RTSP por câmera** (fonte + `ffmpeg:#audio` + `ffmpeg:#video`). Modelos Hikvision de entrada (ex.: DS-2CD1323G0E-I) têm limite baixo de sessões, gerando `401 Unauthorized`/lockout e travando o *Live View*, inclusive de câmeras que antes funcionavam.
+  - **Correção:** para cada stream, `go2rtc_source_override` = URL RTSP única (`#transport=tcp#timeout=30`) e `record_audio=0` → **1 sessão por câmera** com multiplexação no go2rtc (gravação + Live View compartilham a mesma sessão).
+- **Recuperação de lockout:** `cam-12` entrou em *Illegal Login Lock*; foi desabilitada por ~90 s (cessar reconexões), o ISAPI voltou a `200` e ela foi reabilitada e validada.
+- **Validação (Live View via MSE/HLS — WebRTC segue desabilitado):**
+  - 11/11 câmeras acessíveis exibindo imagem (frame JPEG decodificado via go2rtc) e `Running`/`Degraded`.
+  - HLS (`/go2rtc/api/stream.m3u8?src=...`) HTTP 200 com playlist válida.
+  - Todas as 11 gravando (6–7 segmentos `.mp4` a cada 3 min).
+  - Container `running | healthy`; `/api/health` `healthy:true`.
+- **Pendente (físico):** `cam-16` — câmera **offline na rede** (inacessível); requer verificação de alimentação/PoE/cabo no local. Configuração (URL `.../Streaming/Channels/101`) mantida para subir sozinha quando voltar.
+- **Observação:** permanece um stream duplicado `cam-02-192.168.18.14` (mesma câmera de `cam-14`, herdado). Não removido para não alterar preferência do usuário; pode ser excluído se desejado.
+- **Docs:** entrada neste `CHANGELOG.md`; pendência **M4** (lockout RTSP das câmeras) atualizada — recuperação agora automatizada pela configuração de sessão única.
+
+## [Corrigido] — 2026-10-27 — LightNVR: rollback para 0.42.9 apos tentativa falhada de atualizacao para 0.44.3
+
+- **Solicitacao do usuario:** atualizar o LightNVR para a versao 0.44.3.
+- **O que aconteceu:** a imagem `ghcr.io/opensensor/lightnvr:0.44.3` (digest `sha256:72e308a79050e48a6423940d92dcfffcf486eba7421cfd5d7262fbbd9d1f375f`) foi baixada e o `docker-compose.yml` atualizado com o novo digest. O container foi recriado, mas entrou em loop de restart (unhealthy).
+- **Causa raiz:** a versao 0.44+ roda como UID:GID 10001:10001 (nao-root), enquanto as versoes anteriores rodavam como root. Os volumes bind-mounted estao owned by root (0:0), e o novo usuario nao consegue gravar neles. Mensagem de erro do LightNVR: "LightNVR runs as UID:GID 10001:10001 and cannot change ownership of existing volumes."
+- **Correcao:** rollback imediato para a versao 0.42.9 (digest `sha256:8e0df8cbf0ef82ddcbd39c37a55de93a45debf0ff5f08cc86dc2eec1fc2cfca5`), que ja estava funcionando. O `docker-compose.yml` foi revertido para o digest anterior.
+- **Validacao apos rollback:** container `running | healthy`, `nvr.home.arpa` HTTP 200, health interno `{"healthy":true,"failedRequests":0}`, 10 segmentos de gravacao recentes em todas as 10 cameras.
+- **Para migrar para 0.44+ no futuro:** e necessario executar, com o container parado, `chown -R 10001:10001` nos diretorios de bind mount do host (`/opt/docker/data/lightnvr/etc-lightnvr`, `/opt/docker/data/lightnvr/var-log`, `/opt/docker/data/lightnvr/var-lib/lightnvr/data`, `/opt/lightnvr-recordings`), depois recriar o container com o novo digest. Isso altera permissao dos arquivos de configuracao e dados existentes.
+- **Docs:** `stacks/lightnvr/README.md` ja documenta o guard e a protecao do HD; a nota sobre o rollback foi adicionada ao `docker-compose.yml`.
+
+## [Corrigido] — 2026-10-27 — LightNVR: rollback para 0.42.9 apos tentativa falhada de atualizacao para 0.44.3 (3a tentativa)
+
+- **Solicitacao do usuario:** atualizar o LightNVR para a versao 0.44.3.
+- **O que aconteceu:** a imagem `ghcr.io/opensensor/lightnvr:0.44.3` (digest `sha256:72e308a79050e48a6423940d92dcfffcf486eba7421cfd5d7262fbbd9d1f375f`) foi baixada e testada 3 vezes. Todas falharam com loop de restart (unhealthy).
+- **Causa raiz:** a versao 0.44+ roda como UID:GID 10001:10001 (nao-root), enquanto as versoes anteriores rodavam como root. O container tem hardening `cap_drop: ALL` + `no-new-privileges:true`, o que impede o usuario 10001 de:
+  1. Gravar o PID file em `/var/run/lightnvr.pid` (mesmo com tmpfs em /var/run, nao resolveu)
+  2. Gravar no banco de dados em `/var/lib/lightnvr/data/database/lightnvr.db` ("unable to open database file")
+- **Correcao:** rollback imediato para a versao 0.42.9 (digest `sha256:8e0df8cbf0ef82ddcbd39c37a55de93a45debf0ff5f08cc86dc2eec1fc2cfca5`), que ja estava funcionando. O `docker-compose.yml` foi revertido para o digest anterior.
+- **Validacao apos rollback:** container `running | healthy`, `nvr.home.arpa` HTTP 200, health interno `{"healthy":true,"failedRequests":0}`, gravacoes retomando.
+- **Para migrar para 0.44+ no futuro:** e necessario mais do que chown nos bind mounts. Seriam precisos ajustes no compose (capabilities especificas, user, volumes adicionais para /var/run e possivelmente outros caminhos), com o container parado, `chown -R 10001:10001` nos diretorios de bind mount do host, e testes cuidadosos. Nao eh uma mudanca trivial devido ao hardening do container.
+
+## [Pendência] — 2026-10-27 — Acesso remoto externo (WAN) mantido bloqueado (LAN-only)
+
+- **Solicitação do usuário:** expor `home.ai.slz.br` via tunnel Cloudflare para acessar o home lab de fora da LAN.
+- **Decisão:** NÃO executado. Manter a postura **LAN-only, sem WAN** conforme `AGENTS.md` e **ADR-028** (`ARCHITECTURE-DECISIONS.md`).
+- **Motivo:** expor DoorIA (controle de fechaduras, PIN de encomendas, convites QR) e LightNVR (câmeras CFTV) à WAN é um risco crítico de segurança física. Exigiria novo ADR, mudança nas regras de ouro e avaliação de risco antes de qualquer alteração.
+- **Caminho suportado:** acesso remoto via **VPN (Etapa 08)**. Conectar na VPN e acessar normalmente como se estivesse na LAN:
+  - `https://portaria.home.arpa`
+  - `https://nvr.home.arpa`
+  - `http://192.168.18.254:8083` (DoorIA por IP, login JWT)
+- **Se a VPN ainda não estiver configurada:** configurar WireGuard no RouterOS (RB-Sevila), expondo apenas a porta da VPN na WAN (não os serviços internos).
+- **Validação:** firewall `nftables` confirmado — `DOCKER-USER` dá DROP para origem fora de `192.168.18.0/24`; nenhum serviço publicado na WAN; `INPUT` do host aceita apenas `{22, 53, 80, 443}` da LAN.
+- **Para avançar:** usuário deve criar um novo ADR autorizando exposição WAN e alterar as regras de ouro do `AGENTS.md`. Sem isso, não há execução.
+
+## [Corrigido] — 2026-10-27 — LightNVR: guard não para mais o container só por HD de gravação ausente (preserva live view)
+
+- **Solicitação:** o LightNVR deve continuar exibindo imagem (live view) mesmo quando o HDD de gravações não estiver montado, em vez de ficar totalmente offline.
+- **Antes:** `lightnvr-storage-guard.sh` parava o container `lightnvr` sempre que `/opt/lightnvr-recordings` não estava montado (UUID `204f585b-…`), deixando o NVR indisponível.
+- **Depois:** o guard **mantém o container rodando** quando o HDD está ausente (live view e API seguem acessíveis) e apenas grava um alerta crítico. As gravações recentes iriam para o SSD via bind vazio do mountpoint, então o container só é parado como **EMERGÊNCIA de last-resort** quando o filesystem raiz ultrapassa `ROOTFS_USAGE_EMERGENCY` (padrão 90%, ajustável via env). Quando o HDD volta, o guard reinicia o container automaticamente (marcador `lightnvr-guard.stopped`).
+- **Detecção de bind obsoleto (re-enumeração USB sdb→sdc) mantida:** reinicia o container quando `st_dev` do path no host difere do container.
+- **Validação:** `bash -n` OK; execução com HDD montado → `OK: HD NVR montado`, exit 0; container `lightnvr` segue `running healthy`; backup diário do DB (integrity=ok, rotação 3) inalterado.
+- **Docs:** `stacks/lightnvr/README.md` §"Proteção contra HD desmontado" e §Recuperação atualizados.
+- **Nota:** o arquivo `go2rtc.yaml` (senha RTSP em texto claro) já foi deixado `600` nesta mesma data.
+
+## [Corrigido] — 2026-10-27 — LightNVR: go2rtc.yaml expunha senha RTSP em texto claro com permissão 644
+
+- **Achado de auditoria:** `/opt/docker/data/lightnvr/etc-lightnvr/go2rtc/go2rtc.yaml` continha a senha RTSP (`admin:<REDACTED>`) em texto claro em cada URL de stream (`rtsp://admin:...@192.168.18.x:554/...`) e estava com permissao `644` (legivel por todos), enquanto `lightnvr.ini` ja estava `600`. Viola a regra de segredos (senhas nao em configuracao legivel por todos).
+- **Causa raiz:** o go2rtc/LightNVR exige user:pwd na URL RTSP; o arquivo era deixado com permissao padrao 644.
+- **Correcao:** `chmod 600 go2rtc.yaml` (somente root le/escrita). O container roda como root e monta o caminho rw, entao segue funcionando.
+- **Validacao:** permissao confirmada `600`; container `lightnvr` segue `running healthy`; dashboard via Traefik (nvr.home.arpa) HTTP 200; as 10 camereas respondem na porta 554 e gravaram mp4 hoje (27 out); snapshot diario (integrity=ok, rotacao 3) e storage-guard (HD montado, protege SSD) seguem operacionais.
+- **Nota residual:** a senha permanece em texto claro no conteudo do arquivo (limitacao do go2rtc, que nao suporta secrets para RTSP); o arquivo nao e versionado no git (gitignored) e o acesso ao host ja e restrito a root.
+
+## [Corrigido] — 2026-10-27 — DoorIA: `npm run test` abortava contra o env real do deploy (fixtures AMI não-herméticos)
+
+- **Sintoma:** a suíte de regressão falhava na **seção 8** com
+  `❌ FALHA: Canal preferencial existente e ativo é validado com sucesso`
+  (1ª asserção da seção 8, abortando o restante) quando executada com o
+  **env real do deploy**.
+- **Causa raiz:** os fixtures AMI assumem a identidade canônica do XPE
+  (**25** `callerIdNum: '8000'`, **zero** `'100'`; endpoint `xpe_3115`), mas
+  `findActiveChannelForXpe` deriva o `xpeId` de `XPE_SIP_USERNAME` — fixado como
+  **`100`** em `secrets/dooria/app.env`. Só **1 de ~20** chamadas da suíte passava
+  `xpeIdentifier` explícito, então todo o resto herdava o env. O Asterisk real
+  possui endpoints `100/101/102/201` (não existe `xpe_3115`/`8000`), confirmando
+  que o cenário do teste é sintético e independente do deploy.
+- **Correção:** `runRegressionTests()` agora fixa
+  `process.env.XPE_SIP_USERNAME = '8000'` (cenário canônico dos fixtures),
+  tornando a suíte **hermética**. Nenhuma alteração na lógica de produção:
+  o canal real `PJSIP/100-*` continua casando por construção com `xpeId=100`
+  (Critérios 1 e 2 de `isDirectXpeChannel`).
+- **Validação:** **478/478 aprovados** rodando com o **env real (`XPE_SIP_USERNAME=100`)**,
+  sem overrides; antes falhava já na asserção 8.1. Smoke test **27 OK / 0 FAIL**.
+
+## [Corrigido] — 2026-10-27 — DoorIA: `tsc --noEmit` acusava evento inexistente `XPE_RELAY_TESTED`
+
+- **Sintoma:** `npm run lint`/`tsc --noEmit` retornava
+  `server.ts(2643,20): error TS2345: Argument of type '"XPE_RELAY_TESTED"' is not assignable to parameter of type 'EventBusEventType'.`
+  (único erro do repositório).
+- **Causa raiz:** o endpoint `POST /api/v1/xpe/test-relay` (criado na correção das
+  5 rotas mortas) publica o evento `XPE_RELAY_TESTED`, que **não** foi adicionado
+  ao union `EventBusEventType` em `src/types.ts`. Passou despercebido porque o
+  build de produção usa `esbuild`, que **não** typechecka.
+- **Correção:** `| 'XPE_RELAY_TESTED'` incluído no union (mudança apenas de tipo,
+  apagada na compilação → **sem rebuild** do `dooria-app`).
+- **Validação:** `tsc --noEmit` → **EXIT=0 (0 erros)**. Observação operacional: o
+  host ganhou `node_modules` completo (gitignored, `package*.json` intactos),
+  viabilizando o typecheck no host — antes `tsc` não estava disponível.
+
+## [Corrigido] — 2026-10-16 — DoorIA: visualizador de Auditoria perdia o histórico (lia memória, não o banco)
+
+- **Sintoma:** módulo "Engenharia & Auditoria" exibia **"Logs de Auditoria
+  Imutáveis (8)"** — praticamente vazio — mesmo com **550 registros** no banco.
+- **Causa raiz:** `GET /api/v1/audit` devolvia o **array em memória** (`auditLogs`,
+  zerado a cada restart do container) em vez da tabela `audit_logs`; o parâmetro
+  `limit` era **ignorado**. O histórico durável persistido pelo `AuditService`
+  nunca era consultado.
+- **Correção:**
+  - Rota `GET /api/v1/audit` agora chama `AuditService.getRecentLogs(limit)`
+    (lê do PostgreSQL), com `limit` respeitado (1..500, default 100).
+  - `AuditService.getRecentLogs` agora ordena por `timestamp DESC` (antes sem
+    `orderBy`, o `limit` retornava as entradas **mais antigas**).
+- **Validação:** `limit=5/20/500` → 5/20/500 registros; ordem decrescente
+  confirmada; default 100; histórico alcança 2026-10-16 (sobrevive a restarts);
+  UI passou a exibir **(100)** em vez de (8). Smoke test **27 OK / 0 FAIL**.
+
+## [Corrigido] — 2026-10-16 — DoorIA: 5 botões mortos (rotas de API inexistentes = 404)
+
+- **Metodologia:** varredura de **todas** as chamadas `apiFetch`/`fetch` do
+  frontend cruzadas com as rotas declaradas em `server.ts` (72 chamadas únicas).
+- **5 rotas chamadas pelo front sem backend (retornavam 404):**
+  1. `POST /api/v1/units/:id/residents` — "cadastrar morador" (Gestão de Moradores).
+  2. `DELETE /api/v1/units/:id/residents/:residentId` — "remover morador".
+  3. `POST /api/v1/xpe/test-connection` — teste de rede do assistente XPE.
+  4. `POST /api/v1/xpe/test-sip` — teste de registro SIP do assistente XPE.
+  5. `POST /api/v1/xpe/test-relay` — teste de relé do assistente XPE.
+- **Correções:**
+  - **Moradores:** novos métodos `DatabaseRepository.addResident`/`deleteResident`
+    (tabelas `units`/`residents` já existiam no schema) + rotas com RBAC
+    (`super_admin`/`sindico`/`admin_sistema`), validação (nome/telefone
+    obrigatórios → 400; unidade/morador inexistente → 404) e audit log
+    (`MORADOR_CADASTRADO`/`MORADOR_REMOVIDO`).
+  - **Teste de rede XPE:** reachability real por TCP na porta HTTP do device
+    (latência real; sucesso/falha honestos; IP inválido → 400).
+  - **Teste SIP XPE:** probe **SIP OPTIONS via UDP** (não TCP — SIP é UDP, um
+    teste TCP daria falso negativo). Asterisk respondeu `401` → `success=true`
+    com RTT real; host inalcançável → `success=false` honesto.
+  - **Teste de relé XPE:** delega ao `GateControlService` (mesmo caminho do
+    `trigger-relay` existente), sem burlar RBAC/audit.
+- **Validação:** 5 rotas respondem (201/200/400/404 corretos; cadastro persiste
+  e remoçãosome do `GET /units`); re-varredura = **0 rotas mortas**; smoke test
+  **27 OK / 0 FAIL**; containers `healthy`.
+
+## [Corrigido] — 2026-10-16 — DoorIA: revisão completa do sidebar (Síndico → Dispositivos & XPE em branco)
+
+- **Escopo:** auditoria de **todo o sidebar** em 3 papéis (Super Admin, Síndico,
+  Morador), incluindo as 10 abas, 5 modais/atalhos (WebPhone, Totem XPE, QR
+  Intercom, Notificações Push, MaIA) e o seletor de papel RBAC.
+- **Resultado geral:** nenhum `ErrorBoundary` ("Recuperação do Sistema") e
+  nenhum `console.error` em nenhum item, para nenhum papel. Todos os módulos
+  montam e os modais abrem.
+- **Defeito encontrado e corrigido:** no papel **Síndico**, clicar em
+  **"Dispositivos & XPE"** (ou no atalho "Assistente XPE 3115") levava a uma
+  **área de conteúdo em branco** (`<main>` vazio). Causa raiz: `App.tsx`
+  renderizava `DeviceManagementModule` apenas para `super_admin`/`admin_sistema`
+  (`App.tsx:566`), mas o **sidebar do síndico oferecia o botão** e a **API já
+  permitia síndico** (`requireRole(['super_admin','sindico','admin_sistema'])`
+  em câmeras/iot/xpe) → desalinhamento sidebar × renderização × backend.
+- **Correção:** `App.tsx` agora também renderiza `DeviceManagementModule` para
+  `session.role === 'sindico'`.
+- **Validação pós-deploy:** Síndico → "Dispositivos & XPE" agora exibe "Gestão
+  de Dispositivos, Câmeras & IoT"; Morador (5 itens), Síndico (8 itens) e Super
+  Admin (10 itens + 5 modais + troca de papel) todos montam sem recovery/erros.
+  Smoke test: **27 OK / 0 FAIL**; containers `healthy`.
+- **Refino (mesma revisão):** ao liberar "Dispositivos" para o síndico, o painel
+  de **Discovery de câmeras** (que varre a rede e é restrito pela API a
+  `super_admin`/`admin_sistema`) passou a ser exibido a um papel sem permissão.
+  `DeviceManagementModule` agora recebe `session` e exibe o `CameraDiscoveryModule`
+  **apenas** para administradores; síndico vê uma nota "Discovery automático de
+  rede disponível apenas para administradores". Alinhamento renderização × API.
+  Validado: síndico sem painel de varredura; super_admin com o painel.
+
+## [Revisado] — 2026-10-16 — DoorIA: módulo "Dados do Condomínio" auditado (sem defeito)
+
+- **Escopo:** revisão completa do módulo `CondominiumSettingsModule` após o
+  pedido "ao clicar no Dados do Condomínio, revise, corrija e valide".
+- **Resultado:** **nenhum defeito de código encontrado.** O módulo não exibe a
+  tela de recuperação; todas as 4 sub-abas ("Dados Gerais & Gestão", "Regras
+  da Portaria & Acesso", "Parâmetros Financeiros & PIX", "Infraestrutura &
+  Rede LAN"), o **Salvar** e o **Restaurar Padrões** funcionam.
+- **Auditoria:** os 61 campos do formulário (`handleUpdate`) mapeiam para
+  campos reais de `CondominiumConfig` (nenhum campo órfão descartado em
+  silêncio); todas as seções do type são editáveis; `GET /api/v1/condominium`
+  devolve config **completa** para gestores (projeção pública só para morador,
+  que não vê o módulo); datas de mandato já vêm em `YYYY-MM-DD` (input `date`
+  OK); endpoint `POST /condominium/reset` responde 200.
+- **Obs.:** o módulo **não** tem caminho para o assistente XPE (só um campo
+  `xpeIp`), então não reproduz o crash corrigido na entrada anterior.
+- **Dados:** durante a validação o botão "Restaurar Padrões" foi exercitado e
+  **zerou o cadastro** (nome `PENDENTE`); a identidade foi **restaurada** via
+  `PUT /api/v1/condominium` → `Sevilla Residencial`, 42 unidades, 3 blocos,
+  4 andares, 36 vagas, vencimento dia 10. Smoke test: **27 OK / 0 FAIL**.
+
+## [Corrigido] — 2026-10-16 — DoorIA: "Recuperação do Sistema" ao configurar dispositivos (assistente XPE)
+
+- **Sintoma:** ao entrar em "Configurar Dispositivos" (e abrir/avançar no
+  Assistente XPE 3115-IP) o PWA exibia a tela de contenção do `ErrorBoundary`
+  ("Recuperação do Sistema Enlace-DoorIA").
+- **Causa raiz:** no `XpeIntegrationWizardModal`, o `useEffect` de carga fazia
+  `setConfig(data)` substituindo o objeto de configuração **inteiro** pela
+  resposta de `GET /api/v1/xpe/config`. Essa API devolve `videoStream`, mas
+  **não** `rtspStream` (nem todos os campos do formulário). Resultado:
+  `config.rtspStream` virava `undefined` e a Etapa 4 (Parâmetros de Vídeo)
+  quebrava em `config.rtspStream.rtspPort` / `.subType` (linhas 895/910) →
+  `TypeError: Cannot read properties of undefined` → `ErrorBoundary`.
+- **Correção:** `setConfig` agora faz **merge por seção** sobre o config atual
+  (`relay1`, `relay2` e `rtspStream` preservados; `rtspStream` também absorve
+  `videoStream` quando presente), e os acessos passaram a usar optional
+  chaining com fallback (`config.rtspStream?.rtspPort ?? 554`,
+  `?.subType ?? 0`). Reforço defensivo no card IoT
+  (`(dev.type || '').replace(...)`).
+- **Validação (`dooria-app` rebuilt `dooria-app:homolog`):** headless CDP —
+  "Configurar Dispositivos" monta (câmeras, IoT, totem) sem recovery; assistente
+  XPE abre e avança até a **Etapa 4**, campo "Porta RTSP" renderiza com `554`
+  preservado, **sem `ErrorBoundary` e sem erros de console**. Regressão: módulo
+  íntegro; `smoke-test` = **27 OK / 0 FAIL**; containers `healthy`. Rollback:
+  imagem `dooria-app:homolog-bak-20261016`.
+
+## [Corrigido] — 2026-10-16 — DoorIA: PUT do condomínio com merge raso e sem validação server-side
+
+- **`PUT /api/v1/condominium` — perda de dados em PATCHes parciais.** O
+  `CondominiumService.updateConfig` usava um *merge* raso
+  (`{...current, ...newConfig}`): enviar apenas uma seção parcial (ex.
+  `{financialSettings:{dueDay:15}}`) substituía a seção inteira e apagava os
+  campos irmãos (`pixKeyType`, `standardFee`, `bankName`, pulses, etc.).
+  **Correção:** *merge* profundo por seção — `address`, `sindico`,
+  `administrator`, `operationalSettings`, `financialSettings` e
+  `technicalSettings` são mesclados campo a campo sobre a base; escalares
+  (`unitsCount`, `floorsCount`, `parkingSpotsCount`, `blocks`) só são
+  sobrescritos quando presentes no patch.
+- **Ausência de validação server-side.** O endpoint aceitava qualquer payload
+  (nome vazio, `unitsCount` negativo, `dueDay` fora de 1–28, `pixKeyType`
+  inválido). **Correção:** `CondominiumService.validateConfigPatch` valida os
+  campos presentes no patch (nome obrigatório ≤160, unidades 1–500, andares
+  1–100, vagas 0–2000, blocos ≤50 strings não vazias, `dueDay` 1–28,
+  `pixKeyType` enum, DTMF não vazio) e a rota devolve `400` com a mensagem.
+- **Validação (`dooria-app` rebuilt `dooria-app:homolog`):** `PUT` com
+  `unitsCount=0`, `dueDay=30` e `name="   "` → **400** com mensagem; PATCH
+  parcial de `financialSettings`/`operationalSettings` altera só o campo
+  enviado e **preserva** os demais (merge profundo confirmado); PUT completo
+  (fluxo do formulário) → **200** íntegro; `dueDay` restaurado a 10 após os
+  testes. Regressão headless (CDP): aba Condomínio carrega com os valores
+  persistidos (nome, blocos), **sem erros de console**. `smoke-test` = **27 OK /
+  0 FAIL**; container `healthy`. Rollback: imagem `dooria-app:homolog-bak-20261016`.
+- **Notas:** validação só cobre campos presentes no patch (PUTs parciais
+  legítimos continuam permitidos); `id` não é alterável via payload.
+
+## [Corrigido] — 2026-10-16 — DoorIA: botões de IoT mortos e campos de estrutura física do condomínio sem UI
+
+- **Dispositivos IoT — botões "Editar" e "Remover" sem ação.** O card "IoT &
+  Relés Zigbee" exibia os ícones de edição e exclusão, mas nenhum tinha
+  `onClick`, e o backend só expunha `GET /api/v1/devices/iot` e `toggle`
+  (sem mutação). **Correção:** novos endpoints
+  `PATCH /api/v1/devices/iot/:id` (altera nome/localização) e
+  `DELETE /api/v1/devices/iot/:id`, com `requireRole` (gestor), `404` quando
+  inexistente, `400` sem campos e auditoria (`IOT_EDITADO`/`IOT_REMOVIDO`).
+  `DatabaseRepository` ganha `updateIotDevice`/`deleteIotDevice`. Frontend:
+  modal de edição IoT e exclusão com confirmação, ambos via `apiFetch`.
+- **Condomínio — `blocks`, `floorsCount` e `parkingSpotsCount` persistidos mas sem UI.** Os três campos já existiam no schema, no tipo `CondominiumConfig` e
+  eram persistidos pelo `PUT /api/v1/condominium`, mas não tinham formulário
+  (admin não conseguia cadastrá-los). **Correção:** novo bloco "Estrutura
+  Física do Condomínio" na aba Cadastral do `CondominiumSettingsModule`
+  (Blocos em texto separado por vírgula ↔ `string[]`, Andares e Vagas de
+  Garagem numéricos).
+- **Validação (`dooria-app` rebuilt `dooria-app:homolog`):** `PATCH`/`DELETE`
+  IoT → `200`; id inexistente → `404`; body vazio → `400`; auditoria gravada
+  (`IOT_EDITADO`/`IOT_REMOVIDO`). `PUT /condominium` grava e relê
+  `blocks=['Bloco A','Bloco B','Bloco C']`, `floorsCount=4`,
+  `parkingSpotsCount=36` (confirmado no banco). Auditoria headless (CDP):
+  modal IoT editou e persistiu na lista; campos de condomínio renderizam com
+  o valor do banco; **sem erros de console**. `smoke-test` = **27 OK / 0 FAIL**;
+  `health-check` = apenas WARN transitório de CPU (load5); containers
+  `healthy`. Rollback: imagem `dooria-app:homolog-bak-20261016`.
+- **Notas:** não há seed de dispositivos IoT (lista vazia por padrão);
+  `GET /api/v1/condominium` já expunha os três campos — a omissão era só de UI.
+
+## [Corrigido] — 2026-10-16 — DoorIA: alinhamento do banco às regras de negócio do frontend (Áreas Comuns + QR Intercom)
+
+- **Auditoria de regras de negócio × banco.** Foram encontrados e corrigidos
+  dois desalinhamentos entre o frontend e o PostgreSQL:
+  1. **Áreas Comuns & Reservas persistiam só em `localStorage`.** O
+     `AmenitiesModule` gravava amenities e reservas no navegador
+     (`enlace_amenities`/`enlace_reservations`), violando a arquitetura
+     *Local-First* (perdia dados ao limpar o navegador ou trocar de aparelho),
+     e existia uma tabela **órfã** `common_area_reservations` com modelo
+     divergente do tipo `Reservation` do front (usava `period` em vez de
+     `startTime`/`endTime`, sem `guestCount`/`feeAddedToBill`).
+     **Correção:** nova migração `0001_amenities_reservations` cria as tabelas
+     `amenities` e `reservations` modeladas **1:1** sobre os tipos `Amenity` e
+     `Reservation` do front (`openTime`/`closeTime`/`feeAmount`/`maxDurationHours`;
+     `reservationDate`/`startTime`/`endTime`/`guestCount`/`feeAddedToBill`/`status`),
+     **remove** a tabela órfã e faz **seed** das 4 áreas padrão do piloto.
+     `DatabaseRepository` ganha `getAmenities/createAmenity/updateAmenityStatus`,
+     `getReservations/createReservation/updateReservationStatus` e
+     `findReservationConflict`. Novos endpoints:
+     `GET/POST /api/v1/amenities`, `PATCH /api/v1/amenities/:id/status`,
+     `GET/POST /api/v1/reservations`, `PATCH /api/v1/reservations/:id/status`.
+     O módulo foi reescrito para persistir via `apiFetch` (sai do `localStorage`).
+  2. **`POST /api/v1/calls/qr/start` inexistente.** O QR Virtual Intercom
+     (`App.tsx`) chamava essa rota, mas ela **não existia** no servidor → `404`
+     (chamada via QR quebrada). **Correção:** endpoint implementado com o mesmo
+     modelo do `/calls/xpe/start` (origem `qr_virtual_intercom`, anti-flood e
+     guarda de produção física), devolvendo o `ActiveCall`.
+- **Regras de negócio de reserva agora validadas no servidor:** janela de
+  funcionamento do espaço, duração máxima (`maxDurationHours`), capacidade
+  (`guestCount ≤ capacity`), **conflito de horário** no mesmo espaço/data
+  (`409`), status automático (`pendente` se `requiresApproval`, senão `aprovada`)
+  e permissão de decisão (gestor aprova/rejeita; morador só cancela a própria).
+- **Validação (`dooria-app` rebuilt `dooria-app:homolog`, migração `0001`
+  aplicada):** tabelas `amenities`/`reservations` criadas, órfã removida, seed
+  de 4 áreas. `GET /amenities` → 4; `POST` cria; `PATCH` status OK;
+  `POST /reservations` → `pendente`; **conflito → `409`**; **fora da janela → `400`**;
+  `PATCH` aprova → `aprovada`; `GET /reservations` devolve o objeto completo do
+  tipo do front. `POST /calls/qr/start` → `200` com `origin=qr_virtual_intercom`.
+  Auditoria headless (CDP): aba "Áreas Comuns" renderiza as 4 áreas com
+  **`localStorage` limpo** (prova de que os dados vêm do banco), **sem erros de
+  console**. `smoke-test` = **27 OK / 0 FAIL**; `health-check` OK; container
+  `healthy`. Rollback: imagem `dooria-app:homolog-bak-20261016`.
+- **Notas:** `GET /api/v1/amenities` devolve todas as áreas a qualquer
+  autenticado; exclusão de área não expôs endpoint (seed/limpeza via DB);
+  reservas de teste removidas após a validação.
+
+## [Corrigido] — 2026-10-16 — DoorIA: módulo "Configurar Dispositivos" não persistia câmeras (stubs de API)
+
+- **Revisão** de `DeviceManagementModule`, `CameraDiscoveryModule` e das rotas
+  `/api/v1/devices/cameras*` e `/api/v1/discovery/import`. Defeitos corrigidos:
+  1. **`POST /api/v1/devices/cameras` era um stub:** apenas emitia evento e
+     respondia `{success:true}` sem **inserir no PostgreSQL** (ignorava o corpo).
+     A câmera "cadastrada" sumia ao recarregar. Agora valida o nome (400 se
+     vazio), persiste via `DatabaseRepository.addCamera()` (novo) e devolve a
+     câmera sanitizada (`201`).
+  2. **`DELETE /api/v1/devices/cameras/:id` era um stub:** não removia nada; o
+     frontend removia de forma otimista e a câmera reaparecia no reload. Agora
+     deleta via `DatabaseRepository.deleteCamera()` (novo), retorna `404` se
+     inexistente e `200` ao remover.
+  3. **`POST /api/v1/discovery/import` prometia "importada com sucesso no CFTV"
+     mas não persistia** o dispositivo validado (fluxo "Escanear Rede Local" →
+     "Ativar no CFTV"). Agora persiste a câmera REAL_HARDWARE validada e retorna
+     `201`; falha de persistência vira `500` (não mais falso positivo).
+  4. Menores: o `logAudit` do import usava autor fixo `'Super Admin'` (passou a
+     usar o usuário autenticado + IP do cliente); o rótulo **"Ramal SIP: 8000"**
+     era hardcoded (real é o `sipExtension` do `/api/v1/xpe/config`, hoje `100`)
+     e os chips DTMF `*07`/`*08` agora vêm de `operationalSettings`; o frontend
+     passou a usar `apiFetch` (antes `fetch` cru) e a exibir **erro no modal**
+     em vez de falhar em silêncio.
+- **Validação (`dooria-app` rebuilt `dooria-app:homolog`):** `POST` → `GET`
+  reflete a nova câmera e a linha **existe no PostgreSQL** (consulta direta em
+  `camera_devices`); `DELETE` → `200`, `GET` volta à contagem anterior e a linha
+  some do banco; `DELETE` repetido → `404`; `POST` sem nome → `400`; import sem
+  validação física → `422` (sem crash). Auditoria headless (CDP) na tela
+  "Configurar Dispositivos": POST e DELETE disparados pela UI e refletidos na
+  lista, **Ramal SIP = `100`** (lido de `/xpe/config`), DTMF `*07`/`*08`,
+  **sem erros de console**. `smoke-test` = **27 OK / 0 FAIL**; `dooria-app`
+  `healthy`. Rollback: imagem `dooria-app:homolog-bak-20261016`.
+- **Notas / pendências menores:** botão de editar dispositivo IoT sem `onClick`
+  (inerte); a validação RTSP do Discovery segue dependente de hardware físico.
+
+## [Revisado] — 2026-10-16 — DoorIA: auditoria do módulo "Dados do Condomínio" (campo morto de IA + exposição de dados)
+
+- **Revisão completa** de `CondominiumService`, rotas `/api/v1/condominium*`,
+  `CondominiumSettingsModule` e `CondominiumContext`. Dois defeitos corrigidos:
+  1. **Campo morto de IA/Nuvem (`cloudIntegration`):** a seção "Inteligência
+     Artificial (MaIA) & Integração Nuvem" (Gateway de IA + Chave da API) era
+     editável, mas **não existia coluna** no schema, não era mesclada em
+     `getConfig()` nem persistida em `updateConfig()`/`resetConfig()`, e o
+     servidor **nunca a lia** (a MaIA usa só `process.env.GEMINI_API_KEY`,
+     `server.ts:308`). O `PUT` devolvia o valor (aparentando salvar) e o `GET`
+     seguinte o descartava → **perda silenciosa de dados**, além de contrariar o
+     `AGENTS.md` ("provisionamento automático no backend; nunca pedir
+     chaves/URLs em telas"). **Removida** a seção da UI, o campo do tipo
+     `CondominiumConfig` e o import `Sparkles` órfão.
+  2. **Exposição excessiva de dados sensíveis:** o `GET /api/v1/condominium` só
+     exigia `requireAuth` e devolvia a config inteira (CPF do síndico,
+     PIX/conta bancária, IPs internos) a **qualquer** autenticado. Agora aplica
+     **menor privilégio**: papéis de gestão (`super_admin`, `admin_sistema`,
+     `admin_condominio`, `sindico`) recebem a config completa; `morador` (e
+     demais) recebem apenas a **projeção pública** (id, nome, fantasia, endereço,
+     contagens, telefones/e-mail, `pilotLocation`, `updatedAt`).
+- **Validação (`dooria-app` rebuilt `dooria-app:homolog`):** `GET` como admin →
+  chaves incl. `sindico`/`financialSettings`/`technicalSettings`; como `morador`
+  → **sem** `sindico`/`financialSettings`/`technicalSettings` (CPF `undefined`);
+  `cloudIntegration` ausente em ambos. `smoke-test` = **27 OK / 0 FAIL`.
+  Auditoria headless (CDP) do módulo: aba "Infraestrutura & Rede LAN" renderiza,
+  "Integração Nuvem"/"Gateway de IA" ausentes, sem erros de console.
+- **Notas / pendências menores (não corrigidas):** `updateConfig()` faz merge
+  raso e grava sub-objetos inteiros (um `PUT` parcial sobrescreveria o
+  sub-objeto; a UI sempre envia o objeto completo); sem validação server-side
+  (faixas, CNPJ/e-mail, `pixKeyType`); `blocks`/`floorsCount`/
+  `parkingSpotsCount` existem no tipo/DB mas não têm UI.
+
+## [Corrigido] — 2026-10-16 — DoorIA: nome do condomínio hardcoded ("Solar das Palmeiras") na UI
+
+- **Defeito:** o nome "Solar das Palmeiras" (dado do *piloto*) estava
+  hardcoded em vários componentes, ignorando a identidade real cadastrada em
+  `CondominiumSettingsModule` (`/api/v1/condominium`). Com a config viva
+  "Condominio Sevilla", a UI exibia o nome errado (Header, dashboards, URA do
+  interfone, simulações).
+- **Correção:** novo **`src/context/CondominiumContext.tsx`**
+  (`CondominiumProvider`/`useCondominium`; `name = tradingName || name`,
+  `location = "cidade - UF"`). `App.tsx` busca `/api/v1/condominium` no
+  `refreshAllData` e envolve a árvore autenticada no provider. Passaram a
+  consumir o hook (em vez de string fixa): `Header`, `FinancialModule`,
+  `ResidentDashboard`, `QrVirtualIntercomModal`,
+  `FinancialSimulationCalculator`, `PortariaModule`, `XpeIntercomSimulator`
+  (saudação TTS da URA) e `AdminDashboard`. `devSeed.ts` (dados de seed) e
+  placeholders `Ex: ...` do formulário foram mantidos.
+- **Validação (`dooria-app` rebuilt `dooria-app:homolog`):**
+  `smoke-test` = **27 OK / 0 FAIL**; `GET /api/v1/condominium` acessível também
+  como `morador` (`tradingName="Sevilla"`); auditoria headless via CDP
+  (Chromium + `node:22`) logado como Super Admin → breadcrumb do Header exibiu
+  **"Sevilla / Sao José de Ribamar - MA"**, `body` renderizado e **sem erros de
+  console/exceções**.
+- **Nota:** rollback da imagem = `dooria-app:homolog-bak-20261016`.
+
+## [Corrigido] — 2026-10-16 — DoorIA: módulo "dados do condomínio" (reset 404, merge parcial e botão enganoso)
+
+- **Defeitos (módulo `CondominiumSettingsModule` + `/api/v1/condominium*`):**
+  1. **`POST /api/v1/condominium/reset` não existia** → `404`. O botão
+     "Restaurar Padrões" chamava a rota inexistente (função morta).
+  2. **Sub-objetos parciais sem merge de padrões:** o registro vivo tinha
+     `administrator:{}` e `financialSettings`/`technicalSettings` sem várias
+     chaves (`pixKeyType`, `pixKey`, `bank*`, `xpeIp`, `iotGatewayIp`,
+     `subnetRange`). `CondominiumService.getConfig()` só aplicava defaults
+     quando o **sub-objeto inteiro** estava ausente → campos `undefined` em
+     inputs controlados (bloco "Administradora Parceira" em branco, `<select>`
+     de PIX inválido).
+  3. **Botão "Cancelar / Reverter" enganoso:** no rodapé executava
+     `handleReset` (reset de fábrica destrutivo com confirm), não um
+     cancelar/descartar.
+- **Correção:**
+  1. `CondominiumService.buildDefaultConfig()` (novo) — estrutura padrão única
+     (identidade via `CONDO_*`; rede/hardware vazios, Local-First).
+  2. `getConfig()` faz **merge profundo por sub-objeto** sobre os padrões
+     (`{...defaults.X, ...(row.X || {})}`) → nunca retorna `undefined`.
+  3. `CondominiumService.resetConfig()` (novo) + rota
+     `POST /api/v1/condominium/reset` com
+     `requireAuth` + `requireRole(['super_admin','sindico','admin_sistema'])`
+     e `logAudit` (`CONFIGURACOES_CONDOMINIO_RESTAURADAS`).
+  4. Botão de rodapé renomeado para **"Descartar Alterações"** e agora
+     recarrega a config persistida (`fetchCondominiumData`), sem escrita.
+  5. Textos enganosos corrigidos: o `confirm()` do reset citava o
+     **"Piloto Solar das Palmeiras"** (condomínio errado), o tooltip dizia
+     "Restaurar valores padrão do piloto" e o campo exibia "Quantidade de
+     Unidades (Piloto)". Placeholders de exemplo (`Ex: ...`) mantidos.
+- **Validação (via Traefik, `dooria-app` rebuilt `dooria-app:homolog`):**
+  `POST …/reset` sem token → **401** (rota existe, ≠ 404); como `morador` →
+  **403**; como admin → **200** (`name` = `CONDO_NAME` do ambiente,
+  `pixKeyType` preenchido). `GET /api/v1/condominium` → **sem campos
+  `undefined`** (`administrator`, `financialSettings`, `technicalSettings`
+  completos). Config do condomínio restaurada em seguida a partir de backup
+  (`PUT`, `200`); `GET` confirmou "Condominio Sevilla"/CNPJ/unidades/síndico.
+- **Nota:** rollback da imagem = `dooria-app:homolog-bak-20261016`. Rebuild
+  também publicou as demais mudanças pendentes (todas com mtime anterior ao
+  build de 2026-10-13). `health-check` = 13/13 `healthy` (WARN de CPU `load5`
+  transitório, causado pelo próprio build).
+
+## [Corrigido] — 2026-10-16 — DoorIA: grid de câmeras exibia vídeo duplicado (stream aliasado)
+
+- **Defeito (módulo de câmeras / streaming WebRTC):** a câmera
+  `cam-guarita-interna` ("Guarita Interna (Técnica)") estava cadastrada com
+  `status='online'` e `webrtc_stream_id='camera_portaria'` — o **mesmo stream do
+  totem** (`cam-totem-xpe`). Resultado no grid CFTV: o mesmo vídeo aparecia em
+  **dois tiles** e o contador de câmeras ao vivo superestimava (2 em vez de 1).
+- **Causa raiz:** erro de seed em `src/db/seeds/devSeed.ts` (bloco copiado do
+  totem sem trocar `webrtcStreamId`). O `go2rtc.yaml` só define
+  `camera_portaria`, então a câmera interna não tinha stream próprio e herdava o
+  do totem.
+- **Correção:**
+  1. `devSeed.ts`: `cam-guarita-interna` passa a ser **placeholder offline** com
+     `webrtcStreamId='camera_guarita'` (mesmo padrão das câmeras sociais sem
+     device físico).
+  2. Banco ao vivo (`dooria_db.camera_devices`): `UPDATE` idempotente do mesmo
+     registro.
+- **Validação (WebRTC real, Chromium headless via backend):** `cam-totem-xpe`
+  → `200` + `ice:connected` (2 tracks); `cam-guarita-interna`,
+  `cam-garagem-entrada` → `503 CAMERA_OFFLINE`. `/api/v1/cameras` agora retorna
+  apenas o totem como `online`.
+- **Nota:** correção aplicada no banco em execução; o `devSeed.ts` só afeta
+  bancos novos de desenvolvimento (produção usa `runProductionBootstrap`, sem
+  câmeras). Não foi necessário rebuild da imagem `dooria-app:homolog`.
+
+## [Corrigido] — 2026-10-15 — DoorIA: runbook de go-live com endpoint/serviço/mecanismo desatualizados
+
+- **Defeito (documentação operacional, poderia queimar o go-live):**
+  1. `smoke-test.sh` citado como `17/17`/`23/23` (real: **27/27**).
+  2. Ramal do totem descrito como `xpe3115`/`totem-xpe`, mas o **endpoint/aor é
+     `100`** (= `XPE_SIP_USERNAME`; renomeado em 2026-10-09 — ver entrada abaixo).
+  3. `HARDWARE_MODE=real` descrito como CGI HTTP
+     (`/cgi-bin/relay.cgi?action=open`), mas o mecanismo **canônico homologado é
+     o AMI `PlayDTMF` `*07`/`*08`** no canal PJSIP ativo do XPE — e o
+     `productionValidator` **rejeita** `TRIGGER_METHOD=http_cgi` com
+     `DEPLOY_TARGET=guarita`.
+- **Correção (só docs):** `stacks/dooria/GO-LIVE.md` (Passos 1/4/5/6: endpoint
+  `100`, `27/27`, abertura via AMI `PlayDTMF`, `TRIGGER_METHOD=ami`,
+  via inversa `features.conf`+`DYNAMIC_FEATURES` documento); `HOME-SERVER.md`
+  (topologia SIP), `SERVICES.md` e `AGENTS.md` (ramal `xpe3115` → `100`);
+  `SECURITY.md` (smoke `17/17` → `27/27`). ADRs e entradas históricas do
+  `CHANGELOG.md` **não** foram reescritas (são registros datados).
+
 ## [Corrigido] — 2026-10-14 — LightNVR: 10 câmeras ~40h sem gravar (bind obsoleto após re-enumeração USB)
 
 - **Incidente:** o `health-check` acusou **CRIT** para as 10 câmeras ("sem novo

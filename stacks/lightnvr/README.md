@@ -1,14 +1,16 @@
 # LightNVR — stack de gravação de câmeras
 
 Consolidação operacional da Etapa 23. Sem senhas neste documento (as credenciais
-de câmera ficam no banco do LightNVR e no `go2rtc.yaml`, ambos com acesso root).
+de câmera ficam no banco do LightNVR e no `go2rtc.yaml`, ambos com acesso
+restrito: `600`, UID `10001`).
 
 ## Container
 
 - Compose: `/opt/docker/stacks/lightnvr/docker-compose.yml`
-- Imagem: `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (oficial; **digest fixado**)
-- Versão: `0.42.9` (upgrade de `caubequay00/lightnvr` `0.34.5` em 2026-10-03)
-- Rede: `proxy` (externa). **Nenhuma porta publicada no host.**
+- Imagem: `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (oficial; **digest fixado**)
+- Versão: `0.48.2` (build 2026-11-13; upgrade de `0.44.3` em 2026-11-26)
+- Rede: `proxy` (externa). Porta publicada: `8556/tcp+udp` (WebRTC). `8080`
+  (web), `8554` (RTSP) e `8555` (go2rtc) são internas; `1984` é loopback.
 - `security_opt: no-new-privileges:true`; bridge (não host); sem socket Docker.
 - Healthcheck: `curl -fsS http://127.0.0.1:8080/api/health`.
 - TZ: `America/Fortaleza`.
@@ -17,7 +19,7 @@ de câmera ficam no banco do LightNVR e no `go2rtc.yaml`, ambos com acesso root)
 
 | Container | Host |
 |---|---|
-| `/etc/lightnvr` | `/opt/docker/data/lightnvr/etc-lightnvr` (700) |
+| `/etc/lightnvr` | `/opt/docker/data/lightnvr/etc-lightnvr` (750) |
 | `/var/log/lightnvr` | `/opt/docker/data/lightnvr/var-log` |
 | `/var/lib/lightnvr/data` | `/opt/docker/data/lightnvr/var-lib/lightnvr/data` |
 | `.../data/recordings` | `/opt/lightnvr-recordings` (**HD 1 TB**) |
@@ -33,14 +35,19 @@ de câmera ficam no banco do LightNVR e no `go2rtc.yaml`, ambos com acesso root)
 - UUID: `204f585b-3f1d-4a77-b7fc-796ca8b1792c`; LABEL `LIGHTNVR-REC`; ext4.
 - fstab: `UUID=204f585b-… /opt/lightnvr-recordings ext4 defaults,nofail 0 2`
   → unidade systemd `opt-lightnvr-recordings.mount`.
-- Capacidade: 916 GB; uso típico ~5%. Gravações em `.../mp4/<stream>/`.
+- Capacidade: 916 GB; uso medido em **2026-11-13: 184 GB (22%)**, `du` de
+  `mp4/` = 184 GB. Gravações em `.../mp4/<stream>/`.
 
 ### Proteção contra HD desmontado (§7)
 
 Se o HD cair, o mountpoint continua existindo no SSD e o LightNVR gravaria no SSD.
-O `lightnvr-storage-guard.timer` (2 min) **para o container** nesse caso e o
-reinicia quando o HD volta. Detecção também em `nvr_mount` (CRIT). Nada é apagado
-ou formatado automaticamente.
+O `lightnvr-storage-guard.timer` (2 min) **mantém o container rodando** nesse caso
+(para preservar o live view/imagem ao vivo) e grava um alerta crítico; as
+gravações recentes iriam para o SSD, então o container só é parado como
+EMERGÊNCIA de last-resort quando o filesystem raiz ultrapassa
+`ROOTFS_USAGE_EMERGENCY` (padrão 90%, ajustável via variável de ambiente).
+Quando o HD volta, o guard reinicia o container automaticamente.
+Detecção também em `nvr_mount` (CRIT). Nada é apagado ou formatado automaticamente.
 
 O guard também cobre o **bind obsoleto** (2026-10-14): se o disco USB
 **re-enumerar** (ex.: `sdb`→`sdc`) o mount do *host* continua OK, mas o namespace
@@ -52,56 +59,96 @@ divergem; um `docker restart` refaz o bind a partir do mount atual do host.
 
 ## Câmeras
 
-Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101`
-(a senha contém `@`, que **precisa** ser codificado como `%40`).
+Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
+`cam-01-192.168…`. Padrão de URL:
+`rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101` (a senha contém
+`@`, que **precisa** ser codificado como `%40`).
 
-| Stream | IP | Resolução | Codec | FPS | Bitrate | Grava | Áudio | Estado |
-|---|---|---|---|---|---|---|---|---|
-| cam-01-192.168.18.13 | .13 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-02-192.168.18.14 | .14 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-03-192.168.18.15 | .15 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-04-192.168.18.17 | .17 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-05-192.168.18.18 | .18 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-06-192.168.18.19 | .19 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-07-192.168.18.12 | .12 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-08-192.168.18.22 | .22 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-09-192.168.18.26 | .26 | 1920x1080 | h264 | 15 | ~2 Mbps | sim | não | ativo |
-| cam-10-192.168.18.10 | .10 | 1920x1080 | h264 | 21 | ~2,9 Mbps | sim | não | ativo |
+| Stream | IP | Resolução | Codec | FPS | Grava | Áudio | Estado |
+|---|---|---|---|---|---|---|---|
+| cam-12 | .12 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-13 | .13 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-14 | .14 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-15 | .15 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-16 | .16 | 0x0 | — | 0 | não | não | **desabilitado** |
+| cam-17 | .17 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-18 | .18 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-19 | .19 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-22 | .22 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-26 | .26 | 1920x1080 | h264 | 15 | sim | não | ativo |
+| cam-98 | .98 | 640x480 | h264 | 20 | sim | não | ativo (XPE) |
+| cam-99 | .99 | 1920x1080 | h264 | 30 | sim | não | ativo (BVR; grava, sem tile ao vivo) |
+| cam-108 | .108 | 1920x1080 | h264 | 20 | sim | sim | ativo (Mibo; RTSP direto) |
 
-- Gravando: **10 câmeras** simultâneas (1080p, H.264, contínuo) —
-  `cam-01..09` Hikvision (`.13 .14 .15 .17 .18 .19 .12 .22 .26`) + `cam-10`
-  Axis (`.10`).
-- **Modo:** gravação contínua (`detection_based_recording=0`). Sem detecção/IA.
-- Segmentos de 900 s (`mp4_segment_duration`); o writer fecha no
-  keyframe/limite efetivo.
-- `cam-10` (Axis, `.10`) cadastrada desde a Etapa 11 (`homelab` full).
-- **Bitrate/fps reduzidos (2026-10-08)**: as 9 Hikvision foram ajustadas no
-  **canal 101** por ISAPI `PUT` para **CBR 2048 kbps / 15 fps**, mantendo
-  **1920x1080 / H.264 Main** (todas `statusCode=1 OK`). A cam-08 (`.22`) exigiu
-  autenticação **digest**; cam-01/08/19/26 só aceitam via **HTTPS**. A **cam-10**
-  (Axis) **não** foi alterada: a API (`param.cgi`) não expõe bitrate/fps do H.264
-  (ABR), e já é a mais leve. Rollback: XMLs do canal 101 em
-  `/root/cameras-bitrate-20261008/ch101_<ip>.xml`.
-- **Estabilidade / SVC / áudio (2026-10-08)**: `SVC` desabilitado nos canais
-  **101 e 102** de cam-01 (`.13`), cam-05 (`.18`) e cam-08 (`.22`) — as três
-  `DS-2CD2142FWD-IS`, as únicas com SVC ativo; `SmartCodec` desabilitado na
-  cam-08 (exigiu **reboot**). `record_audio` → **0** em **todas** as 10 câmeras
-  (nenhuma tem áudio real); com `record_audio=1` (cam-08/09/10) o go2rtc
-  mantinha uma fonte ffmpeg de áudio que falhava em loop
-  (`codecs not matched ... audio:ANY`) e instabilizava essas streams.
-  Rollback: `/root/cameras-svc-20261008/`; áudio: `/root/lightnvr-audio-20261008/`. A cam-04 (`.17`) não tinha anomalia
-  de config (idêntica à boa cam-03/`.15`) — intermitência não reproduzida em
-  monitor de 100 s.
+- Gravando: **12 streams** contínuas — 9 Hikvision + `cam-98` (XPE) +
+  `cam-99` (BVR) + `cam-108` (Mibo). `streams.name` é a chave em
+  `.../mp4/<stream>/`. No tile ao vivo: `cam-99`; total **11 tiles**.
+- **`cam-16` desabilitada (2026-11-03):** sem resposta em 80/443/554/8000,
+  `recv=0` e nenhum `.mp4`; foi marcada `enabled=0`, `streaming_enabled=0`,
+  `record=0` para remover o tile preto e o loop de recuperação. Reabilitar só
+  após probe RTSP `200 OK`.
+- **`cam-99` recuperada (2026-11-03):** estava offline desde 2026-11-01 e sem
+  segmentos novos; voltou à LAN e o `docker restart lightnvr` reiniciou o
+  `MP4Writer`. Validado com frame JPEG `200` e segmentos de 30 s.
+- **`cam-108` (Mibo, 2026-11-26):** Intelbras `iM3B-C` em
+  `192.168.18.108` (serial `DHA0006599845`, firmware
+  `2.800.00IB007.0.R`, MAC `54:ba:d9:29:85:a4`). RTSP direto
+  `/cam/realmonitor?channel=1&subtype=0` (1080p20 H.264 + AAC) e
+  `subtype=1` (640x48015) para preview; `enabled=1`, `record=1`,
+  `streaming_enabled=1`, `record_audio=1`, `is_onvif=0`. Áudio AAC-LC
+  16 kHz mono é gravado nos segmentos; no Live View o player inicia mudo por
+  tile e o áudio é ativado pelo menu do tile. ONVIF SOAP
+  `GetDeviceInformation`/`GetProfiles` retorna `400` e não é usado; a
+  credencial fica em `/opt/docker/secrets/mibo/` (600).
+- **`cam-99` reabilitada (2026-11-13):** estava `enabled=0`, `record=0` e o
+  último segmento era de **2026-11-08 15:01** — parada havia 5 dias sem alarme.
+  Causa: `streams.url` ficou como `rtsp://<user>:<senha>@192.168.18.99:554/`,
+  **sem o caminho do canal** (não abre stream). Corrigido para
+  `…:554/cam/realmonitor?channel=1&subtype=0` (validado por `ffprobe`:
+  h264 1920x1080 30 fps) e religado `enabled=1`, `record=1`,
+  `streaming_enabled=0`.
+  **Por que `streaming_enabled=0`:** com o tile ao vivo o renderer do kiosk
+  subia de 81% para **121%** de um core (1080p30 sem substream); com o tile
+  desligado a gravação continua (o stream permanece no `go2rtc.yaml` e o
+  `MP4Writer` lê de `rtsp://localhost:8554/cam-99`) e o renderer volta a 81%.
+  Confirmado com segmentos fechados de 30 s (`recording_20261113_203904.mp4`:
+  h264 1920x1080, 30,8 s).
+- **`cam-10` Axis (.10):** responde em 80/443/554 na LAN, mas **não está
+  cadastrada** no `lightnvr.db` atual; não grava nem aparece no painel. Reinserir
+  exige decisão/credenciais — não alterado em 2026-11-03.
+- **Modo:** gravação contínua (`detection_based_recording=0`), sem detecção/IA.
+- **Segmentos:** 30 s por stream (`streams.segment_duration=30`). O
+  `mp4_segment_duration=900` do INI **não** prevalece sobre o valor por stream;
+  o writer fecha no keyframe/limite efetivo.
+- **Retenção efetiva:** 1 dia. `streams.retention_days=-1` significa herdar o
+  global (`[storage] retention_days=1`, `mp4_retention_days=1`).
+- **Substream:** **configurado** desde 2026-11-09 e revalidado em 2026-11-26
+  no SQLite (`data/database/lightnvr.db`, tabela `streams`): as **11** câmeras
+  com tile têm substream (`Channels/102` nas Hikvision e
+  `/cam/realmonitor?…subtype=1` na `cam-108`); fullscreen e gravação continuam
+  na stream principal. `cam-16` (desabilitada) e `cam-99` (sem rota) estão sem
+  substream — esperado. **Atenção:** o `sub_stream_url` do DB é a fonte da
+  verdade; ele gera `cam-NN_sub` no `etc-lightnvr/go2rtc/go2rtc.yaml` (11
+  entradas conferidas).
+- **Histórico 2026-10-08:** as 9 Hikvision foram ajustadas no canal 101 via
+  ISAPI para CBR 2048 kbps / 15 fps / 1080p H.264 Main; `SVC` desabilitado em
+  `.13/.18/.22`; `record_audio=0` em todas. Rollbacks em
+  `/root/cameras-bitrate-20261008/`, `/root/cameras-svc-20261008/` e
+  `/root/lightnvr-audio-20261008/`.
+- O diretório `mp4/cam-02-192_168_18_14/` é resíduo da nomenclatura antiga;
+  gravações novas usam `mp4/cam-<ip>/`.
 
 ## Capacidade e retenção
 
-- **Taxa real medida**: **~16 GB/h ≈ 380–400 GB/dia** em 1080p/30 fps com 10
-  câmeras (2026-10-06, validado por `ffprobe`/mp4; a estimativa antiga de
-  ~39 GB/dia/câmera superestimava para 6 cams). Após o ajuste de bitrate/fps
+- **Taxa real medida**: **~16 GB/h ≈ 380–400 GB/dia** em 1080p/30 fps com as 10
+  câmeras de então (2026-10-06, validado por `ffprobe`/mp4; hoje são 11 streams;
+  a estimativa antiga de ~39 GB/dia/câmera superestimava para 6 cams). Após o ajuste de bitrate/fps
   (2026-10-08, 15 fps / 2 Mbps nas Hikvision): **~8 GB/h ≈ ~190 GB/dia**.
 - Disco 916 GB → ~4,5 dias no máximo físico após o ajuste (era ~2,2 em 1080p/30).
 - **Retenção configurada: 1 dia** (global e `mp4_retention_days=1`) desde
-  2026-10-06, com `auto_delete_oldest=true`. Uso em ~216–230 GB (~27%).
+  2026-10-06, com `auto_delete_oldest=true`. Uso medido em 2026-11-13:
+  **184 GB (22%)** de 916 GB — abaixo da faixa de 216–230 GB registrada antes
+  (rotatividade normal de 1 dia).
 - O LightNVR gerencia a remoção (tabela `recordings`, `storage_deletions`,
   disk-pressure; ciclo `StorageManager` 900 s / deep 21600 s). **Não** há script
   externo de limpeza.
@@ -110,17 +157,17 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
   testada — gravar só o substream — **não é suportada pelo app**: por design,
   *gravação e fullscreen sempre usam a stream principal* (ver `subStreamUrlHelp`);
   o substream só alimenta o preview da grade.
-- **Substream nas 10 câmeras (2026-10-06)**: `sub_stream_url` = `Channels/102`
-  (Hikvision) / `resolution=640x360` (Axis). O preview da grade 3x4 do quiosque
-  usa o substream (640x360); fullscreen e gravação continuam 1080p.
+- **Substream (histórico 2026-10-06 → estado atual):** `sub_stream_url` =
+  `Channels/102` (Hikvision) alimenta o preview da grade; **preenchido nas 10
+  câmeras habilitadas de 2026-11-09 em diante** (revalidado em 2026-11-13).
+  Fullscreen e gravação sempre usam a stream principal — por design.
 - Onde a retenção vive (validado no SQLite, `data/database/lightnvr.db`):
-  - `streams.retention_days` = **1** por stream (atualizado via API nas 10 cams;
-    a gravação/limpeza usa o valor **por stream**);
+  - `streams.retention_days` = **-1** por stream (herda o global; a
+    gravação/limpeza usa o valor efetivo por stream);
   - `storage_policies` está **vazia** (novo storage engine sem policy);
   - A retenção global é **1 dia**: `lightnvr.ini` `[storage] retention_days=1` e
-    `mp4_retention_days=1` — para propagar o global é preciso **também** atualizar
-    cada `streams.retention_days` (a API aceita `PUT /api/streams/<nome>` com o
-    campo; `POST /api/settings` faz o global). INI sozinho **não** basta.
+    `mp4_retention_days=1`. Com `-1`, mudar o global propaga para as streams sem
+    `PUT` individual.
 - **Atenção:** `storage_targets.mount_required = 0` — o LightNVR **não** exige o
   mount por conta própria; a proteção é o guard externo
   (`lightnvr-storage-guard.timer`) + o drop-in de boot do Docker. Manter os dois.
@@ -142,74 +189,169 @@ Padrão de URL: `rtsp://admin:<SENHA_URLENCODED>@<IP>:554/Streaming/Channels/101
 - `Start_Stop_Count=85617` e `Load_Cycle_Count=112225` — altos; indica
   estacionamento agressivo de cabeças (power management). Monitorar.
 
-## Acesso → Traefik: duas upstreams (app + go2rtc)
+## Acesso → Traefik: uma upstream (8080)
 
 - Painel: `https://nvr.home.arpa` (Traefik, TLS). Sem port forwarding/DMZ/UPnP.
 - RTSP/ONVIF restritos à LAN.
-- O Traefik expõe **dois** roteadores para o mesmo container (recomendação do
-  `docs/REVERSE_PROXY.md` do upstream — corrigido em 2026-10-06):
-  - `Host(nvr.home.arpa)`           → porta **8080** (app lightnvr);
-  - `Host(nvr.home.arpa) && PathPrefix(/go2rtc)` (prioridade 100) → porta
-    **1984** (go2rtc embed). O proxy interno da 8080 é HTTP-only (libcurl) e
-    **não** faz upgrade WebSocket: sem essa rota, o Live View fica sem vídeo
-    porque `/go2rtc/api/ws` (MSE) e `/go2rtc/api/webrtc` (SDP) retornam 404 e o
-    HLS via 8080 também quebra. Com a rota direta, o frontend (que detecta
-    `https:` e monta base `${origin}/go2rtc`) acha o go2rtc na mesma origem.
-  - Middleware `nvr-go2rtc-origin` (`ipAllowList`) restringe `/go2rtc/*` à LAN
-    (192.168.18.0/24) + host (127.0.0.1 e gateway 172.18.0.1), porque o embed
-    go2rtc não tem autenticação própria (`origin '*'` no `go2rtc.yaml`).
+- O Traefik expõe **um** roteador para o container:
+  - `Host(nvr.home.arpa)` → porta **8080** (app LightNVR).
+- Desde a 0.48.2 o go2rtc API (`1984`) e RTSP (`8554`) escutam apenas em
+  **loopback** dentro do container. O LightNVR faz o proxy autenticado de MSE
+  (WebSocket), WebRTC, HLS e snapshots na própria porta 8080, com permissão por
+  câmera. O Traefik não acessa 1984 e não há porta 1984 publicada.
+- A rota antiga `PathPrefix(/go2rtc) → 1984` e o middleware
+  `nvr-go2rtc-origin` foram **removidos** no upgrade para 0.48.2. O prefixo
+  público continua `/go2rtc`, mas agora é servido pela 8080.
+- Verificação sem sessão: `/go2rtc/api/streams` e `/go2rtc/api/webrtc` → `401`;
+  `/go2rtc/api/config` → `404`; WebSocket sem login → `401`.
 - Labels em `/opt/docker/stacks/lightnvr/docker-compose.yml` (não em arquivo
   dinâmico).
 
-## Transporte de vídeo ao vivo: WebRTC desabilitado
+## Upgrade 0.48.2 (2026-11-26)
 
-O go2rtc anuncia `candidates: ["*:8555", "stun:..."]`, mas o UDP **8555 não é
-publicado** no host (rede `proxy`, sem `ports:`) — dentro do container `*:8555`
-vira o IP Docker (`172.18.0.4`), inalcançável pela LAN, e o STUN só descobre o
-IP público. Por isso o **WebRTC não tem caminho de mídia na LAN** e as tiles
-ficam pretas quando o LightNVR escolhe esse transporte
-(`default_playback_transport = auto`).
+- **De/para:** `0.44.3` (`72e308a7…`) → `0.48.2` (`67c5e589…`).
+- **Backup:** `/root/lightnvr-upgrade-20261126/` (700) com compose,
+  `etc-lightnvr`, DB consistente `lightnvr-pre-upgrade.db` (768 MB;
+  `quick_check=ok`) e digest anterior.
+- **Mudanças:** `pid_file = /var/run/lightnvr/lightnvr.pid`; rota
+  `/go2rtc → 1984` removida; go2rtc API/RTSP em loopback; mídia via 8080.
+- **Migrações:** 0090–0096 aplicadas; 96/96.
+- **Validação:** `v0.48.2`; 18/18 containers `healthy`; 11 câmeras gravando;
+  `/api/health` 200; `/go2rtc/api/streams` e `webrtc` 401 sem sessão;
+  `/go2rtc/api/config` 404; Traefik e host não alcançam 1984; `health-check`
+  só com CRIT crônico de CPU.
+- **Observação:** no boot a geração inicial do go2rtc ocorreu antes das
+  migrações e logou `no such column: observation_evidence_enabled`; após as
+  migrações o config foi refeito e as streams subiram. O
+  `start_onvif_discovery` também loga erro/deprecated, mas o módulo inicializa
+  e o inventário tem 12 dispositivos.
+- **Rollback:** restaurar compose/`lightnvr.ini` do backup, parar o container,
+  restaurar `lightnvr-pre-upgrade.db` sobre `database/lightnvr.db` (remover
+  `-wal`/`-shm`), ajustar owner `10001:10001` e subir com a imagem
+  `72e308a7…`.
 
-Solução adotada (2026-10-08): `webrtc_disabled = true` no `[web]` do
-`lightnvr.ini` (`data/lightnvr/etc-lightnvr/`, gitignored). A UI passa a usar
-**MSE (WS) e HLS** via Traefik, que funcionam. Rollback: `webrtc_disabled = false`
-+ `docker restart lightnvr` (backup em `/root/lightnvr-webrtc-fix-20261008/`).
-Custo: o WebRTC deixa de ser oferecido (o `/go2rtc/*` já é restrito à LAN).
-Habilitá-lo para a LAN exigiria publicar `8555/udp` e pôr o IP da LAN nos
-`candidates` — mexe em firewall/exposição, portanto exige ADR.
+## Transporte de vídeo ao vivo: WebRTC (2026-11-09)
+
+Histórico: em 2026-10-08 o WebRTC foi desabilitado (`webrtc_disabled=true`)
+porque o go2rtc anunciava `candidates: ["*:8555", "stun:..."]`, o UDP 8555 não
+era publicado e o `*:8555` caía no IP Docker, inalcançável pela LAN. A UI passou
+a usar HLS (2026-11-03), com atraso perceptível. Em 2026-11-09 o WebRTC foi
+habilitado com candidato LAN explícito e porta publicada; HLS/MSE continuam
+disponíveis como fallback.
+
+### Mudanças aplicadas
+
+- **Porta:** o host 8555 já é do `dooria-go2rtc`; o LightNVR publica
+  `8556:8555/udp` e `8556:8555/tcp` no `docker-compose.yml`. O go2rtc interno
+  continua em `:8555`.
+- **`lightnvr.ini`:** `webrtc_disabled = false` (seção `[web]`) e
+  `webrtc_enabled = true` / `webrtc_listen_port = 8555` (`[go2rtc]`).
+- **Candidato persistente:** NÃO editar `override.yaml` (o LightNVR o reescreve
+  no start a partir do DB). O override guarda apenas o WebRTC:
+
+  ```yaml
+  webrtc:
+    listen: ":8555"
+    ice_servers: []
+    candidates:
+      - "192.168.18.254:8556"
+  ```
+
+  O `ice_servers: []` remove STUN/srflx (LAN-only, sem IP público no SDP). O SDP
+  answer anuncia apenas `192.168.18.254:8556` TCP/UDP. O DB ainda contém um
+  `api.listen: 0.0.0.0:1984` legado; a política gerenciada da 0.48.2 é aplicada
+  **depois** do override e força `127.0.0.1:1984` e `127.0.0.1:8554`
+  (validado em 2026-11-26). Não remover essa política.
+- **Transporte:** `UPDATE streams SET playback_transport='webrtc_only' WHERE
+  enabled=1 AND streaming_enabled=1` (11 linhas; `cam-99` permanece sem rota,
+  `cam-108` incluída).
+- **Substreams na grade:** para as 10 câmeras alcançáveis,
+  `sub_stream_url = <url principal>/Streaming/Channels/102` (640×360 ou
+  640×480). O LightNVR gera `cam-NN_sub` no `go2rtc.yaml`; a grade usa o
+  substream e o fullscreen usa a stream principal. Sem isso, 10 WebRTC 1080p
+  simultâneos estouram o decoder por software do Chromium (só ~5 tiles
+  tocavam).
+- **Kiosk:** grade **4×3** (11 tiles, sem paginação; `cam-99` sem tile),
+  `controls=0`; o launcher
+  `/usr/local/bin/homelab-kiosk` e a unit `homelab-kiosk.service` foram
+  ajustados para `?cols=4&rows=3&controls=0`. Apenas um Chromium (o launcher
+  reabre se cair), evitando consumers duplicados. **Atenção:** o launcher real
+  em uso é o do Fluxbox (`/home/andreljp/.fluxbox/startup` →
+  `/usr/local/bin/homelab-kiosk`), não a unit systemd (inativa).
+
+### Validação (2026-11-09)
+
+- SDP de `cam-12`/`cam-12_sub` contém somente `192.168.18.254:8556` (TCP/UDP),
+  sem `*:8555` nem srflx.
+- 10/10 câmeras na grade 4×3 com 1 consumer `webrtc/whep` cada; 0 duplicados.
+- Kiosk real (Chromium 154, `--disable-gpu`): 10 tiles com imagem e OSD
+  avançando; `cam-99` segue sem tile e, na época, sem rota (health-check CRIT).
+- CPU do renderer segue alta (~135% no total, ~10 streams; sem VA-API no
+  Ironlake), como antes; o `health-check` pode seguir CRIT por CPU.
+- Gravação permanece na stream principal (sem mudança).
+- **Revalidado em 2026-11-26 (0.48.2):** 12 streams gravando e 11 com tile,
+  proxy de mídia autenticado na 8080 (`401` sem sessão), go2rtc em loopback e
+  0 restarts; `cam-108` validada em `cam-108`/`cam-108_sub`.
+
+### Medição de CPU do kiosk (2026-11-13)
+
+Amostra de 60 s com o kiosk na grade 4×3 (10 tiles): **70% de 4 threads**
+(≈ 2,8 cores). Divisão por processo: `chromium` (gpu-process) 75%, `chromium`
+(renderer) 81%, `go2rtc` 43%, `Xorg` 13%, `lightnvr` 9% — o restante era o
+processo do agente em uso na janela. O health-check marcou `WARN` por
+`load5 > 6` durante a sessão de trabalho; a medição sem agente fica na faixa
+4,5–5,0.
+
+Teste A/B com `cam-99` (2026-11-13): tile ao vivo 1080p30 → renderer **121%**,
+total **81%** de 4 threads; `streaming_enabled=0` (gravando, sem tile) →
+renderer **81%**, total **71%**, `load5` de volta a 4–5 e `health-check` sem
+alertas. É a configuração mantida.
+
+Conclusão: **não há ganho pendente na grade** — ela já consome os substreams
+640×360 e o fullscreen/gravação usam a principal por design. O custo é
+intrínseco: `--disable-gpu` no launcher + Ironlake sem VA-API H.264 no Chromium
+obrigam decodificação por software. Reduzir carga exigiria trocar o hardware
+do kiosk, baixar resolução/fps **na câmera** ou exibir menos tiles — decisão de
+produto, não de configuração. O `WARN` de CPU do health-check deve ser lido
+como esperado nesse cenário (ver `stacks/dooria/README.md`).
+
+### Rollback
+
+1. `docker compose stop lightnvr`.
+2. Rollback **completo** (volta a HLS, sem WebRTC): restaurar
+   `/root/lightnvr-webrtc-fix-20261109/lightnvr.db` (pré-WebRTC) e os arquivos
+   `docker-compose.yml`, `lightnvr.ini` e `override.yaml` do mesmo diretório.
+   Rollback **só dos substreams**: restaurar
+   `/root/lightnvr-webrtc-fix-20261109/db-before-substreams.db`.
+3. `docker compose up -d` e recarregar o Chromium do kiosk.
 
 ## Layout da visualização ao vivo (grade)
 
 A grade ao vivo é montada **100% no navegador** (estado em `localStorage`), não
 no servidor. A partir da **0.31.3** o LightNVR impõe **grade quadrada** no
 seletor de layout: a dimensão máxima é `ceil(√número de streams)` — hoje com
-**10 câmeras ativas o teto é 4×4**, então **3×4 não é oferecido** pela UI
-(3×3 = 9 células não comporta as 10 cams).
+**11 câmeras ativas o teto é 4×4**, então **3×4 não é oferecido** pela UI
+(3×3 = 9 células não comporta as 11 cams).
 
-O renderizador, porém, ainda aceita retângulo via `--grid-cols`/`--grid-rows`.
-Duas formas de forçar **3 colunas × 4 linhas (12 células)** (4 células sobram;
-exibe só as 10 streams cadastradas):
-
-- **URL** (vale por carregamento, sobrevive à troca de modo Auto/WebRTC/HLS, que
-  preserva a query string): `https://nvr.home.arpa/?cols=3&rows=4`.
-  Exige janela **≥1200px** (abaixo disso o CSS limita a 2 colunas).
-- **`localStorage`** (persiste no navegador entre recarregamentos), no console
-  (F12) com a página aberta:
-  `localStorage.setItem('lightnvr-live-cols','3');`
-  `localStorage.setItem('lightnvr-live-rows','4');` e recarregar.
+O renderizador aceita retângulo via `cols`/`rows` na URL. O kiosk usa **4
+colunas × 3 linhas (12 células; 11 streams ativas visíveis; `cam-99` sem tile)**:
+`https://nvr.home.arpa/?cols=4&rows=3&controls=0`. Exige janela **≥1200px**
+(abaixo disso o CSS limita a 2 colunas).
 
 Notas: `cols`/`rows` são limitados a 1–9 e o total a 36 células; a URL tem
 precedência sobre o `localStorage`. **Evitar clicar em "aplicar layout"** no
-seletor depois — ele regrava um layout quadrado no `localStorage`. O quiosque da
-TV **não** abre a grade ao vivo: desde a Etapa 35 (ADR-025) ele exibe a
-**Homepage** (`kiosk.home.arpa`), sem decodificação de vídeo, para não saturar a
-CPU do notebook (Chromium ~126% → ~45%). Para voltar à grade na TV, iniciar o
-launcher com `HOMELAB_KIOSK_URL="https://nvr.home.arpa/?cols=3&rows=4&controls=0"`.
-A grade é "preguiçosa": só as tiles visíveis abrem stream no go2rtc.
-**Importante:** o Live View só renderiza vídeo se o Traefik tiver a rota
-`/go2rtc` → 1984 (ver seção "Acesso → Traefik"). Sem ela, a página abre mas as
-tiles ficam brancas (404 em `/go2rtc/api/*`). Não é possível mudar o layout no
-servidor sem alterar os assets embutidos na imagem (prática **não** adotada).
+seletor — ele regrava um layout quadrado no `localStorage`. O launcher
+`/usr/local/bin/homelab-kiosk` (usado pelo Fluxbox; a unit systemd está
+inativa) e a unit foram ajustados para a URL 4×3 em 2026-11-09. A **Homepage**
+(ADR-025) segue como alternativa de baixo CPU (Chromium ~45% vs ~135% em Live
+View). Desde 2026-11-09 o kiosk usa **WebRTC** com `sub_stream_url` (640×360 ou
+640×480) nos tiles e apenas 1 consumer por câmera; a stream principal (1080p)
+fica para fullscreen/gravação. `cam-99` está na LAN e grava, mas com
+`streaming_enabled=0` (sem tile ao vivo).
+**Importante:** o Live View usa o proxy autenticado do LightNVR na 8080; não
+existe mais rota direta `/go2rtc` → 1984. A página exige sessão autenticada. Não
+é possível mudar o layout no servidor sem alterar os assets embutidos na imagem
+(prática **não** adotada).
 
 ## Monitoramento e alertas (Etapas 18/20/23)
 
@@ -242,7 +384,7 @@ servidor sem alterar os assets embutidos na imagem (prática **não** adotada).
   snapshot estiver ausente/velho, o backup **gera um (self-heal)** antes de
   rodar e só aborta se não conseguir. **Prova real:**
   snapshot → restic → restore → `integrity_check=ok` (65 tabelas/191 índices,
-  `streams=10`, `users=1`). **Restore ENSAIADO** → 🟢 na matriz de `REBUILD.md`
+  `streams=12` em 2026-11-03: 11 ativas + `cam-16` desabilitada; `users=1`). **Restore ENSAIADO** → 🟢 na matriz de `REBUILD.md`
   (restore **funcional do container**: 🟡 NÃO TESTADO — ver doc 031.5 §14).
 - **Automação:** `lightnvr-db-snapshot.timer` diário 05:29 (antes do restic
   05:37); retenção local 3 (limpeza automática); monitorado por
@@ -281,7 +423,8 @@ apagar o relatório e rodar `systemctl start postboot-validate.service`.
 3. Verificar hardware/cabo USB e SMART (`smartctl -a -d sat /dev/disk/by-id/ata-WDC_WD10SPZX-35Z10T0_WXR2AC0N5X6V`).
 4. Restabelecer: `mount /opt/lightnvr-recordings` (ou `systemctl start` da unit).
 5. Validar: `docker ps` (lightnvr healthy) e novos `.mp4` crescendo.
-6. O guard reinicia o container automaticamente se ele o parou.
+6. O guard reinicia o container automaticamente apenas se ele o tiver parado por
+   emergência de SSD (raiz ≥ 90%); caso contrário ele já está rodando.
 
 ### LightNVR parado
 1. `docker logs --tail 100 lightnvr` e `tail -100 /opt/docker/data/lightnvr/var-log/lightnvr.log`.
@@ -314,7 +457,7 @@ Validar: o `mount` interno passa a mostrar o device atual e surgem `.mp4` novos.
 ## Manutenção
 
 - Não alterar codec/transcoding sem medir.
-- Não religar `cam-02` (.14) sem probe RTSP `200 OK`.
+- Não reabilitar `cam-16` (.16) sem probe RTSP `200 OK`; hoje está desabilitada.
 - Revisar `UDMA_CRC` e `Load_Cycle` periodicamente.
 - Logs internos (`.../var-log/lightnvr.log`, `go2rtc.log`) rotacionados por
   `/etc/logrotate.d/lightnvr` (diário, `size 20M`, mantém 7, `copytruncate`).

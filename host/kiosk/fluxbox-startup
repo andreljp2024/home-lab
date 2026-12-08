@@ -30,6 +30,7 @@ xset -dpms
         i=$((i + 1))
         sleep 0.25
     done
+    export HOMELAB_KIOSK_URL='https://nvr.home.arpa/?cols=4&rows=3&controls=0'
     exec /usr/local/bin/homelab-kiosk
 ) >/dev/null 2>&1 &
 

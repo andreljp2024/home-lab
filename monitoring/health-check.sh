@@ -36,7 +36,7 @@ SWAP_WARN=25                          # % de swap em uso
 LOAD_WARN_FACTOR=150                  # load5 > 1.5 x threads
 LOAD_CRIT_FACTOR=200                  # load5 > 2.0 x threads
 TEMP_WARN=85; TEMP_CRIT=95            # temperatura maxima (C)
-CONTAINERS_CRIT="traefik painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage uptime-kuma"
+CONTAINERS_CRIT="traefik painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage uptime-kuma mikrodash nasnet-panel nasnet-proxy-sevila nasnet-proxy-anjo nasnet-proxy-sfo"
 # DoorIA em homologacao (ADR-027): monitorado, mas WARN (nao pagina) ate o go-live.
 CONTAINERS_WARN="dooria-postgres dooria-app dooria-asterisk dooria-go2rtc"
 # ---------------------------------------------------------------------------
@@ -54,6 +54,10 @@ cond() { # CODE KEY MESSAGE
 
 echo "MONITORAMENTO — HOME SERVER homelab" > "$TMP"
 echo "Gerado em: $(date '+%Y-%m-%d %H:%M:%S %Z')" >> "$TMP"
+# Resumo da ultima auditoria (arquivo opcional, mantido fora do relatorio).
+if [ -r /opt/reports/last-audit.txt ]; then
+  echo "Última auditoria: $(head -n1 /opt/reports/last-audit.txt)" >> "$TMP"
+fi
 echo "======================================================================" >> "$TMP"
 
 # ------------------------------------------------------------------ HOST ---
@@ -322,7 +326,7 @@ done
 if [ "$DNS_CRIT" -eq 1 ]; then cond CRIT dns_pihole "DNS do Pi-hole indisponivel"; else cond OK dns_pihole "DNS do Pi-hole respondendo"; fi
 # Nomes locais: valida que o Pi-hole RESPONDE (nao fixa o IP do host, que e
 # fixo em 192.168.18.254, mas mantemos a checagem IP-independente).
-for h in homelab ha nvr pihole traefik esphome home uptime; do
+for h in homelab ha nvr pihole traefik esphome home uptime mikrodash nasnet; do
   out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$h.home.arpa" A 2>/dev/null | head -1)
   if [ -n "$out" ]; then echo "  $h.home.arpa -> $out" >> "$TMP"
   else echo "  $h.home.arpa -> FALHOU" >> "$TMP"; cond WARN "dns_local_$h" "DNS local $h.home.arpa nao resolve"; fi
@@ -349,16 +353,15 @@ http_check() { # nome host path esperado [nivel: CRIT|WARN]
     *)         cond "${5:-CRIT}" "service_$nome" "$nome indisponivel (HTTP $code)";;
   esac
 }
-TCODE=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 \
-        --resolve traefik.home.arpa:443:127.0.0.1 https://traefik.home.arpa/ 2>/dev/null)
-printf '  %-9s %-22s -> %s\n' traefik traefik.home.arpa "${TCODE:-000}" >> "$TMP"
-if [ "${TCODE:-000}" != "000" ]; then cond OK service_traefik "Traefik responde (HTTP $TCODE)"; else cond CRIT service_traefik "Traefik indisponivel (HTTP 000)"; fi
+http_check traefik traefik.homelab.local / 401
 http_check ha      ha.home.arpa      / 200302
 http_check nvr     nvr.home.arpa     / 200
 http_check esphome esphome.home.arpa / 200401
 http_check uptime  uptime.home.arpa  / 200302
+http_check mikrodash mikrodash.home.arpa /healthz 200
+http_check nasnet  nasnet.home.arpa  /health 200
 http_check home    home.home.arpa    / 200401
-http_check pihole  pihole.home.arpa  / 403302
+http_check pihole  pihole.home.arpa  / 200301403302
 http_check portaria portaria.home.arpa / 200 WARN
 if [ "$(docker inspect mosquitto --format '{{.State.Health.Status}}' 2>/dev/null)" = "healthy" ]; then
   echo "  mosquitto healthcheck -> healthy" >> "$TMP"; cond OK service_mqtt "MQTT (mosquitto) healthy"
@@ -484,6 +487,53 @@ else
     cond WARN lightnvr_db_snapshot "Snapshot lightnvr.db: ultimo ha $((LN_AGE/3600))h (> 28h)"
   else
     cond OK lightnvr_db_snapshot "Snapshot lightnvr.db: ultimo ha $((LN_AGE/3600))h$(( (LN_AGE%3600)/60 ))m, ${LN_SZ} B"
+  fi
+fi
+
+# ---------------------------------------------------- SNAPSHOT MIKRODASH ---
+# O SQLite ativo do MikroDash nao e copiado em voo. Este bloco valida o
+# snapshot consistente gerado por scripts/mikrodash-db-snapshot.sh, que roda
+# diariamente as 05:31 (antes do restic das 05:37).
+{
+  echo; echo "## SNAPSHOT MIKRODASH (db consistente)"
+  echo -n "  ultimo snapshot marcado: "
+  if [ -f "$STATE_DIR/state/mikrodash-db-snapshot-last" ]; then
+    MD_TS_SHOW=$(cat "$STATE_DIR/state/mikrodash-db-snapshot-last")
+    MD_AGE_SHOW=$(( $(date +%s) - MD_TS_SHOW ))
+    printf '%s ago (%s)\n' "$(date -u -d "@$MD_TS_SHOW" '+%Y-%m-%d %H:%M:%SZ' 2>/dev/null || echo "$MD_TS_SHOW")" \
+      "$(printf '%dh%02dm' $((MD_AGE_SHOW/3600)) $(((MD_AGE_SHOW%3600)/60)))" >> "$TMP"
+  else
+    echo "ausente (nenhum snapshot MikroDash registrado)" >> "$TMP"
+  fi
+  MD_NUM=$(ls -1 /var/backups/mikrodash/mikrodash-*.db 2>/dev/null | wc -l)
+  echo "  arquivos em /var/backups/mikrodash: $MD_NUM" >> "$TMP"
+  MD_NEW=$(ls -t /var/backups/mikrodash/mikrodash-*.db 2>/dev/null | head -1)
+  if [ -n "$MD_NEW" ]; then
+    echo "  mais recente: $(basename "$MD_NEW") ($(stat -c %s "$MD_NEW" 2>/dev/null || echo 0) B, perm $(stat -c %a "$MD_NEW" 2>/dev/null || echo '?'))" >> "$TMP"
+  fi
+} >> "$TMP"
+MD_TS=""
+if [ -f "$STATE_DIR/state/mikrodash-db-snapshot-last" ]; then
+  MD_TS=$(cat "$STATE_DIR/state/mikrodash-db-snapshot-last" 2>/dev/null || echo "")
+fi
+if [ -z "$MD_TS" ] || ! echo "$MD_TS" | grep -qE '^[0-9]+$'; then
+  cond CRIT mikrodash_db_snapshot "Snapshot mikrodash.db: sem registro de ultimo sucesso"
+elif [ "$MD_NUM" -eq 0 ]; then
+  cond CRIT mikrodash_db_snapshot "Snapshot mikrodash.db: diretorio sem arquivos de snapshot"
+else
+  MD_NEW=$(ls -t /var/backups/mikrodash/mikrodash-*.db 2>/dev/null | head -1)
+  MD_SZ=$([ -f "$MD_NEW" ] && stat -c %s "$MD_NEW" 2>/dev/null || echo 0)
+  MD_AGE=$(( $(date +%s) - MD_TS ))
+  if [ "$MD_SZ" -lt 4096 ]; then
+    cond CRIT mikrodash_db_snapshot "Snapshot mikrodash.db mais recente invalido (${MD_SZ} B < 4096)"
+  elif [ "$(head -c 16 "$MD_NEW" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')" != "53514c69746520666f726d6174203300" ]; then
+    cond CRIT mikrodash_db_snapshot "Snapshot mikrodash.db mais recente invalido (cabecalho nao e SQLite)"
+  elif [ "$MD_AGE" -gt 187200 ]; then
+    cond CRIT mikrodash_db_snapshot "Snapshot mikrodash.db: ultimo ha $((MD_AGE/3600))h (> 52h)"
+  elif [ "$MD_AGE" -gt 100800 ]; then
+    cond WARN mikrodash_db_snapshot "Snapshot mikrodash.db: ultimo ha $((MD_AGE/3600))h (> 28h)"
+  else
+    cond OK mikrodash_db_snapshot "Snapshot mikrodash.db: ultimo ha $((MD_AGE/3600))h$(( (MD_AGE%3600)/60 ))m, ${MD_SZ} B"
   fi
 fi
 

@@ -26,6 +26,12 @@ Energia / RouterOS (192.168.18.1)
                                                 |
                                 Uptime Kuma (disponibilidade, monitores
                                 falam direto com os containers na proxy)
+                                                 |
+                                MikroDash (gestão RouterOS 7; sobe sem
+                                RouterOS cadastrado, SQLite local)
+                                                 |
+                                Nasnet Panel (consulta read-only; 3 proxies
+                                socat em nasnet-routers -> API-SSL 8729)
 ```
 
 ## Dependências por serviço
@@ -40,6 +46,8 @@ Energia / RouterOS (192.168.18.1)
 | ESPHome | Docker, rede `proxy`, Traefik | — (sem dispositivo) |
 | Homepage | Docker socket (ro), rede `proxy`, Traefik, Pi-hole (DNS) | — (só o painel; não é dependência de outros) |
 | Uptime Kuma | rede `proxy`, Traefik (acesso), Pi-hole (DNS do nome) | — (só monitora; não é dependência de outros) |
+| MikroDash | rede `proxy`, Traefik, Pi-hole (DNS), SQLite local | — (só gerencia RouterOS; sobe sem eles) |
+| Nasnet Panel | redes `proxy`/`nasnet-routers`, Traefik, Pi-hole (DNS), 3 proxies socat | — (só consulta RouterOS; não é pré-requisito de nada) |
 | DoorIA | Docker, rede `dooria-net` (interna), `proxy` (Traefik), Postgres próprio, Asterisk, go2rtc, Pi-hole (DNS `portaria.home.arpa`) | — (isolado; não é dependência de outros) |
 
 ## Regras de ouro
@@ -62,7 +70,8 @@ Energia / RouterOS (192.168.18.1)
 3. HDD (montagem por UUID).
 4. Mosquitto → Traefik → Pi-hole.
 5. Home Assistant / ESPHome.
-6. Homepage (painel) e Uptime Kuma (monitoramento).
+6. Homepage (painel), Uptime Kuma, MikroDash e Nasnet Panel
+   (monitoramento/gestão).
 7. LightNVR.
 
 ## Dependências externas
@@ -86,6 +95,10 @@ Energia / RouterOS (192.168.18.1)
 - Sem Homepage → perde apenas o painel; serviços e gravações seguem.
 - Sem Uptime Kuma → perde a visão de disponibilidade; **não afeta** DNS,
   serviços nem gravação (o Kuma nunca é pré-requisito de nada, §14).
+- Sem MikroDash → perde inventário/métricas de RouterOS; **não afeta** a
+  operação dos RBs nem o restante do HomeLab.
+- Sem Nasnet Panel → perde a visão de consulta do Nasnet; **não afeta** os
+  RBs, o MikroDash nem o restante do HomeLab.
 - Sem o clone `/opt/dooria` → não é possível **rebuildar** o `dooria-app`
   (o container em execução segue no ar); o restante do DoorIA sobe normal.
 

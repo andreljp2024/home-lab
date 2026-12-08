@@ -8,6 +8,13 @@ set -e
 # de modo que NENHUM segredo SIP/AMI fica versionado no Git.
 # ==============================================================================
 
+# Remove arquivos gerados por execucoes anteriores. Eles podem pertencer a
+# root (container antigo) e, com o processo agora em uid 1000 + rootfs
+# read-only, o redirecionamento falharia com "Permission denied".
+rm -f /etc/asterisk/manager.conf /etc/asterisk/pjsip.conf \
+      /etc/asterisk/acl.conf /etc/asterisk/globals.conf \
+      /etc/asterisk/asterisk.conf
+
 # -----------------------------------------------------------------------------
 # 1. manager.conf (AMI) - restrito a rede interna da stack
 # -----------------------------------------------------------------------------
@@ -80,10 +87,10 @@ dtmf_mode=rfc4733
 direct_media=no
 acl=acl-dooria-lan
 
-# Totem XPE: o endpoint recebe o MESMO nome do ramal SIP (XPE_SIP_USERNAME=100)
-# para que o distributor do PJSIP case o REGISTER do device (To: sip:100@server)
-# no endpoint. Se o endpoint se chamar totem-xpe e so a AOR for 100, o
-# res_pjsip responde "No matching endpoint found" (validado 2026-10-13).
+; Totem XPE: o endpoint recebe o MESMO nome do ramal SIP (XPE_SIP_USERNAME=100)
+; para que o distributor do PJSIP case o REGISTER do device (To: sip:100@server)
+; no endpoint. Se o endpoint se chamar totem-xpe e so a AOR for 100, o
+; res_pjsip responde "No matching endpoint found" (validado 2026-10-13).
 [auth-totem-xpe]
 type=auth
 auth_type=userpass
@@ -116,10 +123,17 @@ $(for u in 101 102 201; do
     102) p="$SIP_PASS_102";;
     201) p="$SIP_PASS_201";;
   esac
-  printf '[%s](endpoint-template)\naors=%s\nauth=auth-%s\n\n[%s]\ntype=aor\nmax_contacts=3\n\n[auth-%s]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=%s\n\n' "$u" "$u" "$u" "$u" "$u" "$u" "$p"
+  printf '[%s](endpoint-template)\naors=%s\nauth=auth-%s\n\n[%s]\ntype=aor\nmax_contacts=3\nqualify_frequency=30\n\n[auth-%s]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=%s\n\n' "$u" "$u" "$u" "$u" "$u" "$u" "$p"
 done)
 EOF
 chmod 640 /etc/asterisk/manager.conf /etc/asterisk/pjsip.conf /etc/asterisk/acl.conf 2>/dev/null || true
+
+# Nao carregar transferencia (REFER): o DoorIA usa SIP apenas para o totem e
+# DTMF (*07/*08). No Asterisk 20 desta imagem o res_pjsip_refer estoura o
+# limite de servicos do pjproject ("Too many modules registered") sem uso real.
+if ! grep -qE '^[[:space:]]*noload[[:space:]]*=[[:space:]]*res_pjsip_refer\.so' /etc/asterisk/modules.conf 2>/dev/null; then
+  printf '\n; DoorIA: transferencia SIP nao utilizada (evita limite do pjproject)\nnoload = res_pjsip_refer.so\n' >> /etc/asterisk/modules.conf
+fi
 
 # -----------------------------------------------------------------------------
 # 3. globals.conf - variavel global AST_SECRET (dialplan dooria-features)
@@ -139,7 +153,7 @@ astcachedir => /var/cache/asterisk
 astetcdir => /etc/asterisk
 astmoddir => /usr/lib/asterisk/modules
 astvarlibdir => /var/lib/asterisk
-astdbdir => /var/lib/asterisk
+astdbdir => /var/spool/asterisk
 astkeydir => /var/lib/asterisk
 astdatadir => /var/lib/asterisk
 astagidir => /var/lib/asterisk/agi-bin

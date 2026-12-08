@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nasnet — configurar os 3 RBs</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+         font: 16px/1.5 system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+  main { width: min(32rem, 90vw); padding: 2rem; border: 1px solid #334155;
+         border-radius: 12px; background: #111827; }
+  h1 { margin: 0 0 1rem; font-size: 1.25rem; }
+  code { color: #93c5fd; }
+  a { color: #93c5fd; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nasnet</h1>
+  <p id="status">Configurando a lista de roteadores…</p>
+  <p id="fallback" hidden>Se a página não redirecionar, <a href="/?seeded=1">abra o painel</a>.</p>
+</main>
+<script>
+(() => {
+  const state = {
+    routers: [
+      { id: 'rb-sevila', name: 'RB-Sevila', host: '172.31.0.11', hostname: 'RB-Sevila', status: 'unknown', lastSeen: null },
+      { id: 'rb-anjo', name: 'RB-Anjo', host: '172.31.0.12', hostname: 'RB-Anjo', status: 'unknown', lastSeen: null },
+      { id: 'rb-sfo', name: 'RB-SFO-Enlace', host: '172.31.0.13', hostname: 'RB-SFO-Enlace', status: 'unknown', lastSeen: null }
+    ],
+    selectedRouterId: null,
+    lastConnectedRouterId: null
+  };
+  const key = 'nasnet-panel.router-store.v1';
+  let alreadyConfigured = false;
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing) {
+      const parsed = JSON.parse(existing);
+      alreadyConfigured = Array.isArray(parsed.routers) && parsed.routers.length > 0;
+    }
+  } catch (err) {
+    alreadyConfigured = false;
+  }
+  try {
+    if (alreadyConfigured) {
+      document.getElementById('status').textContent = 'Lista já configurada. Abrindo o painel…';
+    } else {
+      localStorage.setItem(key, JSON.stringify(state));
+      document.getElementById('status').textContent = 'Lista configurada. Abrindo o painel…';
+    }
+    location.replace('/?seeded=1');
+  } catch (err) {
+    document.getElementById('status').textContent = 'Não foi possível gravar a lista: ' + err;
+    document.getElementById('fallback').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+# =========================================================================
+# MikroDash 0.8.82 - monitoramento/gestão de RouterOS 7
+#
+# Decisões de arquitetura:
+#   - Imagem oficial fixada por digest (nunca :latest), conforme AGENTS.md.
+#   - Rede `proxy`; acesso somente pelo Traefik (sem portas publicadas).
+#   - Sem privileged, sem host network/PID, sem docker.sock.
+#   - `cap_drop: ALL` + `no-new-privileges`: o binário Go não exige
+#     capabilities para servir HTTP nem para abrir a API RouterOS.
+#   - rootfs read-only + execução non-root (65534): testado em 2026-11-13;
+#     o app só escreve em /data (bind) e /tmp (tmpfs). Revalidar no upgrade.
+#   - Persistência em bind mount no SSD (/data), nunca no HD do NVR.
+#   - ZTP desligado e porta 13231/udp NÃO publicada.
+#   - Escrita em RouterOS não é habilitada na primeira fase; o usuário da API
+#     deve ser read-only (`read,api,test`) e restrito ao host.
+#   - FORCE_HTTPS=true porque o TLS termina no Traefik; o cookie de sessão
+#     passa a exigir HTTPS. O /healthz continua respondendo em loopback.
+#   - MIKRODASH_ORIGINS resolve a checagem de Origin do WebSocket atrás do
+#     proxy. MIKRODASH_TRUSTED_PROXIES usa a sub-rede da rede `proxy`.
+# =========================================================================
+services:
+  mikrodash:
+    image: ghcr.io/secops-7/mikrodash:0.8.82@sha256:e67f3e33b5f9980773b5fba212f28b4effd900fd67ccb5a577754e9c2a0b7097
+    container_name: mikrodash
+    hostname: mikrodash
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+
+    networks:
+      - proxy
+
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/data/management/mikrodash:/data
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+
+    environment:
+      TZ: America/Fortaleza
+      FORCE_HTTPS: "true"
+      MIKRODASH_ORIGINS: "mikrodash.home.arpa"
+      MIKRODASH_TRUSTED_PROXIES: "172.18.0.0/16"
+      MIKRODASH_ROUTER_ADDRESSES: "private"
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.mikrodash.rule: "Host(`mikrodash.home.arpa`)"
+      traefik.http.routers.mikrodash.entrypoints: "websecure"
+      traefik.http.routers.mikrodash.tls: "true"
+      traefik.http.routers.mikrodash.service: "mikrodash"
+      traefik.http.services.mikrodash.loadbalancer.server.port: "3081"
+      traefik.http.routers.mikrodash.middlewares: "secure-headers@file,default-headers@file"
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3081/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,56 @@
+# Página de configuração da lista local de roteadores do Nasnet.
+#
+# A lista de RBs do Nasnet fica no localStorage do navegador, não no servidor.
+# Esta rota serve /seed no MESMO host do painel (nasnet.home.arpa) e grava os
+# três proxies no localStorage antes de voltar para /. Assim qualquer navegador
+# da LAN/ZeroTier consegue configurar os cards em uma visita, sem editar o app.
+#
+# O arquivo está em /opt/docker/static/traefik-dashboard/seed.html e é servido
+# pelo container painel-traefik (nginx), que já é um servidor estático na rede
+# proxy. Não há container novo. O replacePath troca /seed por /seed.html.
+#
+# A rota usa a mesma allowlist do Nasnet e NÃO tem basicAuth: o conteúdo não
+# expõe credenciais; apenas define host/porta dos três proxies.
+#
+# ATENÇÃO (herdada de dashboard.yml): o file provider aborta TODOS os arquivos
+# se um só falhar no parse. Depois de editar, confira o log do traefik.
+
+http:
+  middlewares:
+    nasnet-seed-lan:
+      ipAllowList:
+        sourceRange:
+          - 192.168.18.0/24
+          - 10.87.66.0/24
+          - 172.18.0.1/32
+
+    nasnet-seed-replace:
+      replacePath:
+        path: /seed.html
+
+    # Aberto em /, o painel manda o navegador para /seed. O /seed grava a
+    # lista (se ainda estiver vazia) e volta para /?seeded=1, que carrega o
+    # app sem passar de novo pelo bootstrap. Sem isso, quem abre apenas a URL
+    # principal continua com localStorage vazio e não vê os cards.
+    nasnet-seed-bootstrap:
+      redirectRegex:
+        regex: '^https://nasnet\.home\.arpa/$'
+        replacement: 'https://nasnet.home.arpa/seed'
+        permanent: false
+
+  routers:
+    nasnet-seed-bootstrap:
+      rule: Host(`nasnet.home.arpa`) && Path(`/`) && !Query(`seeded`, `1`)
+      entryPoints: [websecure]
+      service: nasnet@docker
+      priority: 300
+      tls: {}
+      middlewares: [nasnet-seed-bootstrap@file]
+
+    nasnet-seed:
+      rule: Host(`nasnet.home.arpa`) && PathPrefix(`/seed`)
+      entryPoints: [websecure]
+      service: painel-traefik@file
+      priority: 200
+      tls: {}
+      middlewares: [nasnet-seed-lan@file, nasnet-seed-replace@file, secure-headers@file, default-headers@file]

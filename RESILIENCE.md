@@ -25,7 +25,7 @@ redundância que não existe. Legenda: **SPOF** (ponto único de falha),
 | Docker (daemon) | MITIGADO | `restart: unless-stopped`; daemon reinicia em ~8 s; `live-restore` no daemon.json |
 | Pi-hole | PENDENTE | Instância única; DNS local sem 2º resolvedor |
 | Traefik (80/443) | MITIGADO | Container `healthy`; reinicia com o daemon; socket read-only |
-| VPN | PENDENTE | Não instalada (só preparação da Etapa 08) |
+| VPN | ACEITÁVEL | ZeroTier 1.16.2 (`10.87.66.73/24`); overlay privado, sem WAN (ADR-030) |
 | Home Assistant | MITIGADO | `.storage` + DB preservados no restart; backup dedicado |
 | LightNVR | MITIGADO | Guard do HDD; restart ~7 s; config com backup |
 | Mosquitto | MITIGADO | `persistence true`; HA reconecta sozinho |
@@ -51,7 +51,7 @@ redundância que não existe. Legenda: **SPOF** (ponto único de falha),
 | Swap usado | 256 KiB | 0 |
 | SSD `/` | 8,6 G / 9% | 8,6 G / 9% |
 | HDD `/opt/lightnvr-recordings` | 44 G / 6% | 45 G / 6% |
-| Docker | active, 8/8 healthy *(na data do teste; hoje 13/13 — 9 base + 4 DoorIA)* | active, 8/8 healthy *(na data do teste; hoje 13/13 — 9 base + 4 DoorIA)* |
+| Docker | active, 8/8 healthy *(na data do teste; hoje 18/18 — 14 base + 4 DoorIA)* | active, 8/8 healthy *(na data do teste; hoje 18/18 — 14 base + 4 DoorIA)* |
 | Containers | 6 | 6 |
 | Unidades falhas | 0 | 0 |
 | IP / gateway | 192.168.18.254 / .1 | idênticos |

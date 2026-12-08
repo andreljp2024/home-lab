@@ -94,6 +94,7 @@ else
   echo "  padrão (RFC 3261) - no fio o protocolo é o mesmo. O servidor usa apenas"
   echo "  PJSIP (chan_sip não está carregado; ambos NÃO podem escutar 5060 juntos)."
   echo "  Se o XPE não registra, é a Conta SIP dele que está desabilitada/incorreta."
+  echo "  Causa comum: 'Habilitar Outbound' ativo (proxy antigo desvia o REGISTER)."
   echo
   echo "  Configure na UI do XPE (http://${TOTEM_IP} - login admin):"
   echo "  Aba 'Conta' (Account) > conta 1 ou 2:"

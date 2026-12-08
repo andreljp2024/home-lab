@@ -110,11 +110,16 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      # /etc/asterisk pertence ao uid 1000 (asterisk); o entrypoint gera os
-      # .conf como root e o binario precisa ler/grav. Sem este cap o drop de
-      # ALL impede a escrita/leitura (ver ADR-027).
-      - DAC_OVERRIDE
+    # Processo Asterisk roda como uid 1000 (asterisk) e o rootfs e read-only.
+    # Escritas vao para os volumes (/etc/asterisk, /var/log, /var/spool) ou
+    # tmpfs (/run/asterisk, /var/cache/asterisk, /tmp). O astdb fica em
+    # /var/spool/asterisk (ver asterisk.conf gerado pelo entrypoint).
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /run/asterisk:uid=1000,gid=1000,mode=755
+      - /var/cache/asterisk:uid=1000,gid=1000,mode=755
+      - /tmp:uid=1000,gid=1000,mode=1777
     entrypoint: ["/bin/sh", "/opt/dooria/asterisk-entrypoint.sh"]
     env_file:
       - /opt/docker/secrets/dooria/app.env
@@ -173,7 +178,7 @@ services:
       - "8555:8555/tcp"
       - "8555:8555/udp"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:1984/api/streams || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:1984/api/streams | grep -q '\"producers\"'"]
       interval: 20s
       timeout: 5s
       retries: 5

@@ -38,7 +38,7 @@ Antes da Etapa 31:
 | Categoria | Conteúdo | Decisão |
 |---|---|---|
 | **A — Reproduzível pelo Git** | `stacks/`, docs, `config/` (app), scripts, `.env.example`, não-sensíveis | **Não** duplicados no restic sem ganho (o repo Git é a cópia) |
-| **B — Críticos (protegidos agora)** | `secrets/`, `.envs/`, `certs/`, `backups/` (tars consistentes), `data/lightnvr/etc-lightnvr` (ini + go2rtc.yaml), `data/management/uptime-kuma`, `data/pihole/config`, `data/traefik`, config legada de sistema (`/etc/cron.d`, units systemd), `/opt/scripts`, `/opt/reports` | **Backup restic cifrado** |
+| **B — Críticos (protegidos agora)** | `secrets/`, `.envs/`, `certs/`, `backups/` (tars consistentes), `data/lightnvr/etc-lightnvr` (ini + go2rtc.yaml), `data/management/uptime-kuma`, `data/management/mikrodash`, `/var/backups/mikrodash` (snapshot do SQLite), `/var/backups/lightnvr`, `/var/backups/dooria`, `data/pihole/config`, `data/traefik`, config legada de sistema (`/etc/cron.d`, units systemd), `/opt/scripts`, `/opt/reports` | **Backup restic cifrado** |
 | **C — Grandes/descartáveis** | `/opt/lightnvr-recordings/` (312 GiB!), `data/lightnvr/var-log`, `www/`, `error.log` do kuma (146 MiB), `gravity*/pihole-FTL*` (regeneráveis), `*.bak-*`, `*.log`, `__pycache__` | **Excluídos** (justificativa abaixo) |
 
 ### Exclusões e justificativa
@@ -49,6 +49,7 @@ Antes da Etapa 31:
 | `var-log/`, `*.log`, `*.log.?` | Logs regeneráveis, sem valor de reconstrução |
 | `kuma error.log` (146 MiB) | Log de aplicação descartável |
 | `gravity.db`, `pihole-FTL.db*`, `listsCache`, `*backups` | DBs regeneráveis pelo Pi-hole (`gravity`); estadística do FTL dispensa backup |
+| `data/management/mikrodash/mikrodash.db*` ativo | O banco em voo (e `-wal`/`-shm`) não é consistente; usar o snapshot de `/var/backups/mikrodash` (ADR-031) |
 | `*.bak-*`, `*.backups` | Cópias internas do próprio LightNVR (o banco ativo é que importa) |
 | `lightnvr www/`, `models/` | Artefatos da imagem/instalação, regeneráveis |
 | `__pycache__/`, `*.pyc`, `.git/` | Caches / histórico interno de repositórios aninhados |
@@ -59,7 +60,7 @@ Antes da Etapa 31:
 |---|---|---|
 | **RPO** | **24 h** | Timer diário às 05:37; em desastre perde-se no máximo o último dia de alterações dos dados críticos. |
 | **RTO (serviço/estado)** | **~10 min** | Restore medido de 610 arquivos (241 MiB) em **8 s**; + subir container e validar. |
-| **RTO (máquina completa)** | **1 dia útil** (estimativa conservadora) | Instalar Debian 13 + Docker + restaurar Git/secrets/restic + subir 9 containers + validar — ver `REBUILD.md`. Hardware antigo, sem colaboração de banda prometida. |
+| **RTO (máquina completa)** | **1 dia útil** (estimativa conservadora) | Instalar Debian 13 + Docker + restaurar Git/secrets/restic + subir os 18 containers (14 base + 4 DoorIA) + validar — ver `REBUILD.md`. Hardware antigo, sem colaboração de banda prometida. |
 
 ## 4. Tecnologia escolhida — restic (justificativa)
 

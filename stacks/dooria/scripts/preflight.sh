@@ -105,8 +105,9 @@ if [ -n "$XPE_IP" ]; then
   ping -c1 -W2 "$XPE_IP" >/dev/null 2>&1 && _pass "XPE responde a ping" || _fail "XPE nao responde a ping"
   timeout 3 bash -c "echo > /dev/tcp/$XPE_IP/554" >/dev/null 2>&1 \
     && _pass "XPE RTSP (554/tcp) acessivel" || _warn "XPE RTSP (554/tcp) inacessivel"
-  # SIP e UDP: /dev/tcp nao serve. Probe OPTIONS real (stack responde 200?),
-  # mas o que falta para go-live e a CONTA SIP registrada (ver check-totem-sip.sh).
+  # SIP e UDP: /dev/tcp nao serve. O OPTIONS prova apenas que o stack SIP do
+  # device esta vivo; o registro real e confirmado pelo contact no Asterisk
+  # (fonte da verdade - ver check-totem-sip.sh).
   xpe_sip="$(XPE_IP="$XPE_IP" python3 - <<'PY' 2>/dev/null
 import os, socket
 ip = os.environ["XPE_IP"]
@@ -124,11 +125,17 @@ except Exception:
     print("")
 PY
 )"
-  case "$xpe_sip" in
-    *200*) _warn "XPE SIP stack OK (5060/udp); conta SIP nao registrada - habilitar na UI do device" ;;
-    "")    _warn "XPE nao responde em 5060/udp (SIP desabilitado?)" ;;
-    *)     _warn "XPE SIP (5060/udp): ${xpe_sip}" ;;
-  esac
+  contact="$(docker exec dooria-asterisk asterisk -rx 'pjsip show contacts' 2>/dev/null \
+    | grep -E 'Contact:[[:space:]]+100/' || true)"
+  if printf '%s\n' "$contact" | grep -q 'Avail'; then
+    _pass "conta SIP 100 registrada no Asterisk (Avail)"
+  else
+    case "$xpe_sip" in
+      *200*) _warn "XPE SIP stack OK (5060/udp); conta 100 nao registrada no Asterisk - ver check-totem-sip.sh" ;;
+      "")    _warn "XPE nao responde em 5060/udp (SIP desabilitado?)" ;;
+      *)     _warn "XPE SIP (5060/udp): ${xpe_sip}" ;;
+    esac
+  fi
 fi
 
 echo "== 7b. Cameras do DoorIA (deteccao RTSP/ONVIF, sem credenciais) =="

@@ -11,13 +11,16 @@ NÃO IMPLEMENTADO.
 | Traefik | `traefik:v3.7.13` | ATIVO/TESTADO | `traefik.homelab.local` | Borda HTTP/HTTPS |
 | Homepage | `ghcr.io/gethomepage/homepage:v2.4.0` | ATIVO/TESTADO | `home.home.arpa` | Painel central |
 | Uptime Kuma | `louislam/uptime-kuma:2.5.5` | ATIVO/TESTADO | `uptime.home.arpa` | Disponibilidade |
-| Pi-hole | `pihole/pihole@sha256:5b9c8cf5…` | ATIVO/TESTADO | `pihole.home.arpa` | DNS + bloqueio |
+| MikroDash | `ghcr.io/secops-7/mikrodash:0.8.82` (digest) | ATIVO/TESTADO (RB-Sevila, RB-Anjo, RB-SFO) | `mikrodash.home.arpa` | Gestão RouterOS 7 |
+| Nasnet Panel | `ghcr.io/nasnet-community/nasnet-panel:1.4.1` (digest) | ATIVO/TESTADO (3 RBs read-only) | `nasnet.home.arpa` | Painel RouterOS 7 (consulta) |
+| Pi-hole | `pihole/pihole@sha256:d3413471…` (Core 6.5 / Web 6.6.1 / FTL 6.8) | ATIVO/TESTADO | `pihole.home.arpa` | DNS + bloqueio |
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | ATIVO/TESTADO | `ha.home.arpa` | Automação |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | ATIVO/TESTADO | rede `automation` | Broker MQTT |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | ATIVO (sem dispositivo) | `esphome.home.arpa` | Device builder |
-| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (0.42.9) | ATIVO/TESTADO | `nvr.home.arpa` | CFTV/gravação |
+| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2) | ATIVO/TESTADO | `nvr.home.arpa` | CFTV/gravação |
 | DoorIA | `dooria-app:homolog` + Asterisk/go2rtc/Postgres | ATIVO (HOMOLOGAÇÃO) | `portaria.home.arpa` | Porteiro/interfone IP |
-| WireGuard/Tailscale | — | NÃO IMPLEMENTADO | — | VPN |
+| ZeroTier | `zerotier-one` 1.16.2 (apt) | ATIVO/TESTADO | `10.87.66.73` (`vpn_vps_enlace`) | VPN overlay (ADR-030) |
+| WireGuard/Tailscale | — | NÃO IMPLEMENTADO | — | VPN alternativas |
 | Zigbee2MQTT/Z-Wave/Matter | — | NÃO IMPLEMENTADO | — | Rádio/automação |
 
 Serviços **proibidos** de instalar por decisão: Zigbee2MQTT, Z-Wave,
@@ -45,7 +48,7 @@ Portainer, Cockpit (Etapa 16 §30).
 - Função: painel central (dashboard) do Home Lab — interface operacional.
   **NÃO** substitui os scripts de monitoramento/alertas (Etapas 18/20) nem
   o Uptime Kuma (Etapa 28), conforme §15. Etapa 29: reorganizado em grupos —
-  **Monitoramento** (widget Uptime Kuma + widget `resources`),
+  **Monitoramento** (Uptime Kuma, MikroDash, Nasnet Panel e widget `resources`),
   **Infraestrutura** (Home Server, Traefik, Pi-hole), **Automação** (Home
   Assistant, ESPHome), **Câmeras** (LightNVR) e **Portaria** (DoorIA; widget
   `customapi` em `http://dooria-app:3000/api/v1/health` — homologação);
@@ -113,7 +116,7 @@ Portainer, Cockpit (Etapa 16 §30).
   pela aplicação; mitigado com `:ro`, `cap_drop: ALL`, LAN + BasicAuth.
 - Verificação: `401` sem credencial e `200` com credencial;
   `/api/docker/statuses?server=homelab` (status dos containers em execução —
-  13 com o stack DoorIA em homologação).
+  18 com o stack DoorIA em homologação, o MikroDash e o Nasnet Panel).
 
 ## Uptime Kuma
 
@@ -132,11 +135,13 @@ Portainer, Cockpit (Etapa 16 §30).
   `/etc/logrotate.d/uptime-kuma` (`size 20M`, mantém 3, `copytruncate`);
   em 2026-10-08 estava em **140 MB** por um erro repetido (`SQLITE_CONSTRAINT`
   em `stat_minutely`, já cessado) — truncado.
-- Monitores (6, intervalos 120–180 s, `maxretries` 1):
+- Monitores (8, intervalos 120–180 s, `maxretries` 1):
   `Pi-hole DNS` (DNS `home.home.arpa` via container `pihole`), `Traefik`
   (TCP `traefik:443`), `Homepage` (HTTP `homepage:3000`, Host interno),
   `Home Assistant` (`homeassistant:8123`), `ESPHome` (`esphome:6052`),
-  `LightNVR` (`lightnvr:8080`). Status page pública `homelab`.
+  `LightNVR` (`lightnvr:8080`), `MikroDash` (`http://mikrodash:3081/healthz`) e
+  `Nasnet Panel` (`http://nasnet-panel:8080/health`). Status page pública
+  `homelab`.
 - Rede/sem-círculo: os monitores falam direto com os containers na rede
   `proxy` (não pelo IP do host, bloqueado pelo firewall para a ponte Docker;
   e o Traefik usa `sniStrict`). O DNS é testado por monitor dedicado, sem
@@ -146,11 +151,90 @@ Portainer, Cockpit (Etapa 16 §30).
 - Verificação: `/api/status-page/homelab` e `.../heartbeat/homelab`; testes
   DOWN/RECOVERED documentados no relatório.
 
+## MikroDash (gestão de RouterOS 7)
+
+- Função: inventário, métricas e saúde de até 10 RouterOS 7; Go + SQLite,
+  imagem fixada por digest (`0.8.82`), porta interna `3081`.
+- Status: **ATIVO/TESTADO** desde 2026-11-13; três RBs gerenciados (leitura +
+  escrita de configuração): `RB-Sevila` (hEX PoE, 7.24.5) ativo, `RB-Anjo`
+  (RB3011UiAS, 7.25) e `RB-SFO-Enlace` (RB3011UiAS, 7.24.5) secundários. Sem
+  portas publicadas e sem WAN.
+- Acesso: `https://mikrodash.home.arpa` via Traefik, auth própria
+  (`authMode=modern`); admin em `secrets/mikrodash/admin.txt` (600). O
+  `/data/.secret` cifra credenciais RouterOS — crítico e modo 600.
+- Dependências: rede `proxy`; Traefik; Pi-hole (`/etc/hosts` do kiosk também
+  recebeu `mikrodash.home.arpa` → `127.0.0.1`). Não é dependência de
+  outros serviços.
+- Config: `stacks/management/mikrodash/` (`compose.yaml`, `README.md`); dados
+  em `data/management/mikrodash/`.
+- Segurança: `cap_drop: ALL`, `no-new-privileges`, rootfs **read-only**,
+  `/tmp` em `tmpfs`, non-root `65534:65534`, sem `docker.sock`, sem
+  `13231/udp` publicado. RouterOS usa o usuário `mikrodash` no grupo
+  `mikrodash-manage` (`read,write,api,test`) via API-SSL `8729`, restrito à
+  origem do MikroDash (`192.168.18.254/32` no RB-Sevila;
+  `200.80.127.70/32,179.51.177.149/32` no RB-Anjo; `10.0.18.99/32` no
+  RB-SFO); sem `ftp`/`reboot`/`policy`/`sensitive` (backup RouterOS, reboot e
+  administração de usuários ficam fora do escopo). `write` validado em
+  2026-11-18 com address-list temporária nos três RBs.
+- Backup: snapshot online em `/var/backups/mikrodash` (timer 05:31, retenção
+  7), incluído no restic; banco ativo é excluído. Detalhes/rollback em
+  `stacks/management/mikrodash/README.md`.
+- Verificação: `curl -sk --resolve mikrodash.home.arpa:443:127.0.0.1
+  https://mikrodash.home.arpa/healthz`; monitor Uptime Kuma id 14.
+
+## Nasnet Panel (RouterOS 7 read-only)
+
+- Função: painel web de consulta de RouterOS 7; complementa o MikroDash.
+  Imagem `ghcr.io/nasnet-community/nasnet-panel:1.4.1` fixada por digest;
+  porta interna `8080`; três proxies socat TLS para os RBs.
+- Status: **ATIVO/TESTADO** desde 2026-11-17; em 2026-11-18 os **três RBs**
+  foram validados com o usuário `nasnet` read-only
+  (`/api/system/info`, `/api/system/identity`, `/api/system/resources`,
+  `/api/interface/interfaces`, `/api/net/status` = `200`; Anjo com 26
+  interfaces). **Anjo:** o bloqueio por WAN antiga foi corrigido em
+  2026-11-18 02:49 -03 via ZeroTier `10.87.66.173`; `179.51.177.149/32` foi
+  incluído em `hmlab-mgmt`, `api-ssl available-from`, `user nasnet` e
+  `user mikrodash`, mantendo `200.80.127.70/32`. `/api/scan/verify` continua
+  testando só o proxy local `8728` (retorna `isOnline:true`, mas não prova
+  leitura); confirmar com os endpoints. Recomenda-se DDNS para a WAN
+  residencial. **Validação visual (fluxbox, 2026-11-18):** os três cards
+  aparecem; login `nasnet` na Sevila abre o wizard `/config` (não é dashboard
+  read-only; não clicar Next). O badge pode piscar e não substitui a
+  validação de leitura.
+- Acesso: `https://nasnet.home.arpa` via Traefik, apenas LAN/ZeroTier
+  (allowlist `192.168.18.0/24`, `10.87.66.0/24`, `172.18.0.1/32`); sem portas
+  publicadas e sem WAN. **Sem login próprio** — o navegador envia as
+  credenciais RouterOS por Basic Auth; use somente `nasnet`/`nasnet-read`.
+  A lista de RBs é local ao navegador; abrir `https://nasnet.home.arpa/`
+  redireciona para `/seed`, que grava os três cards se a lista estiver vazia
+  e volta para `/?seeded=1` (não sobrescreve lista existente). A página é
+  servida pelo `painel-traefik`, mesma allowlist, sem container novo.
+- Rede: `proxy` + `nasnet-routers` (`172.31.0.0/24`). O Nasnet não suporta
+  API-SSL nativa; cada proxy aceita `8728` no Docker e abre TLS para o RB em
+  `8729` (`snihost=mikrodash-api`, `verify=0`). A `api` `8728` continua
+  **desabilitada** nos três RBs.
+- Config: `stacks/management/nasnet-panel/` (`compose.yaml`, `README.md`);
+  dados/cache em `data/management/nasnet-panel/`.
+- Segurança: `cap_drop: ALL`, `no-new-privileges`, rootfs **read-only**,
+  `/tmp` em `tmpfs`, non-root `65534:65534`, sem `docker.sock` e sem host
+  network. Senhas em `secrets/nasnet/readonly.txt` (600). O teste de escrita
+  `PUT /api/system/identity` foi rejeitado (`not enough permissions`) e não
+  alterou o RB. Sentry é ativo por padrão (desabilitar por navegador).
+- Backup: config no restic (snapshot `f1f5a049`, 2026-11-17); o SQLite por RB
+  é **cache regenerável** e o banco ativo/`-wal`/`-shm` é excluído. Não há
+  timer de snapshot.
+- Verificação: `curl -sk https://nasnet.home.arpa/health` = 200; monitor
+  Uptime Kuma id 15. **Limitação:** o health é do painel, não de cada RB; no
+  episódio de 20:26 o Anjo ficou inacessível e painel/Kuma permaneceram
+  `200`, mas o caminho voltou às 22:20. Sem monitor por RB. Detalhes/rollback
+  em `stacks/management/nasnet-panel/README.md` e **ADR-032**.
+
 ## Pi-hole
 
 - Função: DNS da LAN e bloqueio de anúncios.
 - Dependências: nenhuma (roda na rede `proxy`); upstream `94.140.x`/1.1.1.1/8.8.8.8.
-- Registros locais para 6 nomes `.home.arpa`.
+- Registros locais para os nomes `.home.arpa` (inclui `mikrodash` desde
+  2026-11-13 e `nasnet` desde 2026-11-17).
 - **Integração RouterOS**: DONE (2026-10-06) — DNS da LAN aponta **primário
   `192.168.18.254`** (Pi-hole) e **secundário `94.140.14.14`** (AdGuard), em
   `/ip dns` e no DHCP network.
@@ -194,26 +278,34 @@ Portainer, Cockpit (Etapa 16 §30).
 
 ## LightNVR
 
-- Função: CFTV — gravação contínua das **10 câmeras** (1080p H.264; 15 fps nas
-  Hikvision desde 2026-10-08, ~2 Mbps/câmera ≈ ~8 GB/h, **1 dia de retenção**)
-  no HDD de 1 TB.
+- Função: CFTV — gravação contínua das **12 câmeras** (1080p H.264; 15 fps nas
+  Hikvision desde 2026-10-08; Mibo 1080p20 desde 2026-11-26; **1 dia de
+  retenção**) no HDD de 1 TB.
 - Dependências: HDD montado; câmeras na LAN. **NÃO** depende do HA.
 - Scripts: guard do HDD (2 min) + `nvr_cam_*` no health-check (5 min).
 - Verificação: novo segmento em `/opt/lightnvr-recordings`;
   `curl -kI https://nvr.home.arpa`.
-- Transporte ao vivo: **WebRTC desabilitado** (`webrtc_disabled = true` no
-  `lightnvr.ini`, 2026-10-08) — o UDP 8555 não é publicado e o candidato
-  `*:8555` cai no IP Docker, então o Live View usa **MSE/HLS** via Traefik.
-  Detalhes/rollback em `stacks/lightnvr/README.md` e `CHANGELOG.md`.
-- Substream (2026-10-06): `sub_stream_url` nas 10 cams (`Channels/102` / Axis
-  `?resolution=640x360`) — preview da grade em 640x360; gravação/fullscreen
-  sempre na stream principal (limitação do app).
+- Transporte ao vivo: **WebRTC habilitado** (2026-11-09) — porta host
+  `8556:8555/udp+tcp`, candidato `192.168.18.254:8556` persistido no DB;
+  grade com substreams e stream principal para fullscreen/gravação.
+  HLS/MSE são fallback. Detalhes/rollback em `stacks/lightnvr/README.md`,
+  ADR-029 e `CHANGELOG.md`.
+- Substream (2026-11-26): `sub_stream_url` nas **11** cams com tile
+  (`Channels/102` nas Hikvision; Mibo `subtype=1`; Axis
+  `?resolution=640x360`) — preview da grade; gravação/fullscreen sempre na
+  stream principal. `cam-99` sem tile e `cam-16` desabilitada.
+- Áudio (2026-11-26): somente `cam-108` (Mibo) tem AAC-LC real e opera com
+  `record_audio=1`; os segmentos contêm AAC 16 kHz mono. As demais câmeras
+  seguem `record_audio=0`. No Live View o áudio inicia mudo por tile e é
+  ativado no menu do tile (um tile por vez).
 - Problemas conhecidos: `MP4Writer EIO` intermitente (arquivos válidos),
   ONVIF discovery periódico quebrado upstream (usar o botão). Logs internos
   rotacionados por `/etc/logrotate.d/lightnvr` (desde 2026-10-03).
-- Visualização ao vivo: grade **3×4** forçada por URL (`?cols=3&rows=4`; link do
-  Homepage já a inclui) — a UI da 0.42.9 só oferece grade quadrada. Detalhes em
-  `stacks/lightnvr/README.md`.
+- Visualização ao vivo: o kiosk usa grade **4×3** por URL (`?cols=4&rows=3`,
+  **11 câmeras** com tile; `cam-99` sem tile) com **WebRTC** e substreams desde
+  2026-11-09. A grade mantém ~11 consumers e a CPU do renderer segue o gargalo
+  conhecido (sem VA-API no Ironlake). Detalhes em ADR-029,
+  `stacks/lightnvr/README.md` e `CHANGELOG.md`.
 
 ## DoorIA (porteiro/interfone) — HOMOLOGAÇÃO
 
@@ -235,7 +327,7 @@ Portainer, Cockpit (Etapa 16 §30).
 - Verificação: `docker exec dooria-app wget -qO- http://127.0.0.1:3000/api/v1/health/ready`;
   `docker exec dooria-asterisk asterisk -rx 'pjsip show endpoints'`.
 - **Pendências (bloqueiam go-live):** habilitar SIP no XPE e registrar o ramal
-  `xpe3115`; preencher `CONDO_*`/`XPE_RTSP_PASSWORD` reais; testar áudio
+  `100`; preencher `CONDO_*`/`XPE_RTSP_PASSWORD` reais; testar áudio
   bidirecional e DTMF `*07`/`*08`; só então `NODE_ENV=production`. Ver ADR-027.
 
 ## Console local (Fluxbox + Chromium + Homepage)
@@ -329,8 +421,26 @@ Portainer, Cockpit (Etapa 16 §30).
 > verificação). O perfil `~/.config/chromium-kiosk/` (credenciais + `localStorage`)
 > é **recriação manual** após rebuild.
 
+## VPN (ZeroTier) — ATIVO/TESTADO
+
+- `zerotier-one` **1.16.2** (repositório oficial Debian trixie),
+  **enabled/active**; rede privada **`vpn_vps_enlace`**
+  (`3b19b3a716b4b8a4`), nó **`d2b56ded47`**, IP **`10.87.66.73/24`**.
+  Controlador **self-hosted** no nó `3b19b3a716` (VPS `35.208.49.147`),
+  não no ZeroTier Central.
+- `allowDefault=false` (sem rota padrão), `allowManaged=true`,
+  `allowDNS=false`; rota gerenciada apenas `10.87.66.0/24`.
+- Firewall do host: `9993/udp` + `10.87.66.0/24` → TCP `{22,53,80,443}`/UDP
+  `53`; a VPN alcança o SSH do host e **só portas publicadas** (DNAT/DOCKER),
+  sem rotear para a LAN; `DOCKER-USER` não foi ampliado; sem NAT/forward WAN.
+- Verificação: `zerotier-cli info`; `zerotier-cli listnetworks`;
+  `ping 10.87.66.15`; netns/veth: ZT→22 e ZT→Traefik `200`, não-ZT→22
+  bloqueado.
+- ADR-030; backups/rollback em `/root/zerotier-install-20261111/`.
+
 ## Não implementados (referência)
 
-- VPN: nenhuma instalada; acesso remoto apenas LAN.
+- WireGuard/Tailscale/IPsec: não instalados; a VPN em uso é **ZeroTier**
+  (ADR-030).
 - Rádio/Zigbee/Z-Wave/Matter/Thread: nenhum.
 - Observabilidade pesada (Grafana/Prometheus/InfluxDB): nenhuma.

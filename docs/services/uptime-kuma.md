@@ -26,6 +26,14 @@ Monitor visual da disponibilidade dos serviços do Home Lab.
   Evita dependência circular com o Pi-hole e não exige abertura de firewall.
 - O caminho externo (TLS/roteamento via Traefik) é validado à parte pelo
   `health-check.sh` (Etapa 18).
+- **8 monitores** (intervalos 120–180 s, `maxretries` 1): Pi-hole DNS,
+  Traefik, Homepage, Home Assistant, ESPHome, LightNVR, **MikroDash**
+  (`http://mikrodash:3081/healthz`, id 14, intervalo 120 s) e **Nasnet Panel**
+  (`http://nasnet-panel:8080/health`, id 15, intervalo 120 s). Os monitores
+  do MikroDash e do Nasnet foram inseridos no SQLite com backup prévio em
+  `/root/mikrodash-install-20261113/kuma-before-mikrodash.db` e
+  `/root/nasnet-panel-20261117/kuma-before-nasnet.db`; heartbeats validados
+  `200 - OK`.
 
 ## Acesso
 

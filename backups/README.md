@@ -20,6 +20,8 @@ Estratégia inicial, simples e testada (Etapa 17). O objetivo é permitir
 | Traefik           | compose, configuração estática/dinâmica, certs locais |
 | Pi-hole           | `pihole.toml`, `dnsmasq.d`, registros locais |
 | LightNVR          | configuração e metadados (SEM gravações) |
+| MikroDash         | config + snapshot consistente do SQLite (`/var/backups/mikrodash`; o banco ativo/`-wal`/`-shm` é excluído) + `/data/.secret` |
+| Nasnet Panel      | config/compose + README; o SQLite por RB é **cache regenerável** e o banco ativo/`-wal`/`-shm` é excluído |
 | DoorIA (Postgres) | config + snapshot consistente do banco (`pg_dump -Fc`; o data dir ativo é excluído) |
 | Documentação      | `README.md`, `ARCHITECTURE.md`, relatórios |
 

@@ -1,6 +1,6 @@
 # Arquitetura — Home Server `homelab`
 
-Atualizado: 2026-10-02
+Atualizado: 2026-11-13
 
 ## Princípios
 
@@ -56,6 +56,15 @@ Atualizado: 2026-10-02
   ESPHome Device Builder (esphome.home.arpa, porta 6052 interna)
   entra pelo Traefik na rede "proxy"; sem dispositivos físicos ainda.
   O MQTT não é usado por ESPHome: a via é a API nativa do ESP.
+
+  MikroDash (mikrodash.home.arpa, porta 3081 interna) entra pelo Traefik
+  na rede "proxy" e guarda inventário/métricas de RouterOS 7 em SQLite local.
+  Sem porta publicada, sem WAN e sem o agente UDP 13231 exposto.
+
+  Nasnet Panel (nasnet.home.arpa, porta 8080 interna) também entra pelo
+  Traefik na rede "proxy", mas lê os RBs por 3 proxies socat na rede isolada
+  "nasnet-routers" (8728 local -> API-SSL 8729). É read-only, sem login
+  próprio (Basic Auth com usuário RouterOS `nasnet`) e sem portas publicadas.
 ```
 
 Nenhuma porta de serviço é publicada no host. Todo acesso externo
@@ -76,6 +85,8 @@ exporia o broker ao mesmo caminho que serve a web.
 | Home Assistant | `/opt/docker/config/automation/homeassistant` | `/opt/docker/data/automation/homeassistant` | — |
 | Mosquitto | `/opt/docker/config/automation/mosquitto` | `/opt/docker/data/automation/mosquitto/data` | — |
 | ESPHome | `compose.yml` (stack) | `/opt/docker/data/automation/esphome` (`/config`) | — |
+| MikroDash | `stacks/management/mikrodash` | `/opt/docker/data/management/mikrodash` (`/data`) | — |
+| Nasnet Panel | `stacks/management/nasnet-panel` | `/opt/docker/data/management/nasnet-panel` (`/data`, cache) | — |
 
 ## Decisões e suas justificativas
 
@@ -193,13 +204,14 @@ O servidor não é o gargalo; o bitrate da câmera é.
 
 1. LightNVR: senha alterada de `admin/admin` (2026-10-03) para a credencial
    padronizada; a rotação RTSP das câmeras (M4) segue pendente.
-2. LightNVR: imagem oficial `ghcr.io/opensensor/lightnvr` **0.42.9** fixada por
+2. LightNVR: imagem oficial `ghcr.io/opensensor/lightnvr` **0.48.2** fixada por
    digest (2026-10-03; upgrade do fork `caubequay00` 0.34.5) — não usa `latest`.
 3. Câmeras `.12` e `.14` sofreram lockout de autenticação — ver
    `/opt/reports/etapa-12-lightnvr-capacidade.txt`.
 4. RouterOS: DHCP/DNS local ainda não configurados (etapas 07/08
    ficaram apenas com preparação documentada).
-5. Sem VPN ativa no momento.
+5. VPN overlay **ZeroTier** ativa (`10.87.66.73/24`, ADR-030); sem
+   exposição WAN direta.
 6. ESPHome: sem hardware ESP físico confirmado — painel validado, mas
    nenhum firmware compilado, nenhum `/dev/ttyUSB*` mapeado e nenhuma
    integração de dispositivo feita. Descoberta mDNS em bridge ainda não

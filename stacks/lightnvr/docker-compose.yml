@@ -1,63 +1,45 @@
 services:
   lightnvr:
-    # Fixado por digest (pendencia M2 da Etapa 26) - evita adotar ":latest"
-    # cegamente. Para atualizar, troque o digest conscientemente.
-    # Atualizado de caubequay00/lightnvr 0.34.5 -> ghcr.io/opensensor/lightnvr
-    # 0.42.9 em 2026-10-03.
-    image: ghcr.io/opensensor/lightnvr@sha256:8e0df8cbf0ef82ddcbd39c37a55de93a45debf0ff5f08cc86dc2eec1fc2cfca5
+    image: ghcr.io/opensensor/lightnvr@sha256:67c5e589e0d061701afd249c8be83a2726d2eb0d08ce41629e66a19d6f165cbf
     container_name: lightnvr
     restart: unless-stopped
+    ports:
+      - "8556:8555/udp"
+      - "8556:8555/tcp"
     security_opt:
       - no-new-privileges:true
-    # Hardening (pendencia M3 da Etapa 26): sem capabilities.
     cap_drop:
       - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
     networks:
       - proxy
     environment:
       TZ: "America/Fortaleza"
       MAX_STREAMS: "16"
-      # Rede da LAN para descoberta ONVIF (dentro do container o "auto"
-      # pegaria a rede Docker 172.18.0.0/16, nao a LAN).
       LIGHTNVR_ONVIF_NETWORK: "192.168.18.0/24"
-      # O entrypoint novo faz "chmod -R 755 /etc/lightnvr", o que tornaria o
-      # lightnvr.ini (senha em texto) legivel por todos. Pulamos esse bloco;
-      # tudo roda como root e as permissoes (600/750) ficam preservadas.
       SKIP_PERMISSIONS_CHECK: "true"
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /opt/docker/data/lightnvr/etc-lightnvr:/etc/lightnvr:rw
       - /opt/docker/data/lightnvr/var-log:/var/log/lightnvr:rw
-      # www NAO e mais montado: a partir da 0.42.9 os assets vem embutidos na
-      # imagem (baked em /var/lib/lightnvr/www). O diretorio antigo do host
-      # permanece apenas como copia.
       - /opt/docker/data/lightnvr/var-lib/lightnvr/data:/var/lib/lightnvr/data:rw
+      - /opt/docker/data/lightnvr/var-lib/lightnvr/data/database:/var/lib/lightnvr/data/database:rw
       - /opt/lightnvr-recordings:/var/lib/lightnvr/data/recordings:rw
+      - /opt/docker/data/lightnvr/var-run:/var/run:rw
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-      # Aplicacao (dashboard, API, HLS) -> porta HTTP do lightnvr.
       - "traefik.http.routers.lightnvr.rule=Host(`nvr.home.arpa`)"
       - "traefik.http.routers.lightnvr.entrypoints=websecure"
       - "traefik.http.routers.lightnvr.tls=true"
       - "traefik.http.routers.lightnvr.service=lightnvr"
       - "traefik.http.services.lightnvr.loadbalancer.server.port=8080"
       - "traefik.http.routers.lightnvr.middlewares=secure-headers@file,default-headers@file"
-      # go2rtc API real (/go2rtc/*) -> porta 1984 do go2rtc. O proxy interno
-      # do lightnvr na 8080 e HTTP-only (libcurl): nao faz upgrade WebSocket,
-      # entao /go2rtc/api/ws (MSE) e /go2rtc/api/webrtc (SDP) quebram com 404.
-      # Ver docs/REVERSE_PROXY.md do lightNVR: rota /go2rtc/* com prioridade
-      # maior que o catch-all, liberando WS (Traefik faz upgrade por default).
-      - "traefik.http.routers.lightnvr-go2rtc.rule=Host(`nvr.home.arpa`) && PathPrefix(`/go2rtc`)"
-      - "traefik.http.routers.lightnvr-go2rtc.entrypoints=websecure"
-      - "traefik.http.routers.lightnvr-go2rtc.tls=true"
-      - "traefik.http.routers.lightnvr-go2rtc.service=lightnvr-go2rtc"
-      - "traefik.http.routers.lightnvr-go2rtc.priority=100"
-      - "traefik.http.routers.lightnvr-go2rtc.middlewares=secure-headers@file,default-headers@file,nvr-go2rtc-origin"
-      - "traefik.http.services.lightnvr-go2rtc.loadbalancer.server.port=1984"
-      # O go2rtc nao tem auth propria (origin '*'): restringir a origem (LAN +
-      # host) para nao abrir os streams sem sessao igual fazia o proxy do 8080.
-      - "traefik.http.middlewares.nvr-go2rtc-origin.ipAllowList.sourceRange=192.168.18.0/24,127.0.0.1/32,172.18.0.1/32"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
       interval: 30s

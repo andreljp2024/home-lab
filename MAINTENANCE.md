@@ -18,7 +18,7 @@ desconhecido. Upgrade de distribuição (Debian 13 → 14) **não** faz parte de
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | atual |
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | estável mais recente (2026.10 ainda em beta) |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | release mais recente |
-| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` | oficial 0.42.9 (upgrade de `caubequay00` 0.34.5 em 2026-10-03); fixado por digest |
+| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` | oficial 0.48.2 (upgrade de `caubequay00` 0.34.5 em 2026-10-03); fixado por digest |
 
 Regra §12: não adotar `latest` cegamente. Pi-hole e LightNVR passaram a ser
 referenciados por digest (2026-10-03); atualização agora é mudança consciente.

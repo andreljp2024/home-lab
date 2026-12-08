@@ -11,7 +11,7 @@ integrada ao Home Lab sem `network_mode: host` e sem alterar stacks existentes.
 
 | Container | Imagem (digest) | Rede | Portas no host | Papel |
 |---|---|---|---|---|
-| `dooria-postgres` | `postgres:16-alpine` | dooria-net | — | Banco (17 tabelas) |
+| `dooria-postgres` | `postgres:16-alpine` | dooria-net | — | Banco (18 tabelas) |
 | `dooria-app` | `dooria-app:homolog` (build) | dooria-net + proxy | — (Traefik) | Painel/API Node na 3000 |
 | `dooria-asterisk` | `andrius/asterisk:20-alpine` | dooria-net | `5060/udp`, `10000-10100/udp`, `8089/tcp` | SIP/PJSIP + AMI 5038 |
 | `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` | dooria-net | `8555/tcp+udp` | RTSP→WebRTC |
@@ -91,7 +91,7 @@ bash stacks/dooria/scripts/watch-xpe-sip.sh     # monitor AO VIVO do SIP do devi
   os checks de **ACL SIP** do Asterisk (4 endpoints + origem permitida/negada) e
   uma **guarda de regressão do wiring do DTMF** (`features.conf` registra
   `door_pedestre`/`door_garagem`; `dooria-totem` inclui `dooria-features` e seta
-  `DYNAMIC_FEATURES`). Resultado na homologação: **27/27 OK**.
+  `DYNAMIC_FEATURES`). Resultado na homologação: **26 OK + 1 SKIP** (imagem `alpine:3.20` ausente).
 - **`preflight.sh`** — segredos (modo 600), 4 containers `healthy`, DNS +
   Traefik, `/health/ready` (dependências), PJSIP (`transport-udp`, ramal `100`),
   portas publicadas, **validador de produção em dry-run** (`docker run`
@@ -141,6 +141,13 @@ host-side:
   autorreferente travava o `AddConsumer` do go2rtc com `EOF` — corrigido em
   2026-10-09). O arquivo rastreado `config/go2rtc/go2rtc.yaml` é apenas
   **template de referência**.
+  > **Permissão obrigatória: `644` (`root:root`).** O container roda como
+  > `65534:65534`; com `600` o go2rtc sobe **sem streams** (`/api/streams` =
+  > `{}`), o WebRTC devolve **502 `stream not found`** e o healthcheck antigo
+  > ainda ficava `healthy`. O gerador já grava `644`; não restrinja para `600`
+  > (o diretório `secrets/` é `700`, então o host continua protegido). O
+  > healthcheck do compose agora exige `"producers"` em `/api/streams`.
+  > Validado em 2026-10-29: answer SDP **200** + `frame.jpeg` real (13 KB).
 - **`scripts/detect-cameras.sh`** — varre a LAN (`LOCAL_NET`) por servidores
   RTSP/ONVIF/HTTP e faz *fingerprint* **sem credenciais** (OPTIONS RTSP, WS-
   Discovery, HTTP GET), cruzando com as câmeras do `app.env`. Gera
@@ -209,10 +216,12 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   ICE no 1.9.4). **`ice_servers: []`** remove os STUN defaults (Local-First:
   sem chamadas externas e sem IP público/srflx no SDP). Validado: answer com
   `192.168.18.254:8555` UDP+TCP e sem srflx (2026-10-13) — WebRTC com baixa
-  latência para clientes da LAN/celular. Login com rate limit (5 falhas/60s
-  por IP+usuário → 429). `POST /auth/switch-role` bloqueado em **qualquer**
-  `NODE_ENV=production` (não só `DEPLOY_TARGET=guarita`) — emite token de
-  qualquer role sem autenticação, inaceitável em produção.
+  latência para clientes da LAN/celular. Login por **usuário+senha** em
+  `POST /api/v1/auth/login` contra `system_users` (scrypt+salt, rate limit de
+  5 falhas/60s por IP+usuário → 429). A UI usa `GET /api/v1/auth/options` para
+  exibir os atalhos demo somente fora de produção; `POST /auth/switch-role`
+  responde **403 em qualquer `NODE_ENV=production`** (não só com
+  `DEPLOY_TARGET=guarita`) e o logout revoga o token no servidor.
 - **`WebRtcLivePlayer.tsx`** → WebRTC real (negociação via `apiFetch` + `video`
   nativo), com fallback para o gerador sintético se a negociação falhar; selo
   de status reflete `connecting/connected/reconnecting`, câmera do dispositivo
@@ -249,11 +258,14 @@ permitir o host do proxy e expor vídeo WebRTC real no painel:
   Portaria verificados em `dark` — contraste íntegro, sem erros; toggle
   exibe o rótulo correto (`Claro`/`Escuro`).
 
-O delta está versionado como patches (aplicar **nesta ordem**):
+O delta está versionado em **dois** patches (aplicar **nesta ordem**):
 `stacks/dooria/patches/0001-homelab-serve-spa-static.patch` (SPA estático) e
-`stacks/dooria/patches/0002-homelab-webrtc-live-player.patch` (player WebRTC
-real + rota de sinalização + `streamId`). O build context é o clone pinado
-`/opt/dooria` (commit `68c155a`). Ao **re-clonar** `/opt/dooria`:
+`stacks/dooria/patches/0002-homelab-local-changes.patch` (todo o restante:
+player WebRTC, rota `/webrtc`, DTMF shared secret, `CondominiumContext.tsx`,
+migration `0001_amenities_reservations.sql`, seeds, RBAC etc.). O `0002`
+substitui os antigos `0002-homelab-webrtc-live-player` e
+`0003-dtmf-shared-secret` e **inclui arquivos não rastreados**. O build context
+é o clone pinado `/opt/dooria` (commit `68c155a`). Ao **re-clonar** `/opt/dooria`:
 
 ```bash
 cd /opt/dooria
@@ -264,8 +276,15 @@ done
 cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compose up -d dooria-app
 ```
 
-> Para regenerar o patch 0002 após novos ajustes:
-> `cd /opt/dooria && git diff -- server.ts src/types.ts src/App.tsx src/services/DatabaseRepository.ts src/components/WebRtcLivePlayer.tsx src/components/Header.tsx src/components/Sidebar.tsx src/components/AdminTopologyView.tsx src/components/CameraDiscoveryModule.tsx src/components/UnitManagementModule.tsx src/components/XpeIntercomSimulator.tsx src/components/PWAInstallButton.tsx src/components/DeviceManagementModule.tsx > /opt/docker/stacks/dooria/patches/0002-homelab-webrtc-live-player.patch`
+> Para regenerar o patch após novos ajustes (sem depender de lista manual de
+> arquivos):
+> `stacks/dooria/scripts/regen-patches.sh`
+>
+> O script gera o diff **completo** da árvore de `/opt/dooria` contra
+> `68c155a` + `0001`, inclui arquivos não rastreados, aborta se detectar
+> segredo conhecido e valida em um worktree limpo que `0001+0002` reproduzem
+> `/opt/dooria` (`diff` zero). Gerado em 2026-11-04 (**5.861 linhas** após
+> login por credenciais, CSP efetiva e hardening P1).
 >
 > Sem rede para o Docker Hub, a imagem pode ser remontada offline sobre a
 > anterior (mesmas deps, só troca `dist/`+`db/`); o build canônico acima
@@ -293,6 +312,24 @@ retorna 4 câmeras para o morador e 5 para o admin. As 3 sociais nascem com
 `CAMERA_OFFLINE` na rota `/webrtc`); ao instalar as ONVIF físicas, preencher
 `GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL` e voltar o status a `online`
 (2026-10-13 — antes exibiam o gerador sintético falso no lugar de imagem real).
+A `cam-guarita-interna` também nasce `offline` como placeholder (sem stream
+go2rtc próprio): antes estava `online` com `webrtc_stream_id=camera_portaria`,
+ou seja, **aliasava o stream do totem** e o grid repetia o mesmo vídeo em dois
+tiles — corrigido em 2026-10-16.
+
+**Módulo "Dados do Condomínio" (2026-10-16):** corrigidos três defeitos do
+`CondominiumSettingsModule` + `/api/v1/condominium*`: (1) `POST
+/api/v1/condominium/reset` **não existia** (404; botão "Restaurar Padrões"
+morto) — agora `CondominiumService.resetConfig()` + rota com
+`requireRole(['super_admin','sindico','admin_sistema'])` e `logAudit`; (2)
+`getConfig()` faz **merge profundo por sub-objeto** sobre
+`buildDefaultConfig()`, eliminando campos `undefined` (bloco "Administradora
+Parceira" em branco e `<select>` de PIX inválido em registros parciais); (3) o
+botão de rodapé "Cancelar / Reverter" (que disparava reset destrutivo) virou
+**"Descartar Alterações"** (recarrega a config persistida, sem escrita).
+Validado via Traefik: reset sem token → 401, como morador → 403, admin → 200;
+`GET` sem `undefined`; config real restaurada por `PUT` após o teste. Imagem
+anterior preservada como `dooria-app:homolog-bak-20261016`.
 
 **Auditoria visual (2026-10-09, Chromium headless 1366×768 + 390×844):**
 login limpo; admin (Painel Central, Portaria, Câmeras com **vídeo IR real
@@ -310,18 +347,19 @@ pendente no upstream: títulos h1 colidem com a barra flutuante de status em
 ## Segurança
 
 Os quatro containers usam `no-new-privileges:true` **e** `cap_drop: ALL`, com
-`cap_add` mínimas testadas: `dooria-postgres` → `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/
-`SETGID`/`SETUID` (entrypoint oficial); `dooria-asterisk` → `DAC_OVERRIDE`
-(`/etc/asterisk` pertence ao uid 1000 e os `.conf` são gerados em runtime);
-`dooria-app` e `dooria-go2rtc` → nenhuma. Nenhum container `privileged`/host-net.
+`cap_add` mínima testada apenas em `dooria-postgres`
+(`CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID`, entrypoint oficial);
+`dooria-asterisk`, `dooria-app` e `dooria-go2rtc` → nenhuma. Nenhum container
+`privileged`/host-net.
 
-Além disso: `read_only: true` em `dooria-postgres` (tmpfs `/run/postgresql` +
-`/tmp`), `dooria-app` e `dooria-go2rtc` (tmpfs `/tmp`); limites de
+Além disso: `read_only: true` nos **quatro**; tmpfs em `dooria-postgres`
+(`/run/postgresql`,`/tmp`), `dooria-app`/`dooria-go2rtc` (`/tmp`) e
+`dooria-asterisk` (`/run/asterisk`, `/var/cache/asterisk`, `/tmp`); limites de
 memória/CPU (`mem_limit`/`cpus`) e `pids_limit` nos quatro (mitiga fork-bomb num
-host já carregado). `dooria-app` roda como usuário **não-root** (`1000:1000`,
-`node`) e `dooria-go2rtc` como `65534:65534` (`nobody`). O `dooria-asterisk`
-**não** usa `read_only` nem `user` não-root: gera `pjsip.conf`/`manager.conf` em
-`/etc/asterisk` no start (os estáticos são bind-mount `:ro`). Logs limitados a
+host já carregado). `dooria-app` roda como **não-root** (`1000:1000`, `node`),
+`dooria-go2rtc` como `65534:65534` (`nobody`) e `dooria-asterisk` como
+`1000:1000` (`asterisk`). O Asterisk gera `pjsip.conf`/`manager.conf` no volume
+`/etc/asterisk` e grava `astdb` em `/var/spool/asterisk`; logs limitados a
 10 MB × 3 pelo `daemon.json` global.
 
 **Defense-in-depth de rede (ADR-028):** a ACL `[acl-dooria-lan]`
@@ -335,7 +373,192 @@ descartado **antes** da autenticação (verificado: origem permitida → `200 OK
 no digest do ramal 100; origem na `proxy` 172.18.x → sem resposta). Sem
 alteração no firewall do host.
 
+### Hardening P1 aplicado (2026-10-29)
+
+Imagem remontada **offline** sobre `dooria-app:homolog` (sem `npm ci`/rede);
+a anterior ficou como `dooria-app:homolog-pre-p1-20261029`
+(`sha256:d11946d6a17e…`). Correções no código e validação:
+
+- `GET /api/v1/devices/cameras` aplica o mesmo `PolicyEngine.ACESSAR_CAMERA`
+  de `/cameras`: morador **4** câmeras, admin **5**; a técnica
+  `cam-guarita-interna` não aparece mais para o morador.
+- `GET /api/v1/units` devolve **somente a própria unidade** ao morador
+  (validado `1` unidade, `101`); perfis administrativos recebem todas.
+- `GET /api/v1/gates` omite `relayIp`/`relayPin` para não privilegiados
+  (admin `2/2`, morador `0/2`); o frontend não usa esses campos.
+- `GET /api/v1/system/status` redige IPs/topologia para não privilegiados
+  (`xpe3115.ip='LAN'`, `ipRange='LAN'`, banco `local:0`); admin mantém os
+  valores reais. `GET /api/v1/finance/summary` passou a exigir papel
+  administrativo (`403` ao morador; `200` ao admin).
+- `POST /api/v1/calls/{xpe,qr}/start` agora também bloqueiam com
+  `NODE_ENV=production` (antes só `DEPLOY_TARGET=guarita`/
+  `STRICT_PRODUCTION_AUDIT`). XPE exige IP confiável **ou** sessão
+  administrativa/portaria; QR exige IP confiável **ou** sessão autenticada.
+  **Efeito assumido:** visitante anônimo não usa QR virtual em produção (não
+  há validação de `qrToken`); o totem físico segue via SIP/PJSIP.
+- `x-powered-by` removido; adicionados `Referrer-Policy: no-referrer`,
+  `Permissions-Policy` e `Content-Security-Policy` efetiva (o Traefik já
+  fornece HSTS/X-Frame/nosniff). Fallback do IP XPE no header agora é `—`.
+- Validação: `tsc --noEmit`, `vite build`, `esbuild`, smoke-test **26 OK/0
+  FAIL**, SPA nova **200**, go2rtc `camera_portaria` com **2 produtores**,
+  `frame.jpeg` 12.782 bytes (`ff d8`), 4 containers `healthy`; guarda de
+  produção testada em container efêmero (sem auth **403**, morador XPE
+  **403**, morador QR **200**, admin XPE **200**).
+- Rollback: `docker tag dooria-app:homolog-pre-p1-20261029 dooria-app:homolog
+  && docker compose up -d --no-deps dooria-app`. Para reverter o código,
+  restaurar os patches antigos de
+  `/root/dooria-audit-20261029/patches.bak-20261029/` e reconstruir.
+- Patch `0002-homelab-local-changes.patch` regenerado: **4.439 linhas**,
+  validação `0001+0002` com `diff` zero.
+
+### Hardening P1b aplicado (2026-10-29)
+
+- `dooria-asterisk` agora roda como `1000:1000` com `read_only: true`,
+  `cap_drop: ALL` e **sem** `cap_add`. Volumes cobrem `/etc/asterisk`,
+  `/var/log`, `/var/spool`; tmpfs cobre `/run/asterisk`,
+  `/var/cache/asterisk` e `/tmp`. `astdb` foi para
+  `/var/spool/asterisk`; o entrypoint remove `.conf` root antigos antes de
+  recriá-los.
+- Logs root antigos (`messages.log`, `queue_log`, CDR) foram copiados para
+  `/root/dooria-audit-20261029/p1b/logs-before-p1b/` e recriados como uid
+  1000. Em upgrade de volume antigo, remova/rotacione esses arquivos como
+  uid 1000 se aparecer `Permission denied`.
+- `pjsip.conf`: comentários `#` → `;`; `noload = res_pjsip_refer.so`
+  (transferência SIP não usada) elimina `Too many modules registered`.
+- `GET /api/v1/system/status`: `PJSIPShowEndpoints` + `CoreShowChannels`
+  reais via AMI (**4 endpoints / 0 canais**, antes 14/2); `xpe3115.status`
+  reflete o endpoint 100 (offline até o XPE registrar) e `asterisk.status`
+  reflete o AMI. Sem fallback sintético.
+- Validação: 4/4 `healthy`; `ps` como `asterisk`; rootfs read-only; E2E SIP
+  `REGISTER` **200**, contact `Avail`, callback DTMF **202**/sem segredo
+  **401**; smoke **26 OK/0 FAIL**; sem erros de módulo/permissão.
+- Na etapa P1b, imagem `dooria-app:homolog` = `sha256:ca560e38…`; anterior
+  preservada como `dooria-app:homolog-pre-p1b-20261029`
+  (`sha256:5b5933b6…`); original em `dooria-app:homolog-pre-p1-20261029`
+  (`sha256:d11946d6…`). Patch `0002` na etapa: **4.439 linhas**, `diff` zero.
+
+### Hardening P1c aplicado (2026-10-29)
+
+- Removidas as três tags do Google Fonts (`preconnect` + stylesheet) do
+  `index.html`; a UI usa a stack local do sistema (`Segoe UI`/Roboto/
+  `-apple-system`/DejaVu) com fallback para títulos. Nenhuma requisição
+  externa de fonte em runtime (Local-First/offline).
+- CSP Report-Only endurecida: `style-src 'self' 'unsafe-inline'` e
+  `font-src 'self' data:` (sem `fonts.googleapis.com`/`gstatic.com`).
+  Posteriormente promovida a **efetiva** em 2026-11-03.
+- Validação: build sem referências a Google Fonts; SPA **200**
+  (`index-B8W6z2NL.js`); CSP sem domínios Google; smoke **26 OK/0 FAIL**;
+  4 containers `healthy`.
+- Na etapa P1c, imagem `dooria-app:homolog` = `sha256:2f3181de…`; anterior
+  preservada como `dooria-app:homolog-pre-p1c-20261029`
+  (`sha256:958de27b…`). Patch `0002` na etapa: **4.468 linhas**, `diff`
+  zero.
+
+### Hardening P1d aplicado (2026-10-29)
+
+- `uptime` do Asterisk agora vem do evento AMI `FullyBooted` (segundos desde o
+  boot), formatado em `Xd Xh Xm`; sem valor fixo `99.98%`.
+- `rulesActive` usa `PolicyEngine.ACTIVE_POLICY_RULES` (**7** ações canônicas
+  com regra própria), não o valor fixo 28.
+- `lastDecisionLatencyMs` é medido em `PolicyEngine.evaluate()` com
+  `performance.now()` (última decisão real; validado `0.01 ms`).
+- Validação: status `online/4/0`, uptime `2d 2h 21m`, XPE `offline`, `7`
+  regras, `0.01 ms`; `tsc` OK; smoke **26 OK/0 FAIL**; 4 containers
+  `healthy`.
+- Na etapa P1d, imagem `dooria-app:homolog` = `sha256:95ff301f…`; anterior
+  preservada como `dooria-app:homolog-pre-p1d-20261029`
+  (`sha256:2f3181de…`). Patch `0002` na etapa: **4.559 linhas**, `diff`
+  zero.
+
+### Correção de refresh CFTV aplicada (2026-10-31)
+
+- Seleção de perfil no login agora obtém o token do **role escolhido**
+  (`/auth/switch-role`); antes o token permanecia `morador`. `logout` limpa o
+  token. Desde 2026-11-03 a restauração é validada via `/auth/me` (sem reemitir
+  token demo) e o logout revoga a sessão no servidor.
+- O player WebRTC deixou de reiniciar o fallback sintético a cada poll de 3 s
+  (dependências passaram de `camera` para `camera.id/name/status`) e agora
+  renegocia quando a câmera muda de `offline` para `online`.
+
+### Login por credenciais na UI (2026-11-03)
+
+- O `LoginScreen` agora tem formulário de **usuário e senha** e chama
+  `POST /api/v1/auth/login`; o token HMAC é gravado em `dooria_session_token`
+  e o perfil em `enlace_dooria_session_user`.
+- `AuthContext` valida o token restaurado via `GET /api/v1/auth/me` antes de
+  liberar o app; token inválido/expirado volta para o login. `logout` chama o
+  servidor para revogar a sessão e limpa o armazenamento local.
+- `GET /api/v1/auth/options` (**público**) informa `demoLoginEnabled`. Em
+  produção estrita, os botões demo do login e o seletor de papel da Sidebar
+  ficam ocultos; `/auth/switch-role` continua retornando 403.
+- Validado em Chromium headless: formulário → dashboard `super_admin`, logout →
+  login; `/auth/me` 200 antes e 401 depois. Em container temporário
+  `NODE_ENV=production`: `options.demoLoginEnabled=false`, 0 botões demo e
+  `switch-role` 403.
+- `refreshAllData` tem guarda de concorrência: as 18 chamadas de 3 s não se
+  sobrepõem em rodadas lentas.
+- Validação Chromium: admin **5 câmeras** (1 vídeo real 640×480
+  `readyState=4` + 4 offline), morador/operador **4**; vídeo estável após F5;
+  fallback forçado manteve **1** `captureStream` por 8 s.
+- **Câmeras sem imagem:** são os 4 placeholders offline
+  (`cam-garagem-entrada`, `cam-hall-social`, `cam-salao-festas`,
+  `cam-guarita-interna`). Não há RTSP/go2rtc para elas
+  (`CAMERA_*_ENABLED=false`; a técnica não tem stream próprio). Só
+  `cam-totem-xpe` (`.98`) transmite. Para exibi-las, configurar
+  `GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL`, gerar o `go2rtc.yaml`, subir o
+  go2rtc e marcar a câmera como `online`.
+- **Ordem da grade (2026-11-09):** `CamerasGrid` ordena câmeras `online`
+  primeiro, então o totem ao vivo aparece antes dos placeholders offline; o
+  rodapé dos tiles offline mostra **"sem stream"** em vez das métricas falsas
+  (32 ms / 4.2 Mbps). Validado em Chromium: totem visível no primeiro card.
+- Imagem atual `dooria-app:homolog` = `sha256:da9fe7f1…`. Patch `0002`
+  regenerado: **5.912 linhas**, validação `0001+0002` com `diff` zero.
+
+### CSP efetiva aplicada (2026-11-03)
+
+- `Content-Security-Policy` passou de Report-Only para **efetiva** em todas as
+  respostas do app: `default-src 'self'`, `script-src 'self'`,
+  `style-src 'self' 'unsafe-inline'`, `font-src 'self' data:`,
+  `img-src 'self' data: blob:`, `media-src 'self' blob:`,
+  `connect-src 'self' ws: wss:`, `worker-src 'self' blob:`,
+  `object-src 'none'`, `frame-src 'self'`, `frame-ancestors 'self'`,
+  `manifest-src 'self'`, `base-uri 'self'`, `form-action 'self'`.
+- Validado em container de produção temporário e na homologação via Chromium:
+  login por credenciais, todas as telas do menu, câmera real 640×480
+  (`readyState=4`), PWA/service worker ativo, **sem violações CSP**, sem
+  `loadingFailed` e sem exceções JS.
+- `Permissions-Policy: camera=(self), microphone=(self)` mantém WebRTC/QR;
+  `style-src 'unsafe-inline'` é necessário para o Tailwind.
+
+### Qualify dos ramais SIP (2026-11-04)
+
+- AORs `101`/`102`/`201` agora têm `qualify_frequency=30` (o AOR `100` do XPE
+  já tinha). Isso faz um softphone registrado aparecer como `Avail` no
+  `pjsip show contacts`, em vez de `NonQual`.
+- Validado com cliente SIP sintético em **101, 102 e 201**: `REGISTER` digest
+  **200**, contacts **Avail** (RTT ~3–4 ms), callback DTMF **202/401** e
+  unregister limpo. O ramal real `100` permaneceu `Avail` após o restart do
+  Asterisk.
+- Nenhum efeito no fluxo de chamadas; o qualify é apenas monitoramento/health.
+
+### Pendências de hardening remanescentes (2026-10-31)
+
+- `health-check` segue **CRIT** por load5 do kiosk em Live View e `cam-16`
+  físico (não são regressões do DoorIA).
+- `npm audit --omit=dev` (2026-11-03): **0** vulnerabilidades. A árvore de
+  desenvolvimento tem **18** (2 low/16 moderate) em ferramentas (`eslint`,
+  `drizzle-kit`/`esbuild-kit`, `workbox`/`vite-plugin-pwa`); o `audit fix`
+  exigiria downgrade/breaking change (sugere `eslint@4`), então foi aceito.
+  Não afeta o bundle nem o runtime de produção.
+
 ## Pendências para go-live (intervenção física)
+
+Roteiro de campo: [`FIELD-CHECKLIST.md`](FIELD-CHECKLIST.md).
+
+> **Limitação atual:** o modal “WebPhone” do painel é demonstrativo (não
+> registra SIP nem transporta áudio). O teste de áudio usa softphone SIP real
+> registrado em `101`/`102`/`201`; cliente WebRTC nativo fica como evolução
+> pós-go-live.
 
 1. **XPE 3115 IP** (`192.168.18.98`): registrar o ramal **`100`** apontando para
    `192.168.18.254:5060` (UDP) com a senha em `XPE_SIP_SECRET` (valor em
@@ -353,9 +576,12 @@ alteração no firewall do host.
    do device** (`Conta Habilitado` desmarcado, servidor/porta errados ou VTO
    ativo) — não o driver do Asterisk.
 
-   **Estado atual:** o **stack SIP do device responde `200 OK` a OPTIONS em
-   `5060/udp`** (probe do `preflight.sh`/`check-totem-sip.sh`) — porta e rede OK;
-   o que falta é **habilitar a Conta SIP** na UI do device.
+   **Estado atual (2026-11-03): registrado.** Conta SIP 1 habilitada em
+   `100@192.168.18.254:5060/UDP`; `pjsip show contacts` mostra
+   `100/sip:100@192.168.18.98:5062 Avail` e o `check-totem-sip.sh` fecha OK.
+   **Causa raiz da falha anterior:** o **Outbound Proxy** do XPE estava
+   habilitado em `10.10.0.91:5066`, desviando o REGISTER. Com o Outbound Proxy
+   **desabilitado**, o registro direto passou a funcionar.
 
    **Configuração na UI do XPE** (login `admin`; senha da UI conforme manual do
    device — campos do manual Intelbras *Guia XPE 3115 IP*, §6.3 "Registrando uma
@@ -369,7 +595,9 @@ alteração no firewall do host.
    4. **Nome de Registro** (Usuário de Registro): `100`;
    5. **Senha**: valor de `XPE_SIP_SECRET` (`secrets/dooria/app.env`);
    6. Servidor SIP — **IP do Servidor**: `192.168.18.254`; **Porta**: `5060`;
-      **Tempo de Expiração**: `60`; **Outbound Proxy**: vazio.
+      **Tempo de Expiração**: `60`; **Habilitar Outbound**: `Desabilitado`
+      (não basta deixar o IP em branco: se estiver habilitado, o REGISTER é
+      desviado para o proxy).
    Aba **Conta > Avançado**:
    7. **Codecs de Áudio**: habilitar **PCMA e PCMU** (alaw/ulaw);
    8. **Codecs de Vídeo**: habilitar **H.264** (nosso endpoint permite h264);
@@ -402,7 +630,7 @@ alteração no firewall do host.
 4. Testar: registro SIP do totem; chamada totem→ramal; áudio bidirecional;
    DTMF `*07`/`*08` (abertura via relé — só após confirmar hardware/relé).
    O callback DTMF (Asterisk→DoorIA) é autenticado por
-   `X-DOORIA-SHARED-SECRET` = `ASTERISK_AMI_SECRET` (patch 0003); o dialplan
+   `X-DOORIA-SHARED-SECRET` = `ASTERISK_AMI_SECRET` (incluído no patch 0002); o dialplan
    envia o header via `curl -H` e o `AST_SECRET` vem de `globals.conf` gerado
    pelo entrypoint. Validado E2E (`*07`/`*08` → `202` em modo simulado; sem
    header → `401`).

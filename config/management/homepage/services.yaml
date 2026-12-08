@@ -15,6 +15,34 @@
           type: uptimekuma
           url: http://uptime-kuma:3001
           slug: homelab
+    - MikroDash:
+        icon: mdi-router-network
+        href: https://mikrodash.home.arpa
+        description: RouterOS 7 — monitoramento e gestão
+        server: homelab
+        container: mikrodash
+        widget:
+          type: customapi
+          url: http://mikrodash:3081/healthz
+          refreshInterval: 30000
+          mappings:
+            - field: ok
+              label: Online
+            - field: starting
+              label: Iniciando
+    - Nasnet Panel:
+        icon: mdi-router-wireless
+        href: https://nasnet.home.arpa
+        description: RouterOS 7 — painel Nasnet (read-only)
+        server: homelab
+        container: nasnet-panel
+        widget:
+          type: customapi
+          url: http://nasnet-panel:8080/health
+          refreshInterval: 30000
+          mappings:
+            - field: status
+              label: Estado
 
 - Infraestrutura:
     - Home Server:

@@ -7,7 +7,7 @@ Passo a passo para tirar o stack DoorIA da **homologação**
 - Host: `homelab` (`192.168.18.254`). Interfone: **XPE-3115-IP** `192.168.18.98`.
 - Segredos: `/opt/docker/secrets/dooria/app.env` (600). **Nunca** versionar.
 - Diagnóstico: `stacks/dooria/scripts/preflight.sh` (deve fechar **0 FAIL`) e
-  `scripts/smoke-test.sh` (17/17).
+  `scripts/smoke-test.sh` (26 OK + 1 SKIP).
 
 > Ordem obrigatória: **1→2→3** (dados) → **4** (validação strict) → **5**
 > (produção). O totem só registra depois da config física (Passo 1).
@@ -34,26 +34,41 @@ registro do ramal do totem:
 |-------|-------|
 | Servidor/Proxy SIP | `192.168.18.254` |
 | Porta | `5060` (UDP) |
-| Usuário (auth) | `xpe3115` (valor de `XPE_SIP_USERNAME`) |
+| Usuário (auth) | `100` (valor de `XPE_SIP_USERNAME`) |
 | Senha | `XPE_SIP_SECRET` (de `secrets/dooria/app.env`) |
-| Nome/Display | `totem-xpe` |
+| Nome/Display | `100` (livre; o registro/endpoint é `100`) |
 
-Hoje a porta `5060` do XPE está **fechada** (`preflight.sh` → WARN). Após
-habilitar, validar do host:
+> **Atenção (causa raiz já identificada):** a conta SIP do XPE pode estar
+> habilitada e ainda assim falhar com **"Falha no registro"** se o
+> **Outbound Proxy** estiver ativo. No device desta instalação ele apontava
+> para `10.10.0.91:5066`; com o Outbound Proxy **desabilitado**, o registro
+> direto em `192.168.18.254:5060/UDP` passou a funcionar. Deixe **Habilitar
+> Outbound = Desabilitado** (os campos de IP/porta podem permanecer, mas não
+> são usados).
+
+Status validado em **2026-11-03**: conta SIP 1 registrada, `pjsip show
+contacts` → `Contact: 100/sip:100@192.168.18.98:5062 Avail`. Validar do host:
 
 ```bash
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-docker exec dooria-asterisk asterisk -rx 'pjsip show contacts' | grep xpe3115
-# esperado: 1 contato "Avail" apontando para 192.168.18.98:5060
+docker exec dooria-asterisk asterisk -rx 'pjsip show contacts'
+docker exec dooria-asterisk asterisk -rx 'pjsip show endpoint 100'
+bash stacks/dooria/scripts/check-totem-sip.sh
+# esperado: Contact 100 Avail; check-totem-sip.sh sem warnings
+# (o endpoint do totem tem o MESMO nome do usuario SIP: XPE_SIP_USERNAME=100,
+#  nao "totem-xpe"/"xpe3115" — ver nota no asterisk-entrypoint.sh)
 ```
 
-> Snapshot 2026-10-09 (lado Asterisk pronto, aguardando o XPE): endpoints
-> `101/102/201/totem-xpe` carregados, todos `Unavailable`, `pjsip show
-> contacts` → `No objects found`. Web do XPE **não** expõe API estilo Dahua
-> (`configManager.cgi` → 404); só `fcgi/do` com sessão — habilitação do SIP
-> é manual pela UI web, sem atalho por API.
+> O XPE **não** expõe API estilo Dahua (`configManager.cgi` → 404); só
+> `fcgi/do` com sessão — a configuração do SIP é manual pela UI web, sem
+> atalho por API.
 
 ## Passo 2: credenciais e dados reais (segredos)
+
+O login da UI usa **usuário + senha** contra `system_users` (`POST /api/v1/auth/login`).
+Os atalhos de demonstração só aparecem fora de produção estrita; em produção o
+frontend os oculta via `GET /api/v1/auth/options` e o servidor bloqueia
+`/auth/switch-role` com 403.
 
 Editar `/opt/docker/secrets/dooria/app.env` (nunca versionar):
 
@@ -66,6 +81,8 @@ Editar `/opt/docker/secrets/dooria/app.env` (nunca versionar):
 | `CONDO_STATE` | **UF com 2 letras** (ex.: `SP`, `MA`) |
 | `CONDO_ZIP` | CEP (`00000-000`) |
 | `CONDO_PHONE` | telefone do condomínio |
+| `INITIAL_ADMIN_USER` | usuário do super_admin inicial (padrão `admin`) |
+| `INITIAL_ADMIN_PASSWORD` | senha do super_admin inicial (**usada no login por credenciais da UI**) |
 | `INITIAL_ADMIN_EMAIL` | e-mail do super_admin (não pode ser placeholder) |
 
 Vídeo do interfone no painel. O caminho RTSP do XPE já foi **resolvido**
@@ -124,7 +141,8 @@ Só após o Passo 3 sem FAIL e o XPE registrado. Ajustar em
 ```
 NODE_ENV=production
 DEPLOY_TARGET=guarita        # ou o alvo real combinado
-HARDWARE_MODE=real           # aciona o relé via HTTP (abaixo)
+HARDWARE_MODE=real           # abertura via Asterisk AMI PlayDTMF (*07/*08; abaixo)
+TRIGGER_METHOD=ami            # valor deste repo; http_cgi é REJEITADO com guarita
 ```
 
 Aplicar e validar:
@@ -134,13 +152,18 @@ cd /opt/docker/stacks/dooria
 docker compose up -d --force-recreate dooria-app
 docker exec dooria-app wget -qO- http://127.0.0.1:3000/api/v1/health/live
 docker exec dooria-app wget -qO- http://127.0.0.1:3000/api/v1/health/ready
-bash scripts/smoke-test.sh         # 17/17 OK
+bash scripts/smoke-test.sh         # 26 OK + 1 SKIP
 ```
 
-`HARDWARE_MODE=real`: `RealHardwareAdapter` dispara
-`http://${XPE_IP}/cgi-bin/relay.cgi?action=open&relay=1|2` (relay 1 = pedestre,
-2 = garagem). Em `simulated` apenas registra no audit/log — **sem** acionar o
-relé físico.
+`HARDWARE_MODE=real` — mecanismo canônico homologado: `RealHardwareAdapter` →
+`AsteriskAMI` → **AMI `PlayDTMF`** injetando `*07` (pedestre) ou `*08` (garagem)
+no **canal PJSIP ativo da chamada do XPE** (resolvido/validado dinamicamente;
+se houver ambiguidade — mais de um canal XPE — o envio é **recusado** por
+segurança). O relé físico abre no próprio interfone ao receber o DTMF.
+O caminho HTTP CGI (`HttpCgiRelayDriver`, `http://${XPE_IP}/cgi-bin/relay.cgi
+?action=open&relay=1|2`) só roda com `TRIGGER_METHOD=http_cgi` **fora** do alvo
+`guarita`, e o `productionValidator` **rejeita** essa combinação em guarita. Em
+`simulated` apenas registra no audit/log — **sem** acionar o relé físico.
 
 ## Passo 5: firewall
 
@@ -166,21 +189,33 @@ docker exec dooria-asterisk asterisk -rx 'pjsip show transports'
 **Defense-in-depth (ADR-028, item 4 — implementado em 2026-10-09):** ACL de
 rede no próprio Asterisk (`[acl-dooria-lan]` no `pjsip.conf` gerado:
 `deny 0.0.0.0/0`, `permit` de `127.0.0.1`, `192.168.18.0/24` e
-`172.28.0.0/24`, aplicada aos endpoints 101/102/201 e `totem-xpe`), para
+`172.28.0.0/24`, aplicada aos endpoints `100/101/102/201`), para
 rejeitar registro/INVITE externo **mesmo** que uma porta fosse exposta. A
 origem permitida recebe `401` (desafio de auth); a não permitida é descartada
-antes da autenticação. Coberto por `smoke-test.sh` (23/23).
+antes da autenticação. Coberto por `smoke-test.sh` (26 OK + 1 SKIP).
 
 **Promover a CRIT:** no go-live, mover os `dooria-*` de `CONTAINERS_WARN` para
 `CONTAINERS_CRIT` em `monitoring/health-check.sh`.
 
 ## Passo 6: aceitação (fim a fim)
 
-1. Registro SIP do totem: `pjsip show contacts` → `xpe3115` `Avail`.
+Checklist de campo para imprimir/executar no totem e portão:
+[`FIELD-CHECKLIST.md`](FIELD-CHECKLIST.md).
+
+0. Login na UI com `INITIAL_ADMIN_USER`/`INITIAL_ADMIN_PASSWORD` → `/auth/me` 200;
+   logout → `/auth/me` 401 (token revogado); atalhos demo ausentes.
+1. Registro SIP do totem: `pjsip show contacts` → endpoint/aor `100` `Avail`
+   (nome = `XPE_SIP_USERNAME`, **não** `xpe3115`).
 2. Chamada totem → ramal (`101`/`102`/`201`, definidos no
-   `asterisk-entrypoint.sh`) → **áudio bidirecional**. Para atender todas as
-   unidades, ampliar a lista de ramais no entrypoint (hoje 3).
-3. DTMF `*07` (pedestre) e `*08` (garagem) → abertura via relé (ver AUDIT/log).
+   `asterisk-entrypoint.sh`) → **áudio bidirecional em softphone SIP real**
+   registrado no ramal. O modal “WebPhone” do painel é demonstrativo e não
+   transporta áudio. Para atender todas as unidades, ampliar a lista de ramais
+   no entrypoint (hoje 3).
+3. DTMF `*07` (pedestre) e `*08` (garagem) **→ abertura via AMI `PlayDTMF`**
+   (canônica; ver Passo 4). A via inversa — DTMF recebido pelo Asterisk durante
+   a chamada (`features.conf` `[applicationmap]` + `DYNAMIC_FEATURES` em
+   `dooria-totem`, ligado em 2026-10-14) — notifica o DoorIA via
+   `POST /api/v1/calls/dtmf`; ambas coexistem. Ver AUDIT/log do `dooria-app`.
 4. `POST /api/v1/gates/<id>/trigger` e `/xpe/trigger-relay` → `202`.
 5. Vídeo (se habilitado): stream no painel via go2rtc (WebRTC/MSE na LAN).
 6. `preflight.sh` e `smoke-test.sh` sem FAIL; `SECURITY.md` coerente.

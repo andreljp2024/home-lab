@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# =========================================================================
+# audit-pos-reboot.sh — valida o homelab depois do reboot de 2026-11-12
+# (kernel 6.12.116). Roda uma vez por boot via audit-pos-reboot.service.
+#
+# Gera /opt/reports/pos-reboot-audit-<8 chars do boot_id>.txt
+# Exit 0 = tudo OK; 1 = alguma verificacao falhou.
+# =========================================================================
+set -uo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+EXPECTED_KERNEL="${EXPECTED_KERNEL:-6.12.116+deb13-amd64}"
+EXPECTED_CONTAINERS="${EXPECTED_CONTAINERS:-18}"
+BOOT_ID=$(cat /proc/sys/kernel/random/boot_id)
+OUT="/opt/reports/pos-reboot-audit-${BOOT_ID:0:8}.txt"
+NVR=/opt/lightnvr-recordings
+RC=0
+FAILS=0
+
+if [ -e "$OUT" ] && [ "${FORCE:-0}" != "1" ]; then
+  echo "audit-pos-reboot: relatorio deste boot ja existe ($OUT)"
+  exit 0
+fi
+
+ok()   { printf '  [OK]   %s\n' "$*" >>"$OUT"; }
+bad()  { printf '  [FALHA] %s\n' "$*" >>"$OUT"; RC=1; FAILS=$((FAILS+1)); }
+info() { printf '  %s\n' "$*" >>"$OUT"; }
+
+: >"$OUT"
+{
+  echo "AUDITORIA POS-REBOOT — HOME SERVER homelab"
+  echo "Gerado em : $(date '+%Y-%m-%d %H:%M:%S %Z')"
+  echo "boot_id   : $BOOT_ID"
+  echo "kernel    : $(uname -r) (esperado: $EXPECTED_KERNEL)"
+  echo "uptime    : $(uptime -p)"
+  echo "======================================================================"
+  echo
+} >>"$OUT"
+
+echo "## KERNEL" >>"$OUT"
+if [ "$(uname -r)" = "$EXPECTED_KERNEL" ]; then
+  ok "kernel novo ativo ($EXPECTED_KERNEL)"
+else
+  bad "kernel ativo $(uname -r), esperado $EXPECTED_KERNEL"
+fi
+
+echo >>"$OUT"; echo "## SYSTEMD" >>"$OUT"
+for s in docker ssh fail2ban homelab-firewall unattended-upgrades homelab-health.timer \
+         lightnvr-storage-guard.timer backup-restic.timer; do
+  st=$(systemctl is-active "$s" 2>/dev/null)
+  if [ "$st" = active ]; then ok "$s ativo"; else bad "$s = $st"; fi
+done
+failed=$(systemctl --failed --no-legend --plain 2>/dev/null | wc -l)
+if [ "$failed" -eq 0 ]; then ok "nenhuma unit falhou"; else
+  bad "$failed unit(s) falharam: $(systemctl --failed --no-legend --plain | awk '{print $1}' | tr '\n' ' ')"
+fi
+
+echo >>"$OUT"; echo "## DOCKER" >>"$OUT"
+running=$(docker ps -q 2>/dev/null | wc -l)
+if [ "$running" -eq "$EXPECTED_CONTAINERS" ]; then ok "$running containers rodando"; else bad "$running containers rodando (esperado $EXPECTED_CONTAINERS)"; fi
+badhc=$(docker ps --filter health=unhealthy --format '{{.Names}}' 2>/dev/null | tr '\n' ' ')
+if [ -z "$badhc" ]; then ok "nenhum container unhealthy"; else bad "unhealthy: $badhc"; fi
+starting=$(docker ps --filter health=starting --format '{{.Names}}' 2>/dev/null | tr '\n' ' ')
+if [ -z "$starting" ]; then ok "nenhum container em health:starting"; else info "health:starting: $starting"; fi
+docker ps --format '  {{.Names}} — {{.Status}}' 2>/dev/null >>"$OUT"
+
+echo >>"$OUT"; echo "## ARMAZENAMENTO / CFTV" >>"$OUT"
+if findmnt -n "$NVR" >/dev/null 2>&1; then
+  ok "HD do NVR montado: $(findmnt -n -o SOURCE,FSTYPE "$NVR" | tr -s ' ')"
+else
+  bad "HD do NVR NAO montado em $NVR"
+fi
+cams=$(find "$NVR/mp4" -type f -name '*.mp4' -mmin -10 2>/dev/null | sed 's#.*/mp4/##' | cut -d/ -f1 | sort -u)
+ncams=$(printf '%s\n' "$cams" | grep -c . || true)
+if [ "$ncams" -ge 10 ]; then ok "$ncams cameras com gravacao nos ultimos 10 min"; else
+  bad "$ncams cameras com gravacao nos ultimos 10 min (esperado >=10): $(echo $cams | tr '\n' ' ')"
+fi
+if printf '%s\n' "$cams" | grep -qx 'cam-99'; then info "cam-99 gravando (camera online; health deve recuperar)"; else info "cam-99 sem gravacao recente (offline conhecido; health mantem CRIT)"; fi
+
+echo >>"$OUT"; echo "## REDE / DNS / BORDA" >>"$OUT"
+ip=$(ip -4 -o addr show enp6s0 2>/dev/null | awk '{print $4}')
+if [ "$ip" = "192.168.18.254/24" ]; then ok "IP fixo $ip"; else bad "IP em enp6s0: ${ip:-ausente}"; fi
+if [ "$(dig +short @127.0.0.1 ha.home.arpa 2>/dev/null | head -1)" = "192.168.18.254" ]; then
+  ok "DNS interno resolve ha.home.arpa"
+else
+  bad "DNS interno nao resolve ha.home.arpa"
+fi
+if [ -n "$(dig +short @127.0.0.1 debian.org 2>/dev/null | head -1)" ]; then
+  ok "DNS externo resolve"
+else
+  bad "DNS externo nao resolve"
+fi
+for h in home.home.arpa ha.home.arpa nvr.home.arpa; do
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h/" 2>/dev/null)
+  case "$code" in 200|301|302|401) ok "https://$h -> $code" ;; *) bad "https://$h -> ${code:-sem resposta}" ;; esac
+done
+
+echo >>"$OUT"; echo "## FIREWALL / SSH" >>"$OUT"
+if iptables -S INPUT 2>/dev/null | grep -q '^-P INPUT DROP'; then
+  ok "politica INPUT = DROP"
+else
+  bad "politica INPUT nao esta DROP"
+fi
+if iptables -S DOCKER-USER 2>/dev/null | grep -q 'multiport --dports'; then
+  ok "DOCKER-USER com allowlist por porta"
+else
+  bad "DOCKER-USER sem allowlist (regra ampla?)"
+fi
+if fail2ban-client status sshd >/dev/null 2>&1; then ok "jail sshd ativa"; else bad "jail sshd inativa"; fi
+if systemctl is-enabled unattended-upgrades >/dev/null 2>&1; then ok "unattended-upgrades habilitado"; else bad "unattended-upgrades nao habilitado"; fi
+
+echo >>"$OUT"; echo "## MONITORAMENTO" >>"$OUT"
+timeout 120 systemctl start homelab-health >/dev/null 2>&1 || true
+COND=/opt/docker/data/monitoring/active-conditions.tsv
+if [ -f "$COND" ]; then
+  c99=$(awk -F'\t' '$1!="OK" && $2=="nvr_cam_cam-99"' "$COND")
+  if [ -z "$c99" ]; then ok "cam-99 sem alerta ativo"; else info "cam-99 em alerta conhecido: $c99"; fi
+  badcams=$(awk -F'\t' '$1=="CRIT" && $2 ~ /^nvr_cam_/ && $2!="nvr_cam_cam-99"' "$COND" | wc -l)
+  if [ "$badcams" -eq 0 ]; then ok "nenhuma camera em CRITICAL"; else bad "$badcams camera(s) em CRITICAL"; fi
+  awk -F'\t' '$2=="cpu_load" || $2 ~ /^nvr_cam_/ {printf "  %-7s %-22s %s\n", $1, $2, $3}' "$COND" >>"$OUT"
+else
+  bad "arquivo de condicoes ausente ($COND)"
+fi
+
+echo >>"$OUT"; echo "## RECURSOS" >>"$OUT"
+info "load   : $(cut -d' ' -f1-3 /proc/loadavg)"
+info "memoria: $(free -h | awk '/Mem.:/{print $3" usada de "$2}')"
+info "swap   : $(free -h | awk '/Swap:/{print $3" de "$2}')"
+info "disco /: $(df -h / | awk 'NR==2{print $3" de "$2" ("$5")"}')"
+info "NVR    : $(df -h "$NVR" 2>/dev/null | awk 'NR==2{print $3" de "$2" ("$5")"}')"
+
+echo >>"$OUT"; echo "======================================================================" >>"$OUT"
+if [ "$RC" -eq 0 ]; then
+  echo "RESULTADO: OK — nenhuma falha" >>"$OUT"
+else
+  echo "RESULTADO: $FAILS falha(s) — ver itens [FALHA] acima" >>"$OUT"
+fi
+ln -sf "$OUT" /opt/reports/pos-reboot-ultimo.txt
+echo "relatorio: $OUT (atalho: /opt/reports/pos-reboot-ultimo.txt)"
+
+exit "$RC"

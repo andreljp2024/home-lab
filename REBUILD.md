@@ -248,12 +248,17 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 ## 4. Revalidar
 
 - [ ] `systemctl --failed` → vazio.
-- [ ] 13/13 containers `healthy` (9 base + 4 DoorIA).
+- [ ] 18/18 containers `healthy` (14 base + 4 DoorIA).
 - [ ] HDD montado por UUID; LightNVR gravando.
 - [ ] `dig @192.168.18.254 ...` e HTTPS dos serviços OK.
 - [ ] Firewall ativo (`nft list ruleset`).
 - [ ] Timers/cron ativos; backups rodando (`backup-restic.timer`, crons 04:23–04:53).
-   - [ ] `restic -r /var/backups/restic snapshots` lista o histórico.
+   - [ ] Snapshots 05:29/05:31/05:33 (`lightnvr`, `mikrodash`, `dooria`) e
+     `restic -r /var/backups/restic snapshots` lista o histórico.
+- [ ] MikroDash: `https://mikrodash.home.arpa/healthz` = `200`; DNS e
+  monitor Uptime Kuma id 14 OK.
+- [ ] Nasnet Panel: `https://nasnet.home.arpa/health` = `200`; 3 proxies
+  `nasnet-proxy-*` `healthy`; DNS e monitor Uptime Kuma id 15 OK.
 - [ ] `test-alerts.sh` sem FAIL.
 - [ ] Repetir a bateria da Etapa 24 (14 testes de resiliência).
 
@@ -287,6 +292,21 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
   `docs/stages/031.5-lightnvr-db-backup.md` e `stacks/lightnvr/README.md`.
   Tratar a restauração como **procedimento comprovado**; o **restore funcional
   do container é 🟡 NÃO TESTADO** (§14 do doc 031.5 — exige parar o container).
+- **MikroDash:** o banco ativo (`data/management/mikrodash/mikrodash.db` e
+  `-wal`/`-shm`) é excluído; o snapshot consistente em
+  `/var/backups/mikrodash` e o `/data/.secret` entram no restic. Em
+  2026-11-13 o snapshot foi localizado no restic (`b6e41c18`) e restaurado com
+  `quick_check`/`integrity_check=ok`; em 2026-11-15 o restore funcional em
+  container descartável passou (`/healthz`, login e `RB-Sevila` via
+  `/api/routers`). O restic `f51bd48e` contém um RB, `5f9f6071` dois e
+  `26c12421` (2026-11-17) contém `RB-Sevila`, `RB-Anjo` e `RB-SFO-Enlace`.
+  Após restore, validar login e recadastrar RouterOS se o `.secret` não for
+  restaurado.
+- **Nasnet Panel:** config/compose/README entram no restic; o SQLite por RB
+  (`data/management/nasnet-panel/*.db`, `-wal`, `-shm`) é cache regenerável e
+  fica **fora**. Após restore, subir o stack, abrir o painel e consultar cada
+  RB com o usuário `nasnet` read-only; as credenciais estão em
+  `secrets/nasnet/readonly.txt` (600). Não há snapshot/timer próprio.
 
 ## Tempo estimado
 
@@ -333,7 +353,7 @@ ele existir; a recuperação só é 3-2-1 após destino real, ver `PLANO-EVOLUCA
 9. **Reconfigurar segredos** que não estão no backup: câmeras, HA, MQTT,
    ESPHome, painel Traefik (regerar/recriar como documentado) e DoorIA
    (`secrets/dooria/app.env` + clone `/opt/dooria` para rebuild do app).
-10. **Validar:** `systemctl --failed` vazio; 13/13 `healthy` (9 base + 4 DoorIA); DNS/HTTPS
+10. **Validar:** `systemctl --failed` vazio; 18/18 `healthy` (14 base + 4 DoorIA); DNS/HTTPS
     (`dig @192.168.18.254`, `curl --resolve …`); firewall (`nft list ruleset`);
     timers ativos; `test-alerts.sh` sem FAIL.
 

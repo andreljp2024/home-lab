@@ -3,15 +3,20 @@
 Inventário consolidado do estado em operação (Etapa 30.1). Atualização manual
 ao mudar qualquer serviço — nunca confiar no "visto por último".
 
-## Containers (13/13 `healthy`)
+## Containers (18/18 `healthy`)
 
 | Container | Imagem (fixada) | Rede | Função | URL |
 |---|---|---|---|---|
 | `traefik` | `traefik:v3.7.13` (digest fixado) | `proxy` | proxy reverso + TLS `*.home.arpa` | `https://traefik.home.arpa` (painel, basicAuth) |
 | `pihole` | `pihole/pihole` (digest fixado) | `proxy` | DNS + ad-block | `https://pihole.home.arpa` |
-| `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.42.9) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
+| `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.48.2) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
 | `homepage` | `ghcr.io/gethomepage/homepage:v2.4.0` | `proxy` | painel central | `https://home.home.arpa` |
 | `uptime-kuma` | `louislam/uptime-kuma:2.5.5` | `proxy` | monitor de disponibilidade | `https://uptime.home.arpa` |
+| `mikrodash` | `ghcr.io/secops-7/mikrodash:0.8.82` (digest fixado) | `proxy` | gestão/monitoramento de RouterOS 7 | `https://mikrodash.home.arpa` (auth própria) |
+| `nasnet-panel` | `ghcr.io/nasnet-community/nasnet-panel:1.4.1` (digest fixado) | `proxy` + `nasnet-routers` | painel de consulta RouterOS 7 (read-only) | `https://nasnet.home.arpa` (sem login; allowlist) |
+| `nasnet-proxy-sevila` | `alpine/socat:1.8.1.3` (digest fixado) | `nasnet-routers` | proxy TLS do `RB-Sevila` | — (interna) |
+| `nasnet-proxy-anjo` | `alpine/socat:1.8.1.3` (digest fixado) | `nasnet-routers` | proxy TLS do `RB-Anjo` | — (interna) |
+| `nasnet-proxy-sfo` | `alpine/socat:1.8.1.3` (digest fixado) | `nasnet-routers` | proxy TLS do `RB-SFO-Enlace` | — (interna) |
 | `homeassistant` | `homeassistant/home-assistant:2026.9.4` | `proxy` | automação residencial | `https://ha.home.arpa` |
 | `esphome` | `ghcr.io/esphome/esphome:2026.9.1` | `proxy` | device builder (firmware ESP) | `https://esphome.home.arpa` |
 | `mosquitto` | `eclipse-mosquitto:2.1.2-alpine` | `automation` | broker MQTT (somente interno) | — (sem URL) |
@@ -37,6 +42,8 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
   `/opt/docker/scripts/firewall.sh`.
 - **Backups (cron):** HA/Mosquitto 04:23, ESPHome 04:33, Uptime Kuma 04:43,
   sistema 04:53 (`/etc/cron.d/backup-*`).
+- **Snapshots consistentes:** LightNVR 05:29, MikroDash 05:31, DoorIA 05:33;
+  restic local diário 05:37.
 - **Monitoramento:** `monitoring/health-check.sh` por `homelab-health.timer`
   (5 min) + `alert-engine.sh`; guard de storage do NVR
   (`lightnvr-storage-guard.timer`).
@@ -49,6 +56,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `proxy` | tráfego web via Traefik (todos os serviços web) |
 | `automation` | Mosquitto/MQTT — isolada do Traefik |
 | `dooria-net` | rede interna do stack DoorIA (`172.28.0.0/24`, bridge) |
+| `nasnet-routers` | rede interna do Nasnet (`172.31.0.0/24`, bridge) — proxies socat para `8729` |
 
 ## Volumes / binds mais sensíveis
 
@@ -58,6 +66,8 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `/opt/docker/config/automation/homeassistant` | `/config` do HA |
 | `/opt/docker/config/automation/mosquitto` | config do broker |
 | `/opt/docker/data/automation/esphome` | `/config` do ESPHome |
+| `/opt/docker/data/management/mikrodash` | `/data` do MikroDash (`.secret`, `users.json`, `settings.json`, `routers.json`, `mikrodash.db`) |
+| `/opt/docker/data/management/nasnet-panel` | `/data` do Nasnet (cache SQLite por RB; 700 `65534:65534`) |
 | `/opt/docker/data/dooria/postgres` | dados do Postgres do DoorIA |
 
 ## Segredos — fora do Git
@@ -66,6 +76,13 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 - `/opt/docker/secrets/dooria/app.env` (600) — credenciais do stack DoorIA
   (Postgres, AMI/SIP, admin inicial, placeholders XPE/CONDO). As senhas internas
   de SIP/AMI são geradas em runtime pelo entrypoint do Asterisk.
+- `/opt/docker/secrets/mikrodash/admin.txt` (600) — linhas `username=` e
+  `password=` do admin do MikroDash. O `/data/.secret` do MikroDash cifra as senhas
+  RouterOS e também é crítico para backup.
+- `/opt/docker/secrets/nasnet/readonly.txt` (600; diretório 700) — credenciais
+  `nasnet` read-only por RB, usadas no Basic Auth do Nasnet Panel.
+- `/opt/docker/secrets/mibo/access_key.txt` e `username.txt` (600; diretório
+  700) — credencial RTSP/ONVIF da câmera Intelbras Mibo `192.168.18.108`.
 - `.htpasswd` (basicAuth Traefik), `passwd`/`acl` do Mosquitto,
   `secrets.yaml` do ESPHome e do HA, certificado/ chaves em `certs/local/`,
   `acme.json`, `data/`, `logs/`, `backups/` (tarballs).

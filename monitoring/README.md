@@ -10,6 +10,7 @@ nem stack de observabilidade (Prometheus/Grafana/InfluxDB não foram instalados)
 |------|---------|
 | Script de verificação | `/opt/docker/monitoring/health-check.sh` (750, root:root) |
 | Relatório atual | `/opt/reports/health-current.txt` (reescrito a cada execução) |
+| Última auditoria (resumo) | `/opt/reports/last-audit.txt` (opcional; exibido no topo do relatório) |
 | Estado + alertas | `/opt/docker/data/monitoring/` (750) |
 | Log de alertas | `/opt/docker/data/monitoring/alerts.log` (rotação em 256 KiB → `.1`) |
 | Contadores de restart | `/opt/docker/data/monitoring/restart-counts` |
@@ -33,6 +34,9 @@ O script **sempre** observa, nunca altera: não reinicia, não remove, não mont
 
 ## O que é verificado
 
+Cabeçalho: data de geração e, se `/opt/reports/last-audit.txt` existir, o
+resumo de uma linha da última auditoria registrada.
+
 Seções do relatório: `HOST`, `CPU`, `RAM`, `SWAP`, `SSD (/)`,
 `HD NVR`, `CAMERAS NVR`, `TEMPERATURAS`, `DOCKER`, `CONTAINERS`, `REDE`, `DNS`,
 `SERVICOS`, `SMART`.
@@ -46,15 +50,23 @@ Seções do relatório: `HOST`, `CPU`, `RAM`, `SWAP`, `SSD (/)`,
   o HD estiver desmontado ou o container parado.
 - **Temperaturas**: lidas diretamente de `/sys/class/hwmon` (coretemp/acpitz) — não
   requer `lm-sensors` instalado.
-- **Docker**: daemon ativo; e para cada container crítico (`traefik pihole lightnvr
-  homeassistant mosquitto esphome homepage uptime-kuma`): status, healthcheck e
-  contagem de restarts (aumento desde a última verificação gera aviso).
+- **Docker**: daemon ativo; e para cada container crítico (`traefik
+  painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage
+  uptime-kuma mikrodash nasnet-panel nasnet-proxy-sevila nasnet-proxy-anjo
+  nasnet-proxy-sfo`): status, healthcheck e contagem de restarts (aumento
+  desde a última verificação gera aviso).
 - **Rede/DNS**: rota default, gateway, HTTPS externo; DNS do Pi-hole (`127.0.0.1` e
   `192.168.18.254`), nomes locais `*.home.arpa` (`homelab ha nvr pihole traefik
-  esphome home uptime portaria`) e aliases `traefik.homelab.local` / `pihole.homelab.local`.
-- **Serviços**: HTTP via Traefik (Traefik, HA, NVR, ESPHome, Homepage, Pi-hole e
-  Portaria/DoorIA — este em nível WARN durante a homologação) e
+  esphome home uptime mikrodash nasnet`) e aliases `traefik.homelab.local` /
+  `pihole.homelab.local`.
+- **Serviços**: HTTP via Traefik (Traefik, HA, NVR, ESPHome, Homepage, Pi-hole,
+  Portaria/DoorIA — este em nível WARN durante a homologação —, MikroDash e
+  Nasnet Panel) e
   healthcheck do MQTT; unidade systemd em falha.
+- **Snapshots**: LightNVR 05:29 e MikroDash 05:31 (SQLite), DoorIA 05:33
+  (`pg_dump -Fc`); o check valida stamp, arquivo mais recente, tamanho, cabeçalho
+  SQLite e frescor (WARN >28 h, CRIT >52 h). Para o MikroDash, o snapshot mínimo
+  é 4 KiB; o ativo/`-wal`/`-shm` é excluído do restic.
 - **SMART**: `smartctl -H`/`-A` pelos caminhos **by-id** (a letra `/dev/sdX` muda
   entre boots): SSD de sistema (`ata-KEEPDATA_SSD_120GB_…`) e HD USB do NVR
   (`ata-WDC_WD10SPZX-…`, com `-d sat`).
@@ -75,10 +87,10 @@ positivos** (§28), com folga em relação ao comportamento medido.
 | Swap usado | ≥ 25% | — | 0% |
 | Temperatura | ≥ 85 °C | ≥ 95 °C | 62 °C |
 | Load5 | > 1,5 × threads (6) | > 2,0 × threads (8) | ~2–4 |
-| Container crítico | reiniciou | parado/unhealthy/ausente | 9/9 base healthy¹ |
+| Container crítico | reiniciou | parado/unhealthy/ausente | 14/14 base healthy¹ |
 | Container homologação (DoorIA) | parado/unhealthy/ausente/reiniciou | — (só WARN) | 4/4 `dooria-*` healthy |
 
-¹ O `health-check.sh` monitora os **9 containers base** como **CRIT**
+¹ O `health-check.sh` monitora os **14 containers base** como **CRIT**
 (`CONTAINERS_CRIT`) e os **4 `dooria-*`** como **WARN** (`CONTAINERS_WARN`): o
 stack está em homologação (ADR-027), então uma falha dele **aparece no relatório
 sem paginar** os alertas. A checagem funcional do DoorIA continua à parte, sob

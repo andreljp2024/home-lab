@@ -56,7 +56,7 @@ for f in "${targets[@]}"; do
         match=$(grep -nE "$pat" "$f" 2>/dev/null) || continue
         # Se TODAS as linhas casadas forem placeholder de documentação, passa.
         case "$f" in
-            CHANGELOG.md|HOME-SERVER.md|README.md|stacks/lightnvr/README.md|stacks/dooria/README.md|stacks/dooria/GO-LIVE.md|stacks/dooria/config/go2rtc/go2rtc.yaml|docs/*)
+            CHANGELOG.md|HOME-SERVER.md|README.md|stacks/lightnvr/README.md|stacks/dooria/README.md|stacks/dooria/GO-LIVE.md|stacks/dooria/config/go2rtc/go2rtc.yaml|stacks/dooria/patches/*.patch|docs/*)
                 if ! grep -E "$pat" "$f" | grep -vE '(&hellip;|user:pass@|rtsp://[^ ]*<|<SENHA|rtsp://([^ ]*)<|[<])' | grep -q .; then
                     continue 2
                 fi

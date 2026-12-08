@@ -30,19 +30,21 @@ apenas via **LAN** (sem exposição à WAN).
 
 ## Infraestrutura
 
-Composição real encontrada no ambiente (13 containers Docker, 5 redes):
+Composição real encontrada no ambiente (18 containers Docker, 7 redes):
 
 ```text
 Debian 13 (homelab, 192.168.18.254)
   └── Docker
        ├── Traefik        proxy reverso (TLS local, *.home.arpa)
        ├── Pi-hole        DNS local + ad-block (53/tcp-udp)
-       ├── LightNVR       CFTV — 10 câmeras (HD 1 TB externo)
+       ├── LightNVR       CFTV — 12 câmeras (HD 1 TB externo)
        ├── Home Assistant automação residencial (ha.home.arpa)
        ├── ESPHome        Device Builder (firmware ESP)
        ├── Mosquitto      broker MQTT (rede automation, só interno)
        ├── Homepage       painel central (home.home.arpa)
        ├── Uptime Kuma    monitoramento de serviços
+       ├── MikroDash      gestão/monitoramento de RouterOS 7 (mikrodash.home.arpa)
+       ├── Nasnet Panel   consulta RouterOS 7 read-only (nasnet.home.arpa)
        ├── painel-traefik UI de status do Traefik (nginx)
        └── DoorIA (homologação) — porteiro/interfone IP (4 containers:
                     dooria-postgres, dooria-app, dooria-asterisk, dooria-go2rtc)
@@ -135,7 +137,7 @@ Docker Root Dir: `/var/lib/docker` (SSD, **não** alterar).
 ### LightNVR
 - Hostname: `nvr.home.arpa`
 - Diretório: `/opt/docker/stacks/lightnvr`
-- Imagem: `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (oficial 0.42.9; digest fixado)
+- Imagem: `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (oficial 0.48.2; digest fixado)
 - Configuração: `/opt/docker/data/lightnvr/etc-lightnvr`
 - Dados: `/opt/docker/data/lightnvr/var-lib`
 - Gravações: `/opt/lightnvr-recordings` — HD externo, ext4, montado por

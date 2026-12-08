@@ -13,6 +13,11 @@ Wants=network-online.target
 # needs_root_rights=yes). O .xinitrc sobe fluxbox, e o .fluxbox/startup reaplica
 # o perfil de video (homelab-display restore) e lanca o homelab-kiosk.
 Type=simple
+# Quiosque exibindo a grade ao vivo do NVR (Etapa 35/ADR-025 permite reabrir
+# via HOMELAB_KIOSK_URL). 4x3 (10 cams), sem controles; WebRTC com substreams
+# desde 2026-11-09. ATENCAO: CPU do renderer ~135% por software (sem VA-API),
+# ver CHANGELOG/ADR-029.
+Environment=HOMELAB_KIOSK_URL="https://nvr.home.arpa/?cols=4&rows=3&controls=0"
 ExecStart=/usr/local/sbin/homelab-kiosk-x11
 Restart=no
 TimeoutStopSec=20

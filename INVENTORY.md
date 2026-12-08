@@ -42,20 +42,26 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | Storage driver | `overlay2` |
 | Cgroup | v2 |
 | Logging | `json-file` (10m × 3) |
-| Redes | `proxy` 172.18.0.0/16; `automation` 172.19.0.0/16; `dooria-net` 172.28.0.0/24 (bridge, DoorIA) |
+| Redes | `proxy` 172.18.0.0/16; `automation` 172.19.0.0/16; `dooria-net` 172.28.0.0/24 (DoorIA); `nasnet-routers` 172.31.0.0/24 (Nasnet) |
 
-## Containers (13/13)
+## Containers (18/18)
 
 | Nome | Imagem | Rede / IP | Portas host | Status |
 |------|--------|-----------|-------------|--------|
 | traefik | `traefik:v3.7.13@sha256:24841fe2…` (3.7.13) | proxy / .2 | 80, 443 | ATIVO |
 | pihole | `pihole/pihole@sha256:5b9c8cf5…` (v6.4.3, pinado) | proxy / .6 | 53/tcp+udp | ATIVO |
+| painel-traefik | `nginx` | proxy / dinâmico | via Traefik | ATIVO |
 | homeassistant | `homeassistant/home-assistant:2026.9.4` | proxy .8; automation .2 | via Traefik | ATIVO |
 | mosquitto | `eclipse-mosquitto:2.1.2-alpine` | automation / .3 | — (interna) | ATIVO |
 | esphome | `ghcr.io/esphome/esphome:2026.9.1` | proxy / .3 | via Traefik | ATIVO |
 | homepage | `ghcr.io/gethomepage/homepage:v2.4.0` | proxy / .4 | via Traefik | ATIVO |
 | uptime-kuma | `louislam/uptime-kuma:2.5.5` | proxy / .5 | via Traefik | ATIVO |
-| lightnvr | `ghcr.io/opensensor/lightnvr@sha256:8e0df8cb…` (0.42.9, pinado) | proxy / .7 | — (interna) | ATIVO |
+| mikrodash | `ghcr.io/secops-7/mikrodash:0.8.82@sha256:e67f3e33…` (pinado) | proxy / dinâmico | via Traefik | ATIVO |
+| nasnet-panel | `ghcr.io/nasnet-community/nasnet-panel:1.4.1@sha256:d027212d…` (pinado) | proxy + nasnet-routers / .2 | via Traefik | ATIVO |
+| nasnet-proxy-sevila | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .11 | — (interna) | ATIVO |
+| nasnet-proxy-anjo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .12 | — (interna) | ATIVO |
+| nasnet-proxy-sfo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .13 | — (interna) | ATIVO |
+| lightnvr | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2, pinado) | proxy / .7 | 8556/tcp+udp (WebRTC) | ATIVO |
 | dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (homolog) |
 | dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (homolog) |
 | dooria-asterisk | `andrius/asterisk:20-alpine@sha256:6a016b13…` (pinado) | dooria-net | 5060/udp, 10000-10100/udp, 8089/tcp | ATIVO |
@@ -65,7 +71,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 > `stacks/dooria/`, perfil **homologação**). Detalhes em §32 de
 > `HOME-SERVER.md`, ADR-027 e `stacks/dooria/README.md`.
 
-> **Hardening:** todos os 13 usam `no-new-privileges:true` e `cap_drop: ALL`
+> **Hardening:** todos os 18 usam `no-new-privileges:true` e `cap_drop: ALL`
 > com `cap_add` mínimas por serviço (DoorIA desde 2026-10-09; ver ADR-027 e
 > `SECURITY.md`).
 
@@ -77,8 +83,9 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 
 Imagens adicionais presentes: as do stack **DoorIA** (2026-10-09) —
 `postgres:16-alpine` e `alexxit/go2rtc:1.9.4` e `andrius/asterisk:20-alpine`
-(fixadas por digest) e a build local `dooria-app:homolog`. Fora essas, somente
-as 8 de serviço pré-existentes. Removidas em
+(fixadas por digest) e a build local `dooria-app:homolog`; a do **MikroDash**
+(2026-11-13, digest fixado); e as do **Nasnet Panel** e **socat** (2026-11-17,
+digest fixado). Fora essas, somente as imagens base pré-existentes. Removidas em
 2026-10-03: as de rollback `traefik:v3.6` e `caubequay00/lightnvr:latest`
 (reaproveitáveis por `docker pull` se necessário) e, antes, o alias
 `homeassistant:stable` (da `2026.9.4`), `caddy:latest`, `python:3.12-alpine`,
@@ -98,6 +105,8 @@ e `cap_drop: ALL`, com `cap_add` mínimas por serviço.
 | esphome | `/opt/docker/data/automation/esphome` | `/config` |
 | homepage | `/opt/docker/config/management/homepage`; `/var/run/docker.sock` (ro) | `/app/config`; `/var/run/docker.sock` |
 | uptime-kuma | `/opt/docker/data/management/uptime-kuma` | `/app/data` |
+| mikrodash | `/opt/docker/data/management/mikrodash` | `/data` |
+| nasnet-panel | `/opt/docker/data/management/nasnet-panel` | `/data` |
 | lightnvr | `/opt/docker/data/lightnvr/etc-lightnvr`; `/opt/docker/data/lightnvr/var-log`; `/opt/docker/data/lightnvr/var-lib/lightnvr/data`; `/opt/lightnvr-recordings` | `/etc/lightnvr`; `/var/log/lightnvr`; `/var/lib/lightnvr/data`; `/var/lib/lightnvr/data/recordings` |
 | dooria-postgres | `/opt/docker/data/dooria/postgres`; `/opt/dooria/src/db/init.sql` (ro) | `/var/lib/postgresql/data`; `/docker-entrypoint-initdb.d/01-init.sql` |
 | dooria-app | `/etc/localtime` (ro) | `/etc/localtime` |
@@ -108,20 +117,27 @@ e `cap_drop: ALL`, com `cap_add` mínimas por serviço.
 
 ### Câmeras (rede IP)
 
+Cadastro atual do LightNVR (2026-11-26), nomes `cam-<último octeto>`:
+
 | Nome | IP | Resolução | Estado |
 |------|----|-----------|--------|
-| cam-01 | 192.168.18.13 | 1080p30 h264 (Hik) | ATIVO (áudio) |
-| cam-02 | 192.168.18.14 | 1080p30 h264 (Hik) | ATIVO |
-| cam-03 | 192.168.18.15 | 1080p30 h264 (Hik) | ATIVO |
-| cam-04 | 192.168.18.17 | 1080p30 h264 (Hik) | ATIVO |
-| cam-05 | 192.168.18.18 | 1080p30 h264 (Hik) | ATIVO |
-| cam-06 | 192.168.18.19 | 1080p30 h264 (Hik) | ATIVO |
-| cam-07 | 192.168.18.12 | 1080p30 h264 (Hik) | ATIVO |
-| cam-08 | 192.168.18.22 | 1080p30 h264 (Hik) | ATIVO |
-| cam-09 | 192.168.18.26 | 1080p30 h264 (Hik) | ATIVO |
-| cam-10 | 192.168.18.10 | 1080p30 h264 (Axis) | ATIVO |
+| cam-12 | 192.168.18.12 | 1080p15 h264 (Hik) | ATIVO |
+| cam-13 | 192.168.18.13 | 1080p15 h264 (Hik) | ATIVO |
+| cam-14 | 192.168.18.14 | 1080p15 h264 (Hik) | ATIVO |
+| cam-15 | 192.168.18.15 | 1080p15 h264 (Hik) | ATIVO |
+| cam-16 | 192.168.18.16 | — | DESABILITADA (offline físico) |
+| cam-17 | 192.168.18.17 | 1080p15 h264 (Hik) | ATIVO |
+| cam-18 | 192.168.18.18 | 1080p15 h264 (Hik) | ATIVO |
+| cam-19 | 192.168.18.19 | 1080p15 h264 (Hik) | ATIVO |
+| cam-22 | 192.168.18.22 | 1080p15 h264 (Hik) | ATIVO |
+| cam-26 | 192.168.18.26 | 1080p15 h264 (Hik) | ATIVO |
+| cam-98 | 192.168.18.98 | 640x480 20fps h264 (XPE) | ATIVO |
+| cam-99 | 192.168.18.99 | 1080p30 h264 (BVR) | ATIVO; sem tile |
+| cam-108 | 192.168.18.108 | 1080p20 h264 + AAC (Mibo) | ATIVO; com tile e áudio |
 
-Todas com `sub_stream_url` (640x360) para preview da grade desde 2026-10-06.
+**12 gravando** e **11 com tile**; 11 câmeras com substream para preview
+(`Channels/102` nas Hikvision, `subtype=1` na Mibo). A Axis `.10` não está
+cadastrada.
 
 ### ESP
 
@@ -154,6 +170,7 @@ Nenhum dispositivo ESP32/ESP8266 real (NÃO IMPLEMENTADO). Busca mDNS = 0.
 | `/etc/cron.d/backup-esphome` | diário 04:33 | Backup ESPHome |
 | `/etc/cron.d/backup-uptime-kuma` | diário 04:43 | Backup Uptime Kuma |
 | `lightnvr-db-snapshot.timer` | diário 05:29 | Snapshot consistente do `lightnvr.db` |
+| `mikrodash-db-snapshot.timer` | diário 05:31 | Snapshot online do SQLite do MikroDash |
 | `dooria-db-snapshot.timer` | diário 05:33 | Snapshot consistente do Postgres do DoorIA |
 | `backup-restic.timer` | diário 05:37 | Backup local cifrado (restic) |
 

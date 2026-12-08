@@ -76,6 +76,8 @@ Descartada · Adiada.
 - Contexto: acesso remoto não é requisito imediato.
 - Decisão: não instalar VPN; acesso apenas LAN.
 - Consequência: sem exposição WAN; acesso remoto pendente. **Adiada.**
+  **Superado pelo ADR-030 (2026-11-11)** — VPN overlay ZeroTier
+  `vpn_vps_enlace` ativa no host, sem exposição WAN direta.
 
 ## ADR-011 — Alertas local-only
 
@@ -563,6 +565,8 @@ Descartada · Adiada.
     Docker. A UI passa a usar **MSE/HLS** via Traefik. Reabilitar WebRTC na LAN
     exigiria publicar `8555/udp` e pôr o IP da LAN nos `candidates` (muda
     firewall/exposição → novo ADR). Detalhes em `stacks/lightnvr/README.md`.
+    **Superado pelo ADR-029 (2026-11-09):** WebRTC habilitado na LAN com host
+    `8556:8555`, candidato `192.168.18.254:8556` e substreams na grade.
 
 ## ADR-026 — Credencial do painel Traefik só como hash (Etapa 34)
 
@@ -691,6 +695,228 @@ Descartada · Adiada.
 - **Aceita (2026-10-09)**. Item 4 (ACL no Asterisk) implementado e validado
   (`smoke-test.sh` 23/23); firewall do host inalterado. Detalhes operacionais
   no `stacks/dooria/GO-LIVE.md` §Passo 5.
+
+## ADR-029 — WebRTC LAN no LightNVR (porta 8556 + candidato explícito)
+
+- **Contexto:** o Live View do LightNVR usava HLS desde 2026-11-03 (follow-up
+  do ADR-025) e o atraso era perceptível. O WebRTC estava desabilitado porque
+  o UDP 8555 não era publicado e o candidato `*:8555` caía no IP Docker. O
+  host 8555 já pertence ao `dooria-go2rtc`.
+- **Decisão (2026-11-09):** habilitar WebRTC **somente na LAN**:
+  - publicar `8556:8555/udp` e `8556:8555/tcp` no compose do LightNVR;
+  - `webrtc_disabled = false` no `lightnvr.ini`;
+  - candidato `192.168.18.254:8556` + `ice_servers: []` persistidos em
+    `system_settings.go2rtc_config_override` (o `override.yaml` é regenerado
+    pelo LightNVR no start; não editar o arquivo);
+  - `playback_transport='webrtc_only'` nas 11 streams;
+  - `sub_stream_url=<principal>/Streaming/Channels/102` nas 10 câmeras
+    alcançáveis; a grade 4×3 usa substreams e o fullscreen/gravação usa a
+    principal.
+- **Exposição:** a porta 8556 é publicada, mas o `DOCKER-USER` só retorna a LAN
+  `192.168.18.0/24` em `enp6s0` e dropa `NEW` de outras origens; a rota
+  Traefik `/go2rtc` já tem `ipAllowList` LAN. Sem WAN, sem UPnP, sem DMZ.
+- **Alternativas:** HLS (mantém atraso); MSE (consumers duplicados/tiles
+  pretas); transcode (CPU alta); grade 2×2 (perde cobertura de 6 câmeras).
+- **Consequências:** atraso menor; 10 consumidores WebRTC simultâneos; CPU do
+  renderer ~135% (sem VA-API no Ironlake) — o `health-check` pode seguir CRIT
+  por CPU; nova porta publicada `8556` apenas na LAN.
+- **Rollback:** restaurar `/root/lightnvr-webrtc-fix-20261109/lightnvr.db`,
+  `docker-compose.yml`, `lightnvr.ini` e `override.yaml`; `docker compose up
+  -d`; recarregar o Chromium. Para desfazer só os substreams, usar
+  `db-before-substreams.db`.
+- **Aceita e implementada (2026-11-09)**. Validação: SDP somente
+  `192.168.18.254:8556`; 10/10 câmeras com 1 consumer WebRTC; kiosk 4×3 com 10
+  tiles ao vivo; `cam-99` segue sem rota no momento.
+
+## ADR-030 — VPN overlay ZeroTier (`vpn_vps_enlace`)
+
+- **Contexto:** a Etapa 08 era só auditoria e a VPN seguia pendente; o acesso
+  remoto era apenas LAN. O usuário forneceu a rede ZeroTier
+  **`vpn_vps_enlace`** (`3b19b3a716b4b8a4`) para ser instalada, configurada e
+  validada no host.
+- **Decisão (2026-11-11):** instalar o **ZeroTier One 1.16.2** pelo repositório
+  oficial Debian trixie (`/etc/apt/sources.list.d/zerotier.list`, chave em
+  `/usr/share/keyrings/zerotier-debian-package-key.gpg`), serviço
+  `zerotier-one` **enabled/active**, e entrar na rede. Nó **`d2b56ded47`**,
+  IP atribuído **`10.87.66.73/24`**; `allowDefault=false` (não assume rota
+  padrão), `allowManaged=true`, `allowDNS=false`; rota gerenciada apenas
+  `10.87.66.0/24`. O prefixo `3b19b3a716` do Network ID é o nó
+  **controlador self-hosted** (também peer em `35.208.49.147`), não o
+  ZeroTier Central.
+- **Firewall do host:** `scripts/firewall.sh` passou a aceitar `9993/udp`
+  (P2P do ZeroTier) e a sub-rede `10.87.66.0/24` para TCP `{22,53,80,443}` e
+  UDP `53`, espelhando a LAN; IPv6 aceita `9993/udp`. O `DOCKER-USER` não foi
+  ampliado: a VPN alcança o SSH do host e **somente as portas publicadas**
+  (DNAT/DOCKER), como a LAN; não roteia para a LAN nem para containers
+  internos. Sem NAT/port-forward para a WAN e sem alteração da rota padrão.
+- **Validação:** `zerotier-cli info` ONLINE; rede **OK**; peers P2P diretos
+  `73a8043301` (`168.181.252.86`, ~5 ms), `3b19b3a716` (`35.208.49.147`,
+  ~182 ms) e `1538e7d952` (`191.178.173.194`); ICMP para `10.87.66.15`,
+  `.24`, `.173` e `.207`; TLS em `.24:443` = `CN=3dguard.test`; host com
+  **13/13 containers healthy** e Traefik interno `200`; rota padrão
+  `192.168.18.1` inalterada. Entrada validada com origem sintética na
+  sub-rede (netns/veth): `10.87.66.250`→22 abriu; `10.88.88.88`→22 foi
+  bloqueado; `10.87.66.250`→Traefik (`nvr.home.arpa`) = **200**; DNS
+  TCP/UDP OK. Após `systemctl restart zerotier-one`, reingressou **OK**;
+  ICMP/TCP reais para `.15/.24/.173` (`.24` teve falha transitória de ICMP,
+  depois OK); `homelab-firewall` reaplicado de forma idempotente. Um peer real
+  não foi exercitado por falta de credenciais.
+- **Segurança:** rede **PRIVATE**; o ingresso foi aceito pelo controlador sem
+  intervenção local — **revisar auto-authorize e membros no controlador
+  self-hosted `3b19b3a716`** (VPS `35.208.49.147`), não no ZeroTier Central.
+  Membros da rede alcançam o SSH do host e **somente as portas
+  publicadas** (DNAT/DOCKER); não containers internos nem a LAN. O
+  `DOCKER-USER` continua restringindo `enp6s0` e não foi ampliado. Nada é
+  exposto diretamente à WAN. `allowDefault=false` evita sequestro da rota
+  padrão.
+- **Alternativas:** WireGuard/Tailscale (não instalados; sem credenciais
+  fornecidas); IPsec (complexidade); manter sem VPN (rejeitado pelo usuário).
+- **Rollback:** `zerotier-cli leave 3b19b3a716b4b8a4`; `systemctl disable
+  --now zerotier-one`; `apt-get remove zerotier-one`; remover
+  `/etc/apt/sources.list.d/zerotier.list` e a chave; restaurar
+  `/root/zerotier-install-20261111/firewall.sh.before` sobre
+  `scripts/firewall.sh` e rodar `scripts/firewall.sh apply`.
+- **Aceita e implementada (2026-11-11)**. Backup do estado anterior em
+  `/root/zerotier-install-20261111/` (nftables/iptables antes, firewall.sh,
+  rede e info).
+
+## ADR-031 — MikroDash para gestão de RouterOS 7
+
+- **Contexto:** o HomeLab não tinha inventário/monitoramento central dos
+  RouterOS 7. A proposta do MikroDash (Go + SQLite, até 10 RBs, agente UDP
+  opcional) foi analisada em `/tmp/mk.txt`; a arquitetura deve permanecer
+  LAN-only, sem stack pesada de observabilidade e sem exposição WAN.
+- **Decisão (2026-11-13):** implantar o MikroDash como container
+  `mikrodash` em `stacks/management/mikrodash/compose.yaml`, imagem
+  `ghcr.io/secops-7/mikrodash:0.8.82` fixada pelo digest
+  `sha256:e67f3e33b5f9980773b5fba212f28b4effd900fd67ccb5a577754e9c2a0b7097`.
+  - Rede externa `proxy`; **nenhuma porta publicada**; dados em
+    `/opt/docker/data/management/mikrodash` (bind, modo `700`).
+  - Traefik `https://mikrodash.home.arpa` com `secure-headers@file` +
+    `default-headers@file`; **sem BasicAuth**, pois o app tem auth própria
+    (`authMode=modern`).
+  - DNS autoritativo no Pi-hole (`dns.hosts`, `99-local.conf`, `custom.list`);
+    `/etc/hosts` do host recebeu `mikrodash.home.arpa` para o kiosk.
+  - `FORCE_HTTPS=true`, origem `mikrodash.home.arpa`, proxies confiáveis
+    `172.18.0.0/16` e endereços de RouterOS limitados a `private`.
+  - Homepage (grupo Monitoramento, `customapi /healthz`) e Uptime Kuma
+    (monitor id 14) integrados; `health-check.sh` valida container, DNS, HTTP
+    e snapshot.
+- **Backup:** snapshot online do SQLite (`mikrodash-db-snapshot.sh`,
+  `quick_check`/`integrity_check`, retenção 7) em `/var/backups/mikrodash`,
+  timer diário **05:31**; o restic (05:37) inclui o diretório e exclui o
+  banco ativo/`-wal`/`-shm`. `/data/.secret` cifra credenciais RouterOS e é
+  crítico no restore.
+- **Segurança:** `cap_drop: ALL`, `no-new-privileges:true`, rootfs
+  **read-only**, `/tmp` em `tmpfs`, execução non-root **`65534:65534`**, sem
+  `docker.sock`, sem WAN e sem publicar `13231/udp`; admin local em
+  `/opt/docker/secrets/mikrodash/admin.txt` (600). `/data` é 700 de `65534` e
+  `routers.json` fica presente (600) para evitar o seed legado. RouterOS deve
+  usar usuário **read-only** (`read,api,test`) via API-SSL `8729`, restrito à
+  origem do MikroDash (`192.168.18.254/32` no RB-Sevila; `200.80.127.70/32`
+  no RB-Anjo e `10.0.18.99/32` no RB-SFO, via NAT); sem `write`/`ftp`.
+  Backup de configuração RouterOS exige `write`+`ftp` e fica **fora do
+  escopo inicial**.
+- **Validação:** 14/14 containers `healthy`; `https://mikrodash.home.arpa/healthz`
+  = **200**; setup/login = **200**; `authMode=modern`, `firstRun=false`;
+  DNS OK em `127.0.0.1` e `192.168.18.254`; Kuma heartbeat **200 - OK**;
+  snapshot válido, incluído no restic (`b6e41c18`; diário `f51bd48e` de
+  2026-11-15 já com um RB; `5f9f6071` com dois e `26c12421` de 2026-11-17 com
+  os três) e restaurado com `quick_check`/`integrity_check=ok`;
+  o banco ativo/`-wal`/`-shm` não aparece no snapshot. Restore funcional em
+  container descartável (2026-11-15): `/healthz` 200, login 200,
+  `/api/routers` 200 (`RB-Sevila` ativo) e `/api/devices/overview` 200.
+  `read_only`/non-root validados com `/healthz`/login/escrita SQLite OK.
+  Consumo ~40–51 MiB RAM com 1 RB, ~78,6 MiB com 2 e ~85,4 MiB com 3;
+  ~0,25% CPU em repouso. O `health-check` geral segue **CRIT por CPU
+  pré-existente** (LightNVR/kiosk), não pelo MikroDash.
+- **Alternativas:** Grafana/Prometheus/Zabbix (proibidos e pesados para o
+  i3 M380); scripts próprios + SSH (mais manutenção); acesso direto à API
+  RouterOS (sem inventário/UI). MikroDash foi escolhido por ser um binário
+  Go + SQLite, leve e LAN-only.
+- **Consequências:** +1 container (14/14), +~40–85 MiB RAM, nova rota DNS/TLS,
+  mais um banco a proteger. Três RouterOS 7 cadastrados (um ativo e dois
+  secundários read-only); sem benchmark de 10 RBs e sem backup de configuração
+  RouterOS.
+- **Rollback:** `docker compose -f stacks/management/mikrodash/compose.yaml
+  down`; desabilitar/remover `mikrodash-db-snapshot.timer` e a unit;
+  restaurar os backups em `/root/mikrodash-install-20261113/` (Pi-hole,
+  Homepage, health-check, restic common, Kuma DB e `/etc/hosts`); remover
+  `/var/backups/mikrodash` se não for mais usado. Detalhes em
+  `stacks/management/mikrodash/README.md`.
+- **Aceita e implementada (2026-11-13)**; o primeiro RouterOS real, o
+  endurecimento `read_only`/non-root e o restore funcional já foram concluídos.
+- **Atualização (2026-11-13):** primeiro RB cadastrado — `RB-Sevila` (hEX PoE,
+  `192.168.18.1`, RouterOS 7.24.5), usuário `mikrodash`/grupo
+  `mikrodash-read` (`read,api,test`) restrito a `192.168.18.254/32`, API-SSL
+  `8729` com certificado próprio `mikrodash-api` e `available-from` `.254`.
+  A sessão conectou e o `/healthz` voltou a **200** após ativar o RB como
+  primário; a observação de 24 h foi concluída com **OK** (288 amostras, 0
+  não-200, 0 restarts). O endurecimento `read_only`/non-root foi aplicado e
+  validado (rootfs read-only, `/tmp` tmpfs, UID/GID `65534`; `/healthz`,
+  login e escrita SQLite OK).
+- **Atualização (2026-11-17):** segundo RB cadastrado como **secundário** —
+  `RB-Anjo` (RB3011UiAS, RouterOS 7.25, `168.181.252.86`, id
+  `a85efad3-8c75-4a2a-bd85-e39f615c5835`), usuário `mikrodash` read-only
+  restrito a `200.80.127.70/32`, certificado próprio `mikrodash-api` e
+  `api-ssl` com `available-from=200.80.127.70/32`. O `RB-Sevila` continua
+  ativo (`activeId` inalterado); `[session] RB-Anjo ... connected`,
+  `/healthz` 200 e consumo ~78,6 MiB com os dois RBs. Observação de 2 RBs
+  iniciada em 2026-11-17 18:53 em
+  `/opt/reports/mikrodash-observe-20261117-185319/`; interrompida ao cadastrar
+  o RB-SFO e substituída pela observação de 3 RBs em `191027`.
+- **Atualização (2026-11-17):** terceiro RB cadastrado como **secundário** —
+  `RB-SFO-Enlace` (RB3011UiAS, RouterOS 7.24.5, `10.0.18.1`, id
+  `b69616ba-09ce-46b2-afef-53d468e0de10`). O usuário `mikrodash`, inicialmente
+  `full`, foi convertido para `mikrodash-read` (`read,api,test`) e restrito a
+  `10.0.18.99/32`; certificado `mikrodash-api` e `api-ssl` com
+  `available-from=10.0.18.99/32`. Chave do host adicionada ao `andreljp` para
+  acesso de emergência. O `RB-Sevila` continua ativo; `[session]
+  RB-SFO-Enlace ... connected`, `/healthz` 200 e consumo ~85,4 MiB com 3 RBs.
+  Observação de 3 RBs em `/opt/reports/mikrodash-observe-20261117-191027/`.
+
+## ADR-032 — Nasnet Panel read-only com proxies TLS
+
+- **Contexto:** além do MikroDash, havia interesse em uma segunda UI para
+  RouterOS 7 (Nasnet Panel 1.4.1). O Nasnet fala **somente** a API RouterOS
+  nativa em `8728` **sem TLS**, **não tem login próprio** (o navegador envia
+  as credenciais RouterOS por Basic Auth) e é **write-capable** quando recebe
+  uma conta com escrita. Reabrir `8728` ou usar a conta de administração
+  contrariaria o endurecimento do MikroDash (ADR-031).
+- **Decisão (2026-11-17):** implantar o `nasnet-panel` em
+  `stacks/management/nasnet-panel/compose.yaml`, imagem `1.4.1` fixada por
+  digest, acesso `https://nasnet.home.arpa` via Traefik com allowlist
+  (`192.168.18.0/24`, `10.87.66.0/24`, `172.18.0.1/32`), sem portas
+  publicadas e sem WAN. Para preservar `api-ssl` como única API nos RBs, cada
+  RB tem um proxy `alpine/socat` na rede isolada `nasnet-routers`
+  (`172.31.0.0/24`) que aceita `8728` no Docker e abre TLS para `8729`
+  (`snihost=mikrodash-api`, `verify=0` por certificado autoassinado).
+  Credenciais: grupo `nasnet-read` (`read,api,test`) e usuário `nasnet`,
+  restrito à origem NAT de cada enlace; senhas em
+  `secrets/nasnet/readonly.txt` (600). Hardening do painel: `read_only`,
+  `cap_drop: ALL`, `no-new-privileges`, non-root `65534:65534`, `/tmp` tmpfs,
+  sem `docker.sock`/host network. O SQLite por RB é cache regenerável e o
+  banco ativo é excluído do restic.
+- **Alternativas:** (a) apontar o Nasnet direto para `8728` — rejeitado por
+  reabrir API sem TLS; (b) usar conta `full`/admin — rejeitado por permitir
+  escrita; (c) manter só o MikroDash — rejeitado porque o Nasnet agrega uma
+  visão operacional útil; (d) fork/patch do Nasnet para TLS nativo — custo de
+  manutenção desproporcional para o ganho.
+- **Consequências:** +4 containers (18/18 no total), +~50 MiB RAM; nova rede
+  Docker `nasnet-routers`; mais uma UI sem login própria (protegida apenas por
+  allowlist) e com telemetria Sentry padrão; os RBs continuam sem `8728` e
+  sem `write`. A expansão para mais RBs exige um proxy/entrada nova e medição
+  de CPU/RAM do host.
+- **Validação:** 4 containers `healthy`; `/health` 200 (`v1.4.1`);
+  `https://nasnet.home.arpa/` 200; leitura de identidade/recursos/interfaces/
+  rede 200 nos três RBs; `PUT /api/system/identity` rejeitado com
+  `not enough permissions` e nome do RB inalterado. DNS, Homepage, Uptime Kuma
+  id 15 e `health-check.sh` integrados.
+- **Rollback:** `docker compose -f
+  stacks/management/nasnet-panel/compose.yaml down`; remover DNS/Homepage/Kuma
+  e, opcionalmente, `nasnet`/`nasnet-read` dos RBs. O MikroDash e a API-SSL
+  `8729` não são afetados. Detalhes em
+  `stacks/management/nasnet-panel/README.md`.
 
 ## Pendências estruturais herdadas
 

@@ -22,7 +22,7 @@ relatórios em `/opt/reports/` (`etapa-NN-*.txt`).
 | 05 | Traefik | `CHANGELOG.md`; `reports/etapa-05-traefik.txt` |
 | 06 | Pi-hole | `CHANGELOG.md`; `reports/etapa-06-pihole.txt` |
 | 07 | RouterOS (MikroTik) | `CHANGELOG.md`; `reports/etapa-07-routeros-pihole.txt` |
-| 08 | VPN | `CHANGELOG.md`; `reports/etapa-08-vpn.txt` |
+| 08 | VPN (ZeroTier, ADR-030) | `CHANGELOG.md`; `reports/etapa-08-vpn.txt` |
 | 09 | LightNVR e armazenamento | `CHANGELOG.md`; `reports/etapa-09-lightnvr-storage.txt` |
 | 10 | Autorização + preparação LightNVR | `CHANGELOG.md`; `reports/etapa-10-*.txt` |
 | 11 | Câmeras | `CHANGELOG.md`; `reports/etapa-11-*.txt` |
@@ -127,8 +127,10 @@ Prioridade sugerida (a confirmar antes de abrir cada etapa):
      restaurar o Live View em vez da Homepage; (b) o **WebRTC do LightNVR foi
      desabilitado** (`webrtc_disabled=true`) — no Live View o WebRTC não tem
      caminho de mídia na LAN (UDP 8555 não publicado; candidato `*:8555` = IP
-     Docker), então a UI usa MSE/HLS via Traefik. Ver `CHANGELOG.md` e
-     `stacks/lightnvr/README.md`.
+     Docker), então a UI usava MSE/HLS via Traefik. **Superado em 2026-11-09**:
+     WebRTC reabilitado na LAN (host 8556→8555, candidato
+     `192.168.18.254:8556`, grade com substreams); ver ADR-029, `CHANGELOG.md`
+     e `stacks/lightnvr/README.md`.
 6. (Futuras) — VLAN, GenieACS, WA-AKG, Home Assistant (novas integrações),
    novas capacidades de IA/experimentação. Nenhuma será iniciada enquanto a
    base Git desta etapa não estiver consolidada.
