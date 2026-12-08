@@ -1,7 +1,8 @@
 # systemd/ — Units versionadas (Etapa 31.1)
 
-Representação **declarativa/versionada** das units de backup/snapshot no
-repositório (Etapa 31.1; MikroDash desde ADR-031). As cópias aqui são
+Representação **declarativa/versionada** das units de backup/snapshot e de
+auditoria pós-reboot no repositório (Etapa 31.1; MikroDash desde ADR-031;
+`audit-pos-reboot` versionada em 2026-12-08). As cópias aqui são
 byte-a-byte idênticas às units instaladas em `/etc/systemd/system/` — **sem
 nenhum secret**.
 
@@ -17,6 +18,7 @@ nenhum secret**.
 | `mikrodash-db-snapshot.timer` | `/etc/systemd/system/mikrodash-db-snapshot.timer` |
 | `dooria-db-snapshot.service` | `/etc/systemd/system/dooria-db-snapshot.service` |
 | `dooria-db-snapshot.timer` | `/etc/systemd/system/dooria-db-snapshot.timer` |
+| `audit-pos-reboot.service` | `/etc/systemd/system/audit-pos-reboot.service` |
 
 ## Instalar (host novo / rebuild)
 
@@ -29,6 +31,7 @@ install -m 644 systemd/mikrodash-db-snapshot.service /etc/systemd/system/
 install -m 644 systemd/mikrodash-db-snapshot.timer  /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.service /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.timer  /etc/systemd/system/
+install -m 644 systemd/audit-pos-reboot.service /etc/systemd/system/
 # dirs/arquivo exigidos pelo sandbox (ReadWritePaths) — precisam existir ANTES:
 install -d -m 700 /var/backups/mikrodash
 install -d -m 700 /var/backups/dooria
@@ -77,6 +80,7 @@ diff -q /etc/systemd/system/mikrodash-db-snapshot.service systemd/mikrodash-db-s
 diff -q /etc/systemd/system/mikrodash-db-snapshot.timer  systemd/mikrodash-db-snapshot.timer
 diff -q /etc/systemd/system/dooria-db-snapshot.service systemd/dooria-db-snapshot.service
 diff -q /etc/systemd/system/dooria-db-snapshot.timer  systemd/dooria-db-snapshot.timer
+diff -q /etc/systemd/system/audit-pos-reboot.service  systemd/audit-pos-reboot.service
 sha256sum /etc/systemd/system/backup-restic.service systemd/backup-restic.service
 ```
 
@@ -127,3 +131,10 @@ sha256sum /etc/systemd/system/backup-restic.service systemd/backup-restic.servic
 - `dooria-db-snapshot.timer`: diário às **05:33** (`Persistent=true`,
   `RandomizedDelaySec=60`) — entre o LightNVR (05:29) e o `backup-restic`
   (05:37), que consome `/var/backups/dooria` como fonte do banco do DoorIA.
+- `audit-pos-reboot.service` (2026-12-08): `Type=oneshot`, `Nice=10`,
+  `IOSchedulingClass=idle`, `After`/`Wants` do Docker, rede e mount do NVR.
+  Executa `/opt/docker/scripts/audit-pos-reboot.sh` ~150 s após o boot; o
+  kernel esperado é o **mais novo instalado** em `/boot` (não fixo), evitando
+  falso FAIL quando o reboot aplica uma atualização de kernel. Grava
+  `/opt/reports/pos-reboot-audit-<boot_id>.txt` e o atalho
+  `/opt/reports/pos-reboot-ultimo.txt`.

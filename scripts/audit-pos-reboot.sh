@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # =========================================================================
-# audit-pos-reboot.sh — valida o homelab depois do reboot de 2026-11-12
-# (kernel 6.12.116). Roda uma vez por boot via audit-pos-reboot.service.
+# audit-pos-reboot.sh — valida o homelab depois de um reboot (kernel,
+# servicos e CFTV). Roda uma vez por boot via audit-pos-reboot.service.
+#
+# O kernel esperado e o mais novo INSTALADO em /boot (o que o GRUB deve
+# carregar apos o reboot), nao um valor fixo — assim o audit nao gera falso
+# FAIL quando o reboot aplica uma atualizacao de kernel. Sobrescreva com
+# EXPECTED_KERNEL=... se necessario.
 #
 # Gera /opt/reports/pos-reboot-audit-<8 chars do boot_id>.txt
 # Exit 0 = tudo OK; 1 = alguma verificacao falhou.
@@ -9,7 +14,7 @@
 set -uo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-EXPECTED_KERNEL="${EXPECTED_KERNEL:-6.12.116+deb13-amd64}"
+EXPECTED_KERNEL="${EXPECTED_KERNEL:-$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's#.*/vmlinuz-##' | sort -V | tail -1)}"
 EXPECTED_CONTAINERS="${EXPECTED_CONTAINERS:-18}"
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id)
 OUT="/opt/reports/pos-reboot-audit-${BOOT_ID:0:8}.txt"

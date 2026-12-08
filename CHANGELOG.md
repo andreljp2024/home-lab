@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Corrigido] — 2026-12-08 — audit-pos-reboot: kernel esperado não fixo
+
+- **Bug:** `scripts/audit-pos-reboot.sh` fixava `EXPECTED_KERNEL=6.12.116`, mas
+  o reboot pendente aplica `6.12.121`; após o reboot o audit daria **FAIL**
+  falso no kernel (e o `audit-pos-reboot.service` falharia).
+- **Correção:** o kernel esperado passa a ser o **mais novo instalado** em
+  `/boot` (`ls /boot/vmlinuz-* | sort -V | tail -1`), sobrescrevível por
+  `EXPECTED_KERNEL=...`.
+- **Validação:** `bash -n` OK; com o default (`6.12.121`) sobre o kernel atual
+  (`6.12.116`) o check de kernel reporta FAIL **como esperado** (pré-reboot);
+  com `EXPECTED_KERNEL` = kernel atual, o audit completo retorna **rc=0**
+  (todos os demais itens OK). A execução de teste foi feita em cópia temporária
+  (`/tmp`), sem sobrescrever o relatório real de `/opt/reports`.
+- **Versionamento:** `audit-pos-reboot.service` (enabled no host) agora é
+  versionada em `systemd/` (Description sem kernel fixo), com paridade
+  host↔repo (`diff -q` idêntico) e entrada em `systemd/README.md`.
+- **Docs:** `CHANGELOG.md`, `systemd/README.md`, `scripts/audit-pos-reboot.sh`.
+
 ## [Publicado] — 2026-12-08 — `main` consolidada (fast-forward) + validação
 
 - **Repo:** `main` estava 70 commits atrás de `feat/dooria-integration`

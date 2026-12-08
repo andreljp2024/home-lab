@@ -1,0 +1,17 @@
+[Unit]
+Description=Auditoria pos-reboot do homelab (kernel mais novo, servicos e CFTV)
+Documentation=file:/opt/reports/auditoria-20261112.md
+After=docker.service network-online.target opt-lightnvr\x2drecordings.mount
+Wants=network-online.target docker.service opt-lightnvr\x2drecordings.mount
+ConditionPathExists=/opt/docker/scripts/audit-pos-reboot.sh
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 150
+ExecStart=/opt/docker/scripts/audit-pos-reboot.sh
+TimeoutStartSec=600
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target
