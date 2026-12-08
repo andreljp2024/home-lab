@@ -13,16 +13,27 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 - [ ] `tail -n 20 /opt/docker/data/monitoring/logs/alerts.log` — ver pendências.
 - [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard|db-snapshot|backup-restic'`.
 - [ ] Anotar `boot_id`: `cat /proc/sys/kernel/random/boot_id`.
+- [ ] Confirmar kernel **em uso** × **instalado** e o motivo do reboot:
+      `uname -r` e `cat /var/run/reboot-required.pkgs` (ex.: kernel
+      `6.12.121` instalado, `6.12.116` em uso).
 - [ ] Opcional: backup manual do geral: `/opt/scripts/backup-home-server.sh`.
 
 ## Durante
 
-- [ ] `sudo reboot` (via console) — aguardar.
+- [ ] `systemctl reboot` (via console; **não existe `sudo`** — a sessão já é
+      root). Reiniciar a rede ou trocar o IP derruba a sessão SSH — use o
+      console físico/`tty1` ou a VPN.
 - [ ] (Opcional) monitorar por ping: `ping -c1 192.168.18.254`.
 
 ## Depois
 
 - [ ] `uptime` e `cat /proc/sys/kernel/random/boot_id` (deve mudar).
+- [ ] `uname -r` — deve mostrar o kernel instalado (ex.: `6.12.121`); se ainda
+      mostrar o antigo, o boot usou a entrada anterior (conferir GRUB).
+- [ ] Auditoria consolidada: `/opt/docker/scripts/audit-pos-reboot.sh`
+      (espera 18 containers e `rc=0`; ver `/opt/reports/`).
+- [ ] Relatório automático: `postboot-validate.service` roda ~120 s após o
+      boot e grava `/opt/reports/postboot-<boot_id>.txt`.
 - [ ] `systemctl --failed` — esperado: vazio (0 failed).
 - [ ] `docker ps` — 18/18 `healthy` (aguardar ~2–3 min).
 - [ ] `findmnt /opt/lightnvr-recordings` — HDD remontado por UUID.
