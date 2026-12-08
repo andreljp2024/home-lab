@@ -1,0 +1,10 @@
+[Unit]
+Description=Verifica periodicamente o armazenamento do LightNVR
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

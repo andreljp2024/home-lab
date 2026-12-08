@@ -2,8 +2,9 @@
 
 Representação **declarativa/versionada** do estado do host **fora de
 `/opt/docker`** que antes não tinha fonte de recuperação nenhuma (lacunas F2
-da Etapa 31.3): o **console local (kiosk)** e os **scripts de
-manutenção/rede** em `/usr/local`. As cópias aqui são **byte-a-byte idênticas**
+da Etapa 31.3): o **console local (kiosk)**, os **scripts de manutenção/rede**
+em `/usr/local` e, desde 2026-12-08, os **scripts de operação** em
+`/opt/scripts`. As cópias aqui são **byte-a-byte idênticas**
 aos arquivos instalados no host (verificado por `cmp`) — **sem nenhum secret**.
 
 > A separação por meio de recuperação (Git × restic × legado × recriação) está
@@ -25,6 +26,12 @@ aos arquivos instalados no host (verificado por `cmp`) — **sem nenhum secret**
 | Rede (IP fixo `.254`) | `sbin/net-apply-254.sh` | `/usr/local/sbin/net-apply-254.sh` |
 | Rede (rollback) | `sbin/net-rollback-254.sh` | `/usr/local/sbin/net-rollback-254.sh` |
 | Boot (keyless LUKS) | `sbin/homelab-keyless-root.sh` | `/usr/local/sbin/homelab-keyless-root.sh` |
+| Operação (backup geral) | `scripts/backup-home-server.sh` | `/opt/scripts/backup-home-server.sh` |
+| Operação (guarda do NVR) | `scripts/lightnvr-storage-guard.sh` | `/opt/scripts/lightnvr-storage-guard.sh` |
+| Operação (validação de boot) | `scripts/postboot-validate.sh` | `/opt/scripts/postboot-validate.sh` |
+| Operação (manutenção) | `scripts/pre-maintenance-check.sh` | `/opt/scripts/pre-maintenance-check.sh` |
+| Operação (manutenção) | `scripts/post-maintenance-check.sh` | `/opt/scripts/post-maintenance-check.sh` |
+| Operação (debug Chromium) | `scripts/cdp-eval.py` | `/opt/scripts/cdp-eval.py` |
 
 Permissões esperadas (espelho do host):
 
@@ -36,6 +43,9 @@ Permissões esperadas (espelho do host):
 | `home-xinitrc` | `755` | `andreljp:andreljp` |
 | `homelab-kiosk`, `homelab-display`, `net-apply-254.sh`, `net-rollback-254.sh`, `homelab-keyless-root.sh` | `755` | `root:root` |
 | `homelab-kiosk-x11` | `775` | `root:root` |
+| `scripts/backup-home-server.sh` | `700` | `root:root` |
+| `scripts/lightnvr-storage-guard.sh`, `scripts/pre-maintenance-check.sh`, `scripts/post-maintenance-check.sh` | `750` | `root:root` |
+| `scripts/postboot-validate.sh`, `scripts/cdp-eval.py` | `755` | `root:root` |
 
 > Dotfiles do kiosk em `/home/andreljp/` são de `andreljp:andreljp` (o
 > instalador usa `chown -R andreljp:andreljp`); units e scripts em `/etc` e
@@ -70,6 +80,15 @@ install -m 755 host/sbin/net-apply-254.sh /usr/local/sbin/net-apply-254.sh
 install -m 755 host/sbin/net-rollback-254.sh /usr/local/sbin/net-rollback-254.sh
 install -m 755 host/sbin/homelab-keyless-root.sh /usr/local/sbin/homelab-keyless-root.sh
 
+# scripts de operação em /opt/scripts (backup, guarda do NVR, boot, manutenção)
+install -d -m 700 /opt/scripts
+install -m 700 host/scripts/backup-home-server.sh /opt/scripts/backup-home-server.sh
+install -m 750 host/scripts/lightnvr-storage-guard.sh /opt/scripts/lightnvr-storage-guard.sh
+install -m 750 host/scripts/pre-maintenance-check.sh /opt/scripts/pre-maintenance-check.sh
+install -m 750 host/scripts/post-maintenance-check.sh /opt/scripts/post-maintenance-check.sh
+install -m 755 host/scripts/postboot-validate.sh /opt/scripts/postboot-validate.sh
+install -m 755 host/scripts/cdp-eval.py /opt/scripts/cdp-eval.py
+
 systemctl daemon-reload
 systemctl enable homelab-kiosk.service     # opcional: o autologin na tty1 já sobe o X
 ```
@@ -91,6 +110,11 @@ cmp host/kiosk/getty-tty1-autologin.conf /etc/systemd/system/getty@tty1.service.
 cmp host/bin/homelab-kiosk /usr/local/bin/homelab-kiosk
 cmp host/sbin/homelab-kiosk-x11 /usr/local/sbin/homelab-kiosk-x11
 cmp host/sbin/net-apply-254.sh /usr/local/sbin/net-apply-254.sh
+# scripts de operação em /opt/scripts
+for f in backup-home-server.sh lightnvr-storage-guard.sh postboot-validate.sh \
+         pre-maintenance-check.sh post-maintenance-check.sh cdp-eval.py; do
+  cmp "host/scripts/$f" "/opt/scripts/$f" && echo "OK $f"
+done
 # ...mesmo padrão para os demais (ver lista acima)
 ```
 
@@ -123,3 +147,9 @@ cmp host/sbin/net-apply-254.sh /usr/local/sbin/net-apply-254.sh
   TESTADO** de ponta a ponta (ver `REBUILD.md` §Nível de comprovação).
 - Units do `backup-restic` continuam em `systemd/` (Etapa 31.1) — este
   diretório cobre o **restante** do estado do host.
+- **2026-12-08:** `host/scripts/` fecha a lacuna de `/opt/scripts`
+  (`backup-home-server.sh`, `lightnvr-storage-guard.sh`,
+  `postboot-validate.sh`, `pre-/post-maintenance-check.sh`, `cdp-eval.py`) —
+  sem secrets, com paridade por `cmp`. As units que os chamam
+  (`homelab-health`, `lightnvr-storage-guard`, `postboot-validate`,
+  `homelab-firewall`) estão em `systemd/`.

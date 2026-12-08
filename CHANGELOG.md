@@ -4,6 +4,24 @@ Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
 Datas exatas de execução constam nos relatórios em `/opt/reports/`.
 Mudanças mais recentes primeiro.
 
+## [Versionado] — 2026-12-08 — units operacionais + `/opt/scripts` no repo
+
+- **Units:** `systemd/` passa a versionar, além das de backup/snapshot e
+  `audit-pos-reboot`, as operacionais do host: `homelab-firewall.service`,
+  `homelab-health.service`/`.timer`, `lightnvr-storage-guard.service`/`.timer`
+  e `postboot-validate.service` — cópias **byte-a-byte** do host (`diff -q`
+  OK), `systemd-analyze verify` OK, **sem secrets**. `systemd/README.md`
+  atualizado (tabela, instalação, sincronia, rastreabilidade).
+- **Scripts:** `host/scripts/` versiona os scripts de `/opt/scripts`
+  (`backup-home-server.sh`, `lightnvr-storage-guard.sh`,
+  `postboot-validate.sh`, `pre-/post-maintenance-check.sh`, `cdp-eval.py`),
+  antes **sem fonte de recuperação**. Paridade por `cmp`; `bash -n` e
+  `py_compile` OK; `check-secrets` OK. `host/README.md` atualizado (tabela,
+  permissões, instalação, sincronia).
+- **Sem mudança de runtime:** os arquivos do host não foram alterados; apenas
+  versionados no repositório.
+- **Docs:** `CHANGELOG.md`, `systemd/README.md`, `host/README.md`.
+
 ## [Corrigido] — 2026-12-08 — audit-pos-reboot: kernel esperado não fixo
 
 - **Bug:** `scripts/audit-pos-reboot.sh` fixava `EXPECTED_KERNEL=6.12.116`, mas

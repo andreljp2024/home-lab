@@ -19,6 +19,12 @@ nenhum secret**.
 | `dooria-db-snapshot.service` | `/etc/systemd/system/dooria-db-snapshot.service` |
 | `dooria-db-snapshot.timer` | `/etc/systemd/system/dooria-db-snapshot.timer` |
 | `audit-pos-reboot.service` | `/etc/systemd/system/audit-pos-reboot.service` |
+| `homelab-firewall.service` | `/etc/systemd/system/homelab-firewall.service` |
+| `homelab-health.service` | `/etc/systemd/system/homelab-health.service` |
+| `homelab-health.timer` | `/etc/systemd/system/homelab-health.timer` |
+| `lightnvr-storage-guard.service` | `/etc/systemd/system/lightnvr-storage-guard.service` |
+| `lightnvr-storage-guard.timer` | `/etc/systemd/system/lightnvr-storage-guard.timer` |
+| `postboot-validate.service` | `/etc/systemd/system/postboot-validate.service` |
 
 ## Instalar (host novo / rebuild)
 
@@ -32,6 +38,12 @@ install -m 644 systemd/mikrodash-db-snapshot.timer  /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.service /etc/systemd/system/
 install -m 644 systemd/dooria-db-snapshot.timer  /etc/systemd/system/
 install -m 644 systemd/audit-pos-reboot.service /etc/systemd/system/
+install -m 644 systemd/homelab-firewall.service /etc/systemd/system/
+install -m 644 systemd/homelab-health.service /etc/systemd/system/
+install -m 644 systemd/homelab-health.timer /etc/systemd/system/
+install -m 644 systemd/lightnvr-storage-guard.service /etc/systemd/system/
+install -m 644 systemd/lightnvr-storage-guard.timer /etc/systemd/system/
+install -m 644 systemd/postboot-validate.service /etc/systemd/system/
 # dirs/arquivo exigidos pelo sandbox (ReadWritePaths) — precisam existir ANTES:
 install -d -m 700 /var/backups/mikrodash
 install -d -m 700 /var/backups/dooria
@@ -42,7 +54,13 @@ systemctl enable --now backup-restic.timer
 systemctl enable --now lightnvr-db-snapshot.timer
 systemctl enable --now mikrodash-db-snapshot.timer
 systemctl enable --now dooria-db-snapshot.timer
-systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer mikrodash-db-snapshot.timer dooria-db-snapshot.timer
+# operacionais do host (Etapa 16/18/23 + validação de boot)
+systemctl enable homelab-firewall.service
+systemctl enable --now homelab-health.timer
+systemctl enable --now lightnvr-storage-guard.timer
+systemctl enable postboot-validate.service
+systemctl enable audit-pos-reboot.service
+systemctl list-timers backup-restic.timer lightnvr-db-snapshot.timer mikrodash-db-snapshot.timer dooria-db-snapshot.timer homelab-health.timer lightnvr-storage-guard.timer
 ```
 
 > A service depende de `/opt/docker/scripts/backup-restic.sh` (versionado em
@@ -81,6 +99,12 @@ diff -q /etc/systemd/system/mikrodash-db-snapshot.timer  systemd/mikrodash-db-sn
 diff -q /etc/systemd/system/dooria-db-snapshot.service systemd/dooria-db-snapshot.service
 diff -q /etc/systemd/system/dooria-db-snapshot.timer  systemd/dooria-db-snapshot.timer
 diff -q /etc/systemd/system/audit-pos-reboot.service  systemd/audit-pos-reboot.service
+diff -q /etc/systemd/system/homelab-firewall.service  systemd/homelab-firewall.service
+diff -q /etc/systemd/system/homelab-health.service    systemd/homelab-health.service
+diff -q /etc/systemd/system/homelab-health.timer      systemd/homelab-health.timer
+diff -q /etc/systemd/system/lightnvr-storage-guard.service systemd/lightnvr-storage-guard.service
+diff -q /etc/systemd/system/lightnvr-storage-guard.timer  systemd/lightnvr-storage-guard.timer
+diff -q /etc/systemd/system/postboot-validate.service systemd/postboot-validate.service
 sha256sum /etc/systemd/system/backup-restic.service systemd/backup-restic.service
 ```
 
@@ -138,3 +162,11 @@ sha256sum /etc/systemd/system/backup-restic.service systemd/backup-restic.servic
   falso FAIL quando o reboot aplica uma atualização de kernel. Grava
   `/opt/reports/pos-reboot-audit-<boot_id>.txt` e o atalho
   `/opt/reports/pos-reboot-ultimo.txt`.
+- **Units operacionais do host (2026-12-08):** `homelab-firewall.service`
+  (Etapa 16, `scripts/firewall.sh apply`), `homelab-health.service`/`.timer`
+  (Etapas 18/20, `monitoring/alert-engine.sh` a cada 5 min),
+  `lightnvr-storage-guard.service`/`.timer` (Etapa 23,
+  `/opt/scripts/lightnvr-storage-guard.sh` a cada 2 min) e
+  `postboot-validate.service` (`/opt/scripts/postboot-validate.sh`, ~120 s após
+  o boot). As cópias são **byte-a-byte** idênticas às do host; os scripts de
+  `/opt/scripts/` estão versionados em `host/scripts/` (ver `host/README.md`).
