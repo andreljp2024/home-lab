@@ -1,13 +1,13 @@
-title: Home Lab
-description: Painel central do Home Server
+title: Home Lab 🏠
+description: Painel Central de Operações
 language: pt-BR
 theme: dark
-color: indigo
-headerStyle: clean
+color: slate
+headerStyle: underlined
 statusStyle: dot
 showStats: true
 useEqualHeights: true
-fullWidth: true
+fullWidth: false
 cardBlur: md
 disableIndexing: true
 disableUpdateCheck: true
@@ -15,29 +15,24 @@ quicklaunch:
   searchDescriptions: true
   hideInternetSearch: true
   hideVisitURL: true
-blockHighlights:
-  levels:
-    good: "bg-[#73bf69]/15 text-[#73bf69] dark:bg-[#73bf69]/15 dark:text-[#73bf69]"
-    warn: "bg-[#ff9830]/15 text-[#ff9830] dark:bg-[#ff9830]/15 dark:text-[#ff9830]"
-    danger: "bg-[#f2495c]/15 text-[#f2495c] dark:bg-[#f2495c]/15 dark:text-[#f2495c]"
 layout:
-  Monitoramento:
-    style: row
-    columns: 1
-    icon: mdi-chart-timeline-variant
-  Infraestrutura:
-    style: row
-    columns: 3
-    icon: mdi-server
-  Automação:
-    style: row
-    columns: 2
-    icon: mdi-home-automation
-  Câmeras:
-    style: row
-    columns: 1
-    icon: mdi-cctv
-  Portaria:
-    style: row
-    columns: 1
-    icon: mdi-doorbell-video
+  - Visão Geral:
+      style: row
+      columns: 1
+      icon: mdi-view-dashboard
+  - Infraestrutura & Rede:
+      style: row
+      columns: 3
+      icon: mdi-server-network
+  - Armazenamento & Mídia:
+      style: row
+      columns: 2
+      icon: mdi-hard-disk
+  - Automação Residencial:
+      style: row
+      columns: 2
+      icon: mdi-home-assistant
+  - Segurança & Portaria:
+      style: row
+      columns: 2
+      icon: mdi-shield-account

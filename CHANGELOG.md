@@ -1,8 +1,6 @@
-# Changelog
+## [Melhorado] — 2026-12-08 — Homepage UI Update
 
-Histórico de mudanças do Home Server. Formato baseado em *Keep a Changelog*.
-Datas exatas de execução constam nos relatórios em `/opt/reports/`.
-Mudanças mais recentes primeiro.
+- Modernização da interface (`settings.yaml`, `services.yaml`, `widgets.yaml`): reorganização por categorias (Visão Geral, Infraestrutura, Armazenamento, Automação, Segurança), widgets simplificados e visual mais limpo/intuitivo (tema `slate`, layout funcional).
 
 ## [Adicionado] — 2026-12-08 — Cloudreve (`drive.home.arpa`) + snapshot SQLite
 

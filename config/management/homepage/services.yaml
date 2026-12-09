@@ -1,24 +1,38 @@
-# Serviços realmente existentes no Home Lab (revisado na Etapa 29).
-# Ordem orientada à operação: primeiro status, depois infraestrutura,
-# automação e câmeras. Somente links funcionais (nenhum link quebrado).
-# A integração Docker (server/container) usa o socket montado em ro.
-# Não existe grupo "Segurança": não há VPN nem ferramenta web administrativa
-# instalada (Etapas 24-29 proíbem instalar VPN). Mosquitto não tem interface web.
-- Monitoramento:
+- Visão Geral:
+    - Home Server:
+        icon: homepage.png
+        href: https://home.home.arpa
+        description: Este painel central
+        server: homelab
+        container: homepage
     - Uptime Kuma:
         icon: uptime-kuma.png
         href: https://uptime.home.arpa
-        description: Disponibilidade dos serviços
+        description: Status de disponibilidade
         server: homelab
         container: uptime-kuma
         widget:
           type: uptimekuma
           url: http://uptime-kuma:3001
           slug: homelab
+
+- Infraestrutura & Rede:
+    - Traefik:
+        icon: traefik.png
+        href: https://traefik.homelab.local/
+        description: Proxy reverso & TLS
+        server: homelab
+        container: traefik
+    - Pi-hole:
+        icon: pi-hole.png
+        href: https://pihole.home.arpa/admin/
+        description: DNS & bloqueio de ads
+        server: homelab
+        container: pihole
     - MikroDash:
         icon: mdi-router-network
         href: https://mikrodash.home.arpa
-        description: RouterOS 7 — monitoramento e gestão
+        description: Gestão RouterOS 7
         server: homelab
         container: mikrodash
         widget:
@@ -28,79 +42,46 @@
           mappings:
             - field: ok
               label: Online
-            - field: starting
-              label: Iniciando
     - Nasnet Panel:
         icon: mdi-router-wireless
         href: https://nasnet.home.arpa
-        description: RouterOS 7 — painel Nasnet (read-only)
+        description: Consulta RBs (Read-Only)
         server: homelab
         container: nasnet-panel
-        widget:
-          type: customapi
-          url: http://nasnet-panel:8080/health
-          refreshInterval: 30000
-          mappings:
-            - field: status
-              label: Estado
 
-- Infraestrutura:
-    - Home Server:
-        icon: homepage.png
-        href: https://home.home.arpa
-        description: Painel central (este console)
-        server: homelab
-        container: homepage
-    - Traefik:
-        icon: traefik.png
-        href: https://traefik.homelab.local/
-        description: Borda HTTP/HTTPS e TLS
-        server: homelab
-        container: traefik
-    - Pi-hole:
-        icon: pi-hole.png
-        href: https://pihole.home.arpa/admin/
-        description: DNS local e bloqueio
-        server: homelab
-        container: pihole
-
-- Arquivos:
+- Armazenamento & Mídia:
     - Cloudreve:
         icon: mdi-cloud-upload
         href: https://drive.home.arpa
-        description: Armazenamento em nuvem pessoal
+        description: Nuvem pessoal de arquivos
         server: homelab
         container: cloudreve
+    - LightNVR:
+        icon: mdi-cctv
+        href: https://nvr.home.arpa/
+        description: CFTV — Gravação de câmeras
+        server: homelab
+        container: lightnvr
 
-- Automação:
+- Automação Residencial:
     - Home Assistant:
         icon: home-assistant.png
         href: https://ha.home.arpa
-        description: Automação local
+        description: Central de automação
         server: homelab
         container: homeassistant
     - ESPHome:
         icon: esphome.png
         href: https://esphome.home.arpa
-        description: Firmware ESP
+        description: Firmware de sensores
         server: homelab
         container: esphome
 
-- Câmeras:
-    - LightNVR:
-        icon: mdi-cctv
-        # LightNVR 0.42.9: o seletor da UI so oferece grade quadrada.
-        # cols/rows na query string NAO sao honrados (verificado na UI).
-        href: https://nvr.home.arpa/
-        description: CFTV — 10 câmeras (9 no ar + 1 desativada)
-        server: homelab
-        container: lightnvr
-
-- Portaria:
+- Segurança & Portaria:
     - DoorIA:
         icon: mdi-doorbell-video
         href: https://portaria.home.arpa
-        description: Interfone/porteiro IP (XPE-3115) — homologação
+        description: Interfone IP (XPE-3115)
         server: homelab
         container: dooria-app
         widget:
