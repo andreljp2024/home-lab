@@ -25,7 +25,7 @@
 - **Monitoramento:** `health-check.sh` inclui `cloudreve` (WARN) e checagem
   HTTP de `drive.home.arpa`.
 
-## [Corrigido] — 2026-12-08 — contagem de containers 18 → 19
+## [Corrigido] — 2026-12-10 — SSH Pubkey Auth e Roteamento MaIA
 
 - Cloudreve elevou o total para **19** (15 base + 4 DoorIA). Atualizados:
   `scripts/audit-pos-reboot.sh` (`EXPECTED_CONTAINERS` 19),
