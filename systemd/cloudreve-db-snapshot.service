@@ -1,0 +1,25 @@
+[Unit]
+Description=Snapshot consistente do SQLite do Cloudreve
+Documentation=file:///opt/docker/docs/services/cloudreve/BACKUP-RESTORE.md
+After=docker.service
+RequiresMountsFor=/var/backups
+
+[Service]
+Type=oneshot
+ExecStart=/opt/docker/scripts/cloudreve-db-snapshot.sh
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+CPUQuota=50%
+MemoryMax=256M
+ProtectSystem=strict
+ReadOnlyPaths=/opt/docker/data/cloudreve
+ReadWritePaths=/var/backups/cloudreve /opt/docker/data/monitoring/state /run /var/log/cloudreve-db-snapshot.log
+PrivateTmp=yes
+NoNewPrivileges=yes
+StandardOutput=journal
+StandardError=journal
+SuccessExitStatus=0
+
+[Install]
+WantedBy=multi-user.target

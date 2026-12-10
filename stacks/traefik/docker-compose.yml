@@ -1,0 +1,50 @@
+services:
+  traefik:
+    image: traefik:v3.7.13@sha256:24841fe2de7304c149343d877d2923b4c8800a38ba015dea9174c23b20e344a0
+    container_name: traefik
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Hardening (pendencia M3 da Etapa 26): root precisa apenas de
+    # NET_BIND_SERVICE para publicar 80/443.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      # Acesso direto por IP na LAN sem DNS (http://192.168.18.254:8082).
+      # LAN-only via DOCKER-USER; ver configs/traefik/dynamic/homelan.yml.
+      - "8082:8082/tcp"
+      # DoorIA por IP na LAN sem DNS (http://192.168.18.254:8083).
+      # LAN-only via DOCKER-USER; login próprio do DoorIA (JWT).
+      - "8083:8083/tcp"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /opt/docker/stacks/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - /opt/docker/configs/traefik/dynamic:/etc/traefik/dynamic:ro
+      - /opt/docker/static/traefik-dashboard:/etc/traefik/dashboard:ro
+      - /opt/docker/data/traefik:/etc/traefik:rw
+      - /opt/docker/certs/local:/etc/traefik/certs:ro
+      - /opt/docker/logs/traefik:/var/log/traefik:rw
+    networks:
+      - proxy
+    # Sem labels de roteador de propósito: o painel e a rota da API deste
+    # próprio container são definidos no file provider
+    # (configs/traefik/dynamic/dashboard.yml), porque precisam de regras por
+    # caminho (/api x /) com prioridades — algo que fica frágil em labels.
+    # Credencial do painel: somente o hash bcrypt em
+    # configs/traefik/dynamic/traefik-auth.htpasswd (600). O segredo em claro
+    # foi removido (Etapa 34) — não há mais secrets/traefik/traefik_pass.txt.
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  proxy:
+    external: true

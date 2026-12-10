@@ -1,0 +1,52 @@
+services:
+  lightnvr:
+    image: ghcr.io/opensensor/lightnvr@sha256:67c5e589e0d061701afd249c8be83a2726d2eb0d08ce41629e66a19d6f165cbf
+    container_name: lightnvr
+    restart: unless-stopped
+    ports:
+      - "8556:8555/udp"
+      - "8556:8555/tcp"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+    networks:
+      - proxy
+    environment:
+      TZ: "America/Fortaleza"
+      MAX_STREAMS: "16"
+      LIGHTNVR_ONVIF_NETWORK: "192.168.18.0/24"
+      SKIP_PERMISSIONS_CHECK: "true"
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/data/lightnvr/etc-lightnvr:/etc/lightnvr:rw
+      - /opt/docker/data/lightnvr/var-log:/var/log/lightnvr:rw
+      - /opt/docker/data/lightnvr/var-lib/lightnvr/data:/var/lib/lightnvr/data:rw
+      - /opt/docker/data/lightnvr/var-lib/lightnvr/data/database:/var/lib/lightnvr/data/database:rw
+      - /opt/lightnvr-recordings:/var/lib/lightnvr/data/recordings:rw
+      - /opt/docker/data/lightnvr/var-run:/var/run:rw
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.lightnvr.rule=Host(`nvr.home.arpa`)"
+      - "traefik.http.routers.lightnvr.entrypoints=websecure"
+      - "traefik.http.routers.lightnvr.tls=true"
+      - "traefik.http.routers.lightnvr.service=lightnvr"
+      - "traefik.http.services.lightnvr.loadbalancer.server.port=8080"
+      - "traefik.http.routers.lightnvr.middlewares=secure-headers@file,default-headers@file"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+networks:
+  proxy:
+    external: true

@@ -1,0 +1,27 @@
+# Redirect da raiz do Pi-hole para a UI v6 em /admin/.
+#
+# POR QUE ISTO EXISTE
+# O Pi-hole v6 serve a interface em /admin/ e responde 404 em "/" (o webroot
+# é /admin/). Para quem digita pihole.home.arpa no navegador, o 301 abaixo
+# evita o 404 e leva direto ao login. O link do Homepage já usa /admin/.
+#
+# Reversível: basta remover este arquivo (o file provider recarrega sozinho).
+# ATENÇÃO: o file provider aborta TODOS os arquivos se um só falhar no parse;
+# depois de editar, confira o log do traefik.
+
+http:
+  routers:
+    pihole-root:
+      rule: Host(`pihole.home.arpa`) && Path(`/`)
+      entryPoints: [websecure]
+      service: pihole@docker
+      priority: 110
+      tls: {}
+      middlewares: [pihole-to-admin@file]
+
+  middlewares:
+    pihole-to-admin:
+      redirectRegex:
+        regex: '^https?://pihole\.home\.arpa/$'
+        replacement: 'https://pihole.home.arpa/admin/'
+        permanent: true

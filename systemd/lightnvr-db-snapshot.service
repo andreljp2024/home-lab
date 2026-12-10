@@ -1,0 +1,24 @@
+[Unit]
+Description=Snapshot consistente do banco do LightNVR (SQLite Backup API) — Etapa 31.5
+Documentation=file:///opt/docker/docs/stages/031.5-lightnvr-db-backup.md
+After=docker.service opt-lightnvr-recordings.mount
+
+[Service]
+Type=oneshot
+ExecStart=/opt/docker/scripts/lightnvr-db-snapshot.sh
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+CPUQuota=50%
+MemoryMax=512M
+ProtectSystem=strict
+ReadOnlyPaths=/opt/docker/data/lightnvr/var-lib/lightnvr/data/database
+ReadWritePaths=/var/backups/lightnvr /opt/docker/data/monitoring/state /run /var/log/lightnvr-db-snapshot.log
+PrivateTmp=yes
+NoNewPrivileges=yes
+StandardOutput=journal
+StandardError=journal
+SuccessExitStatus=0
+
+[Install]
+WantedBy=multi-user.target

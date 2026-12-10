@@ -1,0 +1,172 @@
+# =========================================================================
+# Nasnet Panel 1.4.1 - painel RouterOS 7 (deploy read-only no homelab)
+#
+# Decisões:
+#   - Imagem oficial fixada por digest; nunca :latest.
+#   - Acesso somente pelo Traefik, com allowlist de IP (LAN + ZeroTier +
+#     rede proxy para validação local). Sem portas publicadas e sem WAN.
+#   - O Nasnet fala API RouterOS nativa apenas em 8728 sem TLS. Para manter
+#     os RBs só com API-SSL 8729, cada RB tem um proxy socat local que aceita
+#     8728 no container e abre TLS para o RB em 8729. O tráfego sem TLS fica
+#     restrito à rede Docker `nasnet-routers`; os RBs continuam sem 8728.
+#   - O painel não tem login próprio: o navegador envia as credenciais do
+#     RouterOS via Basic Auth. Use apenas o usuário `nasnet` read-only
+#     (`read,api,test`) e mantenha a UI restrita à LAN/ZeroTier.
+#   - rootfs read-only, non-root 65534, cap_drop ALL, tmpfs /tmp. Persistência
+#     apenas em /data (SQLite por RB). Sem docker.sock e sem host network.
+#   - Sem credenciais no compose: as senhas ficam em
+#     /opt/docker/secrets/nasnet/readonly.txt (600) e são digitadas na UI.
+# =========================================================================
+services:
+  nasnet-panel:
+    image: ghcr.io/nasnet-community/nasnet-panel:1.4.1@sha256:d027212d34d1e814de26a930dfac6597ebc8fe2c17a1cdd81aef1f9f5b637d31
+    container_name: nasnet-panel
+    hostname: nasnet-panel
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+
+    networks:
+      - proxy
+      - nasnet-routers
+
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/data/management/nasnet-panel:/data
+
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+
+    environment:
+      TZ: America/Fortaleza
+      PORT: "8080"
+      HTTPS_PORT: "8443"
+      ENVIRONMENT: production
+      DATABASE_DIR: /data
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.nasnet.rule: "Host(`nasnet.home.arpa`)"
+      traefik.http.routers.nasnet.entrypoints: "websecure"
+      traefik.http.routers.nasnet.tls: "true"
+      traefik.http.routers.nasnet.service: "nasnet"
+      traefik.http.services.nasnet.loadbalancer.server.port: "8080"
+      traefik.http.routers.nasnet.middlewares: "secure-headers@file,default-headers@file,nasnet-lan@docker"
+      traefik.http.middlewares.nasnet-lan.ipallowlist.sourcerange: "192.168.18.0/24,10.87.66.0/24,172.18.0.1/32"
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Proxies TCP: 8728 (Nasnet, texto) -> 8729 (RouterOS API-SSL).
+  # `verify=0` é necessário porque os RBs usam certificado autoassinado.
+  nasnet-proxy-sevila:
+    image: alpine/socat:1.8.1.3@sha256:71131702f671a88b3808a70b7330f9679cd9b9933adcafadc191508edfe55bba
+    container_name: nasnet-proxy-sevila
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    command:
+      - "TCP-LISTEN:8728,fork,reuseaddr,keepalive"
+      - "OPENSSL:192.168.18.1:8729,verify=0,keepalive,snihost=mikrodash-api"
+    networks:
+      nasnet-routers:
+        ipv4_address: 172.31.0.11
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8728"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  nasnet-proxy-anjo:
+    image: alpine/socat:1.8.1.3@sha256:71131702f671a88b3808a70b7330f9679cd9b9933adcafadc191508edfe55bba
+    container_name: nasnet-proxy-anjo
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    command:
+      - "TCP-LISTEN:8728,fork,reuseaddr,keepalive"
+      - "OPENSSL:168.181.252.86:8729,verify=0,keepalive,snihost=mikrodash-api"
+    networks:
+      nasnet-routers:
+        ipv4_address: 172.31.0.12
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8728"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  nasnet-proxy-sfo:
+    image: alpine/socat:1.8.1.3@sha256:71131702f671a88b3808a70b7330f9679cd9b9933adcafadc191508edfe55bba
+    container_name: nasnet-proxy-sfo
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    command:
+      - "TCP-LISTEN:8728,fork,reuseaddr,keepalive"
+      - "OPENSSL:10.0.18.1:8729,verify=0,keepalive,snihost=mikrodash-api"
+    networks:
+      nasnet-routers:
+        ipv4_address: 172.31.0.13
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8728"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  proxy:
+    external: true
+  nasnet-routers:
+    name: nasnet-routers
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+          gateway: 172.31.0.1

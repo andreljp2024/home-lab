@@ -1,0 +1,27 @@
+diff --git a/server.ts b/server.ts
+index 08d5aff..79f6824 100644
+--- a/server.ts
++++ b/server.ts
+@@ -2090,13 +2090,21 @@ async function startServer() {
+   // ============================================================================
+   // VITE MIDDLEWARE & FALLBACK ESTÁTICO DE PRODUÇÃO
+   // ============================================================================
+-  if (process.env.NODE_ENV !== 'production') {
++  // Home Lab: SERVE_SPA=static permite servir o build (dist/) mesmo em
++  // NODE_ENV=development (evita o Vite dev server e mantem o bootstrap leniente).
++  const useViteDevServer = process.env.NODE_ENV !== 'production' && process.env.SERVE_SPA !== 'static';
++  if (useViteDevServer) {
+     const isHmrDisabled = process.env.DISABLE_HMR === 'true';
+     const vite = await createViteServer({
+       server: {
+         middlewareMode: true,
+         hmr: isHmrDisabled ? false : undefined,
+         watch: isHmrDisabled ? null : undefined,
++        // Home Lab: permite o Hostname do proxy reverso no modo dev.
++        allowedHosts: (process.env.VITE_ALLOWED_HOSTS || 'localhost,127.0.0.1')
++          .split(',')
++          .map((h) => h.trim())
++          .filter(Boolean),
+       },
+       appType: 'spa',
+     });

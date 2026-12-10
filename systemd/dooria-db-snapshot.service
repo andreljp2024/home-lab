@@ -1,0 +1,23 @@
+[Unit]
+Description=Snapshot consistente do banco do DoorIA (pg_dump -Fc) — ADR-027
+Documentation=file:///opt/docker/stacks/dooria/GO-LIVE.md
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/docker/stacks/dooria/scripts/db-snapshot.sh
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+CPUQuota=50%
+MemoryMax=256M
+ProtectSystem=strict
+ReadWritePaths=/var/backups/dooria /opt/docker/data/monitoring/state /run /var/log/dooria-db-snapshot.log
+PrivateTmp=yes
+NoNewPrivileges=yes
+StandardOutput=journal
+StandardError=journal
+SuccessExitStatus=0
+
+[Install]
+WantedBy=multi-user.target

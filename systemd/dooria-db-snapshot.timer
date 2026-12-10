@@ -1,0 +1,14 @@
+[Unit]
+Description=Disparo diario do snapshot consistente do banco do DoorIA — ADR-027
+After=homelab-health.timer lightnvr-db-snapshot.timer
+
+[Timer]
+# 05:33 gera o snapshot ANTES do backup-restic (05:37), que o consome como
+# fonte do banco do DoorIA (a copia em voo do data dir do Postgres e excluida).
+OnCalendar=*-*-* 05:33:00
+Persistent=true
+RandomizedDelaySec=60
+Unit=dooria-db-snapshot.service
+
+[Install]
+WantedBy=timers.target

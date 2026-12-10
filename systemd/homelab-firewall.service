@@ -1,0 +1,14 @@
+[Unit]
+Description=Firewall do homelab (Etapa 16)
+Documentation=file:/opt/reports/etapa-16-hardening.txt
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/docker/scripts/firewall.sh apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

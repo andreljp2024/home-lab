@@ -1,0 +1,48 @@
+#!/bin/sh
+# Etapa 29/30 - Console local do Home Lab
+# Sobe a sessao grafica do quiosque no boot: Xorg (:0, vt1) + Fluxbox + Chromium.
+#
+# Reproduz o comando manual validado (runuser andreljp xinit .xinitrc) que esta
+# funcionando em producao desde 2026-10-06, porem como unit systemd para nao
+# depender de um helper em /tmp (o antigo /tmp/quiosque-up.sh sumia no reboot e
+# o quiosque ficava sem X).
+#
+# O fluxbox (.fluxbox/startup) reaplica o perfil de video salvo
+# (homelab-display restore) e inicia o /usr/local/bin/homelab-kiosk.
+
+set -eu
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/home/andreljp
+
+# Idempotencia: se um Xorg ja estiver ativo em :0 (ex.: sessao manual apos
+# manutencao), nao inicia um segundo; a unit apenas encerra como sucesso.
+# Padrao cobre o cmdline real ("Xorg -nolisten tcp :0 ...").
+if pgrep -f '^/usr/lib/xorg/Xorg .* :0( |$)' >/dev/null 2>&1; then
+    echo "kiosk-x11: X ja ativo em :0, nada a fazer" >&2
+    exit 0
+fi
+
+# Se um reboot terminou de forma suja, um lock/socket stale pode sobrar e o X
+# recusa subir ("Server is already active"). Remove apenas se nenhum X :0 roda.
+rm -f /tmp/.X0-lock /tmp/.X11-unix/X0
+
+# O kiosk abre nvr.home.arpa, que e resolvido pelo Pi-hole (container). No boot,
+# a rede sobe antes do Docker; se o Chromium abrir sem DNS, fica parado numa
+# pagina de erro de DNS. Espera o nome resolver (timeout 120s) antes de subir o X.
+url="${HOMELAB_KIOSK_URL:-https://kiosk.home.arpa/}"
+host=$(printf '%s' "$url" | sed -E 's#^[a-z]+://##; s#[/?].*$##')
+n=0
+while [ "$n" -lt 240 ]; do
+    if getent ahosts "$host" >/dev/null 2>&1; then
+        echo "kiosk-x11: DNS OK ($host)" >&2
+        break
+    fi
+    n=$((n + 1))
+    sleep 0.5
+done
+if [ "$n" -ge 240 ]; then
+    echo "kiosk-x11: aviso - $host ainda nao resolve; subindo mesmo assim" >&2
+fi
+
+exec runuser -u andreljp -- \
+    xinit /home/andreljp/.xinitrc -- :0 vt1 -nolisten tcp

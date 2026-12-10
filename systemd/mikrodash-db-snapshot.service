@@ -1,0 +1,25 @@
+[Unit]
+Description=Snapshot consistente do SQLite do MikroDash
+Documentation=file:///opt/docker/stacks/management/mikrodash/README.md
+After=docker.service
+RequiresMountsFor=/var/backups
+
+[Service]
+Type=oneshot
+ExecStart=/opt/docker/scripts/mikrodash-db-snapshot.sh
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
+CPUQuota=50%
+MemoryMax=256M
+ProtectSystem=strict
+ReadOnlyPaths=/opt/docker/data/management/mikrodash
+ReadWritePaths=/var/backups/mikrodash /opt/docker/data/monitoring/state /run /var/log/mikrodash-db-snapshot.log
+PrivateTmp=yes
+NoNewPrivileges=yes
+StandardOutput=journal
+StandardError=journal
+SuccessExitStatus=0
+
+[Install]
+WantedBy=multi-user.target

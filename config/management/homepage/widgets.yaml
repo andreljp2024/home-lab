@@ -1,0 +1,12 @@
+- resources:
+    label: Servidor (Host)
+    cpu: true
+    memory: true
+    uptime: true
+    disk: /
+- datetime:
+    text_size: lg
+    format:
+      dateStyle: medium
+      timeStyle: short
+      hour12: false

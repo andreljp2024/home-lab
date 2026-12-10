@@ -1,0 +1,12 @@
+#!/bin/sh
+# Etapa 29 - Console local do Home Lab
+# Sessao X minima: aplica recursos, sobe um barramento DBus de sessao
+# (necessario para o Chromium) e inicia o Fluxbox.
+# O quiosque (Chromium) e lancado por ~/.fluxbox/startup.
+
+[ -f "$HOME/.Xresources" ] && xrdb -merge "$HOME/.Xresources"
+
+export XDG_SESSION_TYPE=x11
+export XDG_CURRENT_DESKTOP=Fluxbox
+
+exec dbus-run-session -- startfluxbox

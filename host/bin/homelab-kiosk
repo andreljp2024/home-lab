@@ -1,0 +1,238 @@
+#!/bin/sh
+# Etapa 29 - Console local do Home Lab
+# Launcher do Chromium em modo quiosque apontando para a Homepage.
+#
+# Caracteristicas:
+#   - abre a Homepage (https://kiosk.home.arpa/) por padrao: painel estatico,
+#     SEM decodificacao de video, para NAO saturar a CPU do notebook
+#     (ADR-025, Etapa 35). A grade ao vivo do NVR fica disponivel via
+#     HOMELAB_KIOSK_URL (ex.: https://nvr.home.arpa/?cols=3&rows=4&controls=0);
+#   - a URL do quiosque NAO usa BasicAuth: home.home.arpa segue exigindo senha
+#     (acesso da LAN), mas kiosk.home.arpa e servido sem basicAuth e so aceita
+#     127.0.0.1 e o gateway da bridge proxy (configs/traefik/dynamic/kiosk.yml).
+#     Motivo: em --kiosk o Chromium nao consegue responder ao desafio 401 (o
+#     prompt de login nao tem onde aparecer) e a credencial guardada em
+#     Login Data e inutil, porque esta cifrada e a maquina nao tem keyring para
+#     descriptografar; o proxy inteiro ficaria cinza na TV;
+#   - usa renderizacao por software (--disable-gpu): a GPU Intel Ironlake nao
+#     inicializa o ANGLE/EGL no Chromium 154 (ver relatorio da Etapa 29);
+#   - confia no certificado autoassinado do Traefik pelo SPKI, sem desativar a
+#     verificacao de certificados de terceiros. O Chromium rejeita o curinga
+#     "*.home.arpa" (dominio de uso especial) com ERR_CERT_COMMON_NAME_INVALID;
+#   - reabre o navegador se ele cair, com backoff (nao e loop agressivo);
+#   - zera os dados de sessao ANTES de cada start: apos um desligamento sujo o
+#     Chromium grava exit_type=Crashed e, ao reabrir, RESTAURA a ultima aba
+#     (ex.: o Live View do NVR, que ficava sem imagem) em vez de abrir a URL
+#     configurada. Zerando a sessao, o kiosk sempre abre a URL pedida;
+#   - NAO precisa de credencial: a rota do quiosque nao tem BasicAuth.
+#
+# Encerrar durante manutencao:  pkill -f homelab-kiosk ; pkill chromium
+# Variavel util: HOMELAB_KIOSK_URL (sobrescreve a URL inicial).
+
+set -u
+
+URL="${HOMELAB_KIOSK_URL:-https://kiosk.home.arpa/}"
+PROFILE="${HOME:-/tmp}/.config/chromium-kiosk"
+LOG="${HOME:-/tmp}/.config/homelab-kiosk.log"
+
+mkdir -p "$PROFILE" 2>/dev/null
+
+: "${DISPLAY:=:0}"
+export DISPLAY
+
+# Idioma padrao do sistema/navegador: portugues do Brasil (quando disponivel).
+export LANG="${LANG:-pt_BR.UTF-8}"
+export LANGUAGE="${LANGUAGE:-pt_BR:pt:en}"
+
+# Ancora de confianca no certificado local (SPKI SHA-256 da chave publica).
+# Fonte publica: /usr/local/share/ca-certificates/home.arpa.crt (644).
+CA=/usr/local/share/ca-certificates/home.arpa.crt
+SPKI=""
+if [ -r "$CA" ] && command -v openssl >/dev/null 2>&1; then
+    SPKI=$(openssl x509 -in "$CA" -pubkey -noout 2>/dev/null \
+        | openssl pkey -pubin -outform der 2>/dev/null \
+        | openssl dgst -sha256 -binary 2>/dev/null \
+        | openssl base64 -A 2>/dev/null)
+fi
+CERT_FLAG=""
+[ -n "$SPKI" ] && CERT_FLAG="--ignore-certificate-errors-spki-list=$SPKI"
+
+# Posicao inicial da janela do quiosque.
+# O modo --kiosk do Chromium abre em tela cheia no monitor onde a janela nasce,
+# e ignora o monitor "primario" do X. No perfil de video "extend"
+# (homelab-display) o painel interno do notebook e o primary, entao o quiosque
+# cairia no painel em vez do monitor externo. Posicionamos a janela na saida
+# conectada NAO-primaria, descoberta via xrandr - como faz homelab-display, sem
+# fixar "HDMI-1" (os nomes de output nao sao fixos neste hardware).
+# Saida --off aparece como "connected" mas sem geometria, entao e ignorada: no
+# perfil "hdmi" (so o externo) nao ha flag e o --kiosk preenche a tela toda.
+# Sobrescreva com HOMELAB_KIOSK_WINDOW="X,Y" se precisar.
+# Recalculada a CADA start do Chromium (ver loop abaixo): o cabo do monitor
+# externo pode entrar e sair, e assim o quiosque migra sozinho para a TV no
+# instante em que ela aparece, sem precisar reiniciar o launcher na mao.
+calc_window() {
+POS_ARGS=""
+if [ -n "${HOMELAB_KIOSK_WINDOW:-}" ]; then
+    POS_ARGS="--window-position=$HOMELAB_KIOSK_WINDOW"
+elif command -v xrandr >/dev/null 2>&1; then
+    POS_ARGS=$(xrandr --query 2>/dev/null | awk '
+        /^[^ ]/ {
+            if ($2 != "connected") next
+            geo = ""
+            for (i = 1; i <= NF; i++)
+                if ($i ~ /^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$/) { geo = $i; break }
+            if (geo == "") next
+            # "primary" pode aparecer antes ou depois da geometria; procuramos o
+            # token em vez de fixar o indice do campo.
+            if (!($0 ~ / connected primary /) && ext == "") ext = geo
+            next
+        }
+        END {
+            n = split(ext, a, "+")
+            if (n == 3 && a[2] ~ /^[0-9]+$/ && a[3] ~ /^[0-9]+$/)
+                printf "--window-position=%s,%s", a[2], a[3]
+        }')
+fi
+# Sem monitor externo nao ha posicao a forcar: --window-position fica vazio e
+# o Chromium abre no monitor primario. O texto do log PRECISA ser separado da
+# flag: antes esta frase entrava no argv e o Chromium a interpretava como URL,
+# abrindo uma busca no Google no lugar do painel.
+if [ -n "$POS_ARGS" ]; then
+    WINDOW_DESC="$POS_ARGS"
+else
+    WINDOW_DESC="(tela cheia do monitor primario)"
+fi
+}
+
+# Apaga os dados de sessao (abas) do Chromium. Nesta versao (154) ficam em
+# Default/Sessions/Tabs_*; versoes antigas usavam Current/Last Session|Tabs.
+# Chamado ANTES de cada start, com o Chromium encerrado, para o kiosk nunca
+# restaurar a aba anterior (ver "Caracteristicas").
+limpar_sessao() {
+    rm -f "$PROFILE/Default/Sessions"/Tabs_* \
+          "$PROFILE/Default/Current Session" "$PROFILE/Default/Current Tabs" \
+          "$PROFILE/Default/Last Session" "$PROFILE/Default/Last Tabs" 2>/dev/null
+}
+
+calc_window
+
+# Opcoes leves/estaveis para o hardware e para o modo quiosque.
+FLAGS_BASE="
+--kiosk
+--lang=pt-BR
+--accept-lang=pt-BR,pt,en
+--disable-gpu
+--noerrdialogs
+--user-data-dir=$PROFILE
+--no-first-run
+--no-default-browser-check
+--disable-session-crashed-bubble
+--disable-infobars
+--disable-translate
+--disable-features=TranslateUI,GlobalMediaControls,MediaRouter
+--disable-background-networking
+--disable-component-update
+--disable-sync
+--password-store=basic
+--overscroll-history-navigation=0
+--check-for-update-interval=31536000
+--disk-cache-size=67108864
+--media-cache-size=134217728
+$CERT_FLAG
+"
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$1" >>"$LOG" 2>/dev/null; }
+
+# Trava de instancia unica. Varios homelab-kiosk com o mesmo --user-data-dir
+# fazem o Chromium recem-aberto delegar para o processo que ja esta rodando e
+# sair com codigo 0 em menos de 1s - foi o que produzia o reinicio em laco e a
+# troca de abas no painel (70 saidas registradas ate 2026-10-05). A trava e
+# atomica (mkdir) e se recupera de lock orfa de um processo morto na mao.
+LOCKDIR="${TMPDIR:-/tmp}/homelab-kiosk.lock"
+if ! mkdir "$LOCKDIR" 2>/dev/null; then
+    antigo=$(cat "$LOCKDIR/pid" 2>/dev/null)
+    if [ -n "$antigo" ] && kill -0 "$antigo" 2>/dev/null; then
+        log "outra instancia ativa (pid $antigo); esta saindo"
+        exit 0
+    fi
+    rm -rf "$LOCKDIR" 2>/dev/null
+    if ! mkdir "$LOCKDIR" 2>/dev/null; then
+        log "nao foi possivel obter a trava; esta saindo"
+        exit 0
+    fi
+    log "trava orfa (pid $antigo) removida; seguindo"
+fi
+printf '%s\n' "$$" > "$LOCKDIR/pid"
+trap 'rm -rf "$LOCKDIR" 2>/dev/null' EXIT
+trap 'rm -rf "$LOCKDIR" 2>/dev/null; exit 0' INT TERM HUP
+
+# Monta a flag de posicao a partir do estado atual das saidas de video.
+montar_flags() {
+    calc_window
+    if [ -n "$POS_ARGS" ]; then
+        FLAGS="$FLAGS_BASE $POS_ARGS"
+    else
+        FLAGS="$FLAGS_BASE"
+    fi
+}
+
+montar_flags
+log "kiosk iniciando (URL=$URL, janela=$WINDOW_DESC)"
+
+# No boot, o lightnvr/traefik ainda podem estar subindo quando este launcher
+# roda (autologin tty1 -> startx sobe o X junto com os containers). Sem espera,
+# o Chromium abre uma pagina em branco e a TV fica branca ate um reload manual.
+# /etc/hosts ja resolve nvr.home.arpa -> 127.0.0.1, entao esperar DNS nao basta:
+# aguardamos o HE endpoint responder (timeout, e segue mesmo assim).
+wait_http=0
+if command -v curl >/dev/null 2>&1; then
+    n=0
+    while [ "$n" -lt 360 ]; do
+        code=$(curl -sk -o /dev/null -w '%{http_code}' "$URL" 2>/dev/null)
+        if [ "${code#2}" != "$code" ]; then
+            wait_http=1
+            log "backend do quiosque respondeu (HTTP $code em ${n}s)"
+            break
+        fi
+        n=$((n + 1))
+        sleep 1
+    done
+    if [ "$wait_http" -eq 0 ]; then
+        log "aviso - URL nao respondeu HTTP 2xx em 360s ($code); abrindo mesmo assim"
+    fi
+fi
+
+fails=0
+anterior="$WINDOW_DESC"
+while :; do
+    # O cabo da TV pode ter sido (re)conectado desde o ultimo start: recalcula
+    # a posicao e so reabre o Chromium quando ela muda de fato, para nao ficar
+    # reiniciando o navegador sem necessidade.
+    start=$(date +%s)
+    limpar_sessao
+    # shellcheck disable=SC2086
+    tmp=$(mktemp)
+    chromium $FLAGS "$URL" >>"$LOG" 2>"$tmp"
+    code=$?
+    grep -vE "gcm/engine|registration_request|DEPRECATED_ENDPOINT" "$tmp" >>"$LOG"
+    rm -f "$tmp"
+    end=$(date +%s)
+    ran=$((end - start))
+
+    if [ "$ran" -lt 10 ]; then
+        fails=$((fails + 1))
+    else
+        fails=0
+    fi
+    delay=$((3 + fails * 3))
+    [ "$delay" -gt 30 ] && delay=30
+
+    log "chromium encerrou (codigo=$code, durou ${ran}s); reabrindo em ${delay}s"
+    sleep "$delay"
+
+    montar_flags
+    if [ "$WINDOW_DESC" != "$anterior" ]; then
+        log "saida de video mudou (janela: $anterior -> $WINDOW_DESC)"
+        anterior="$WINDOW_DESC"
+    fi
+done

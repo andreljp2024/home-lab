@@ -1,0 +1,14 @@
+[Unit]
+Description=Validacao pos-boot (ordem do mount do NVR vs Docker, gravacao no SSD)
+After=docker.service opt-lightnvr\x2drecordings.mount
+Wants=docker.service opt-lightnvr\x2drecordings.mount
+ConditionPathExists=/opt/scripts/postboot-validate.sh
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 120
+ExecStart=/opt/scripts/postboot-validate.sh
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,93 @@
+# =========================================================================
+# ESPHome 2026.9.1 - homelab (Etapa 15)
+#
+# Decisões de arquitetura:
+#   - Bridge, NÃO host network (§8): a etapa proíbe usar host network por
+#     conveniência. Se a descoberta mDNS falhar, o problema é registrado e
+#     investigado antes de mudar.
+#   - Sem privileged, sem host PID, sem Docker socket, sem capabilities
+#     extras. Nada disso é necessário para compilar e gerenciar firmware.
+#   - Nenhum dispositivo USB está conectado (§13): não há hardware ESP
+#     confirmado, então nenhum /dev/ttyUSB* é mapeado. Quando houver
+#     hardware real, mapear o device específico — não adicionar privileged.
+#   - Sem MQTT: a API nativa do ESPHome é a via preferida (§4/§21). MQTT
+#     não entra "só porque existe" (§22).
+# =========================================================================
+services:
+  esphome:
+    image: ghcr.io/esphome/esphome:2026.9.1
+    container_name: esphome
+    hostname: esphome
+    restart: unless-stopped
+
+    networks:
+      - proxy
+
+    volumes:
+      # Persistência em /config: projetos ESPHome, cache do PlatformIO,
+      # settings e o secrets.yaml dos futuros dispositivos.
+      #
+      # NÃO montar em /esphome: nesta imagem o pacote `esphome` é um
+      # install editável apontando para /esphome. Um bind mount ali
+      # esconde a árvore de código e o container morre com
+      # "ModuleNotFoundError: No module named 'esphome'" (§3/§11).
+      - /opt/docker/data/automation/esphome:/config
+
+    # Sem "privileged", sem "pid: host", sem socket do Docker,
+    # sem cap_add e sem device mapping.
+    # Sem "ports": o painel só é alcançável pelo Traefik, na LAN.
+    # (3232/TCP e 6052/TCP ficam internos à rede proxy.)
+
+    cap_drop:
+      - ALL
+    cap_add:
+      # necessária apenas para o ESPHome escrever no /esphome como root
+      # do container; o mais restritivo possível sem privileged
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+
+    environment:
+      TZ: America/Fortaleza
+
+    # §19 (defesa em profundidade): o painel tem autenticação PRÓPRIA,
+    # além do basicAuth do Traefik. Sem isso o Device Builder sobe com o
+    # aviso "running WITHOUT AUTHENTICATION" e qualquer container na rede
+    # proxy conseguiria gerenciar os dispositivos.
+    # A senha vem de arquivo gerado a partir do segredo do basicAuth
+    # (mesma credencial, um segredo só para guardar).
+    env_file:
+      - /opt/docker/secrets/esphome/dashboard.env
+
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.esphome.rule: "Host(`esphome.home.arpa`)"
+      traefik.http.routers.esphome.entrypoints: "websecure"
+      traefik.http.routers.esphome.tls: "true"
+      traefik.http.routers.esphome.service: "esphome"
+      traefik.http.services.esphome.loadbalancer.server.port: "6052"
+      # §19: a API administrativa do painel não tem auth própria.
+      traefik.http.routers.esphome.middlewares: "esphome-auth@file,secure-headers@file,default-headers@file"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:6052/ >/dev/null || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+
+networks:
+  proxy:
+    external: true

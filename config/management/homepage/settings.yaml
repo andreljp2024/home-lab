@@ -1,0 +1,38 @@
+title: Home Lab 🏠
+description: Painel Central de Operações
+language: pt-BR
+theme: dark
+color: slate
+headerStyle: underlined
+statusStyle: dot
+showStats: true
+useEqualHeights: true
+fullWidth: false
+cardBlur: md
+disableIndexing: true
+disableUpdateCheck: true
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: true
+  hideVisitURL: true
+layout:
+  - Visão Geral:
+      style: row
+      columns: 1
+      icon: mdi-view-dashboard
+  - Infraestrutura & Rede:
+      style: row
+      columns: 3
+      icon: mdi-server-network
+  - Armazenamento & Mídia:
+      style: row
+      columns: 2
+      icon: mdi-hard-disk
+  - Automação Residencial:
+      style: row
+      columns: 2
+      icon: mdi-home-assistant
+  - Segurança & Portaria:
+      style: row
+      columns: 2
+      icon: mdi-shield-account

@@ -1,0 +1,43 @@
+services:
+  homeassistant:
+    image: homeassistant/home-assistant:2026.9.4
+    container_name: homeassistant
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Hardening (pendencia M3 da Etapa 26): NET_RAW para ping/descoberta.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    networks:
+      - proxy
+      - automation
+    environment:
+      TZ: America/Fortaleza
+      LANG: C.UTF-8
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/config/automation/homeassistant:/config
+      - /opt/docker/data/automation/homeassistant:/data
+      - /opt/docker/backups/homeassistant:/backups
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.homeassistant.rule: Host(`ha.home.arpa`)
+      traefik.http.routers.homeassistant.entrypoints: websecure
+      traefik.http.routers.homeassistant.tls: "true"
+      traefik.http.services.homeassistant.loadbalancer.server.port: "8123"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8123/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+networks:
+  proxy:
+    external: true
+  # Rede dedicada de automacao (Etapa 14): conecta o HA ao Mosquitto
+  # sem misturar MQTT com o proxy web do Traefik.
+  automation:
+    external: true

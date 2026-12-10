@@ -1,0 +1,38 @@
+# Etapa 29 - Menu do console local do Home Lab
+# Acessivel com o botao direito na area de trabalho ou Ctrl+Alt+Espaco.
+
+[begin] (Home Lab)
+
+    [exec] (Homepage) { chromium --kiosk https://home.home.arpa/ }
+    [exec] (Uptime Kuma) { chromium --new-window https://uptime.home.arpa/ }
+    [exec] (Home Assistant) { chromium --new-window https://ha.home.arpa/ }
+    [exec] (LightNVR) { chromium --new-window https://nvr.home.arpa/ }
+    [exec] (ESPHome) { chromium --new-window https://esphome.home.arpa/ }
+    [exec] (Pi-hole) { chromium --new-window https://pihole.home.arpa/ }
+    [exec] (Traefik) { chromium --new-window https://traefik.homelab.local/dashboard/ }
+
+    [separator]
+
+    [submenu] (Tela)
+        [exec] (Normal (0)) { /usr/local/bin/homelab-display-normal }
+        [exec] (Invertida (180)) { /usr/local/bin/homelab-display-180 }
+        [exec] (90) { /usr/local/bin/homelab-display-90 }
+        [exec] (270) { /usr/local/bin/homelab-display-270 }
+        [separator]
+        [exec] (Somente notebook) { /usr/local/bin/homelab-display-notebook }
+        [exec] (Somente HDMI) { /usr/local/bin/homelab-display-hdmi }
+        [exec] (Estender (HDMI)) { /usr/local/bin/homelab-display-extend }
+        [exec] (Espelhar (HDMI)) { /usr/local/bin/homelab-display-mirror }
+    [end]
+
+    [separator]
+
+    [exec] (Terminal) { xterm -fa Monospace -fs 12 }
+
+    [separator]
+
+    [exec] (Reiniciar quiosque) { pkill -x -f "/bin/sh /usr/local/bin/homelab-kiosk" ; pkill -x chromium ; sleep 1 ; nohup /usr/local/bin/homelab-kiosk >/dev/null 2>&1 & }
+    [restart] (Reiniciar Fluxbox)
+    [exit] (Encerrar sessao)
+
+[end]

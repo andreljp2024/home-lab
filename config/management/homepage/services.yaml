@@ -1,0 +1,95 @@
+- Visão Geral:
+    - Home Server:
+        icon: homepage.png
+        href: https://home.home.arpa
+        description: Este painel central
+        server: homelab
+        container: homepage
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        href: https://uptime.home.arpa
+        description: Status de disponibilidade
+        server: homelab
+        container: uptime-kuma
+        widget:
+          type: uptimekuma
+          url: http://uptime-kuma:3001
+          slug: homelab
+
+- Infraestrutura & Rede:
+    - Traefik:
+        icon: traefik.png
+        href: https://traefik.homelab.local/
+        description: Proxy reverso & TLS
+        server: homelab
+        container: traefik
+    - Pi-hole:
+        icon: pi-hole.png
+        href: https://pihole.home.arpa/admin/
+        description: DNS & bloqueio de ads
+        server: homelab
+        container: pihole
+    - MikroDash:
+        icon: mdi-router-network
+        href: https://mikrodash.home.arpa
+        description: Gestão RouterOS 7
+        server: homelab
+        container: mikrodash
+        widget:
+          type: customapi
+          url: http://mikrodash:3081/healthz
+          refreshInterval: 30000
+          mappings:
+            - field: ok
+              label: Online
+    - Nasnet Panel:
+        icon: mdi-router-wireless
+        href: https://nasnet.home.arpa
+        description: Consulta RBs (Read-Only)
+        server: homelab
+        container: nasnet-panel
+
+- Armazenamento & Mídia:
+    - Cloudreve:
+        icon: mdi-cloud-upload
+        href: https://drive.home.arpa
+        description: Nuvem pessoal de arquivos
+        server: homelab
+        container: cloudreve
+    - LightNVR:
+        icon: mdi-cctv
+        href: https://nvr.home.arpa/
+        description: CFTV — Gravação de câmeras
+        server: homelab
+        container: lightnvr
+
+- Automação Residencial:
+    - Home Assistant:
+        icon: home-assistant.png
+        href: https://ha.home.arpa
+        description: Central de automação
+        server: homelab
+        container: homeassistant
+    - ESPHome:
+        icon: esphome.png
+        href: https://esphome.home.arpa
+        description: Firmware de sensores
+        server: homelab
+        container: esphome
+
+- Segurança & Portaria:
+    - DoorIA:
+        icon: mdi-doorbell-video
+        href: https://portaria.home.arpa
+        description: Interfone IP (XPE-3115)
+        server: homelab
+        container: dooria-app
+        widget:
+          type: customapi
+          url: http://dooria-app:3000/api/v1/health
+          refreshInterval: 15000
+          mappings:
+            - field: status
+              label: Status
+            - field: database
+              label: DB

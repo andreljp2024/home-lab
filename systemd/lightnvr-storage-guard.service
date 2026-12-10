@@ -1,0 +1,14 @@
+[Unit]
+Description=Guarda de armazenamento do LightNVR (evita gravacao no SSD)
+Documentation=file:/opt/reports/etapa-23-lightnvr-consolidacao.txt
+After=docker.service network-online.target opt-lightnvr\x2drecordings.mount
+Wants=docker.service opt-lightnvr\x2drecordings.mount
+
+[Service]
+Type=oneshot
+ExecStart=/opt/scripts/lightnvr-storage-guard.sh
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

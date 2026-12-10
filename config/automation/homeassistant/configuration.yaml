@@ -1,0 +1,24 @@
+# Necessario para funcionar atras de um reverse proxy (Traefik).
+# Sem use_x_forwarded_for, o HA responde HTTP 400 a qualquer requisicao
+# que chegue com header X-Forwarded-For.
+#
+# ATENCAO: nesta versao (2026.9.4) o schema aceita apenas
+# use_x_forwarded_for + trusted_proxies. Nao adicionar
+# use_x_forwarded_proto: ele nao existe mais e faz o schema falhar,
+# descartando TODO o bloco http silenciosamente.
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - 172.18.0.0/16
+    - 127.0.0.1
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml

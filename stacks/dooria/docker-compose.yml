@@ -1,0 +1,200 @@
+# ==============================================================================
+# DoorIA (Enlace-DoorIA) no Home Lab - stack isolada
+#
+# Decisoes de arquitetura (auditoria dooria-01-auditoria-fase1-3.md):
+#   - NAO usa network_mode: host (AGENTS.md / dooria01.txt §7). Asterisk e
+#     go2rtc rodam em rede bridge `dooria-net`, expondo so o necessario.
+#   - Painel web exposto apenas via Traefik (rede proxy), nunca com `ports`.
+#   - Segredos somente em /opt/docker/secrets/dooria/app.env (fora do Git);
+#     pjsip.conf/manager.conf sao gerados em runtime (nada versionado).
+#   - Imagens fixadas por digest.
+#   - Persistencia isolada em /opt/docker/data/dooria (+ volume do Postgres).
+#   - Limites de memoria/CPU para proteger o host (hardware modesto).
+#
+# Perfil atual: HOMOLOGACAO (NODE_ENV=development, HARDWARE_MODE=simulated).
+# ==============================================================================
+name: dooria
+
+services:
+  dooria-postgres:
+    image: postgres:16-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+    container_name: dooria-postgres
+    hostname: dooria-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      # Necessarios ao entrypoint oficial do Postgres (chown/gosu na init/start)
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /run/postgresql:size=16m
+      - /tmp:size=32m
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-dooria_db}"
+      POSTGRES_USER: "${POSTGRES_USER:-dooria}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?obrigatorio}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - /opt/docker/data/dooria/postgres:/var/lib/postgresql/data
+      - /opt/dooria/src/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dooria} -d ${POSTGRES_DB:-dooria_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    networks:
+      - dooria-net
+
+  dooria-app:
+    build:
+      context: /opt/dooria
+      dockerfile: Dockerfile
+    image: dooria-app:homolog
+    container_name: dooria-app
+    hostname: dooria-app
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    user: "1000:1000"
+    tmpfs:
+      - /tmp:size=64m
+    depends_on:
+      dooria-postgres:
+        condition: service_healthy
+    env_file:
+      - /opt/docker/secrets/dooria/app.env
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - dooria-net
+      - proxy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3000/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "proxy"
+      traefik.http.routers.dooria.rule: "Host(`portaria.home.arpa`)"
+      traefik.http.routers.dooria.entrypoints: "websecure"
+      traefik.http.routers.dooria.tls: "true"
+      traefik.http.routers.dooria.service: "dooria"
+      traefik.http.services.dooria.loadbalancer.server.port: "3000"
+      traefik.http.routers.dooria.middlewares: "secure-headers@file,default-headers@file"
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+
+  dooria-asterisk:
+    image: andrius/asterisk:20-alpine@sha256:6a016b132caf4c7c4ece59b8e6a6b0fc5564e0a3ebc7a86ea0564be06eab878a
+    container_name: dooria-asterisk
+    hostname: dooria-asterisk
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Processo Asterisk roda como uid 1000 (asterisk) e o rootfs e read-only.
+    # Escritas vao para os volumes (/etc/asterisk, /var/log, /var/spool) ou
+    # tmpfs (/run/asterisk, /var/cache/asterisk, /tmp). O astdb fica em
+    # /var/spool/asterisk (ver asterisk.conf gerado pelo entrypoint).
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /run/asterisk:uid=1000,gid=1000,mode=755
+      - /var/cache/asterisk:uid=1000,gid=1000,mode=755
+      - /tmp:uid=1000,gid=1000,mode=1777
+    entrypoint: ["/bin/sh", "/opt/dooria/asterisk-entrypoint.sh"]
+    env_file:
+      - /opt/docker/secrets/dooria/app.env
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /opt/docker/stacks/dooria/config/asterisk/asterisk-entrypoint.sh:/opt/dooria/asterisk-entrypoint.sh:ro
+      - /opt/docker/stacks/dooria/config/asterisk/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - /opt/docker/stacks/dooria/config/asterisk/features.conf:/etc/asterisk/features.conf:ro
+      - /opt/docker/stacks/dooria/config/asterisk/rtp.conf:/etc/asterisk/rtp.conf:ro
+      - /opt/docker/stacks/dooria/config/asterisk/http.conf:/etc/asterisk/http.conf:ro
+      - /opt/docker/stacks/dooria/config/asterisk/healthcheck.sh:/etc/asterisk/healthcheck.sh:ro
+      # Saudação da URA MaIA (placeholder tonal; substituir por gravação real)
+      - /opt/docker/stacks/dooria/config/asterisk/sounds/custom:/var/lib/asterisk/sounds/custom:ro
+    ports:
+      # SIP (registro do totem XPE) - exposto na LAN
+      - "5060:5060/udp"
+      # Faixa RTP de audio (ver rtp.conf)
+      - "10000-10100:10000-10100/udp"
+      # WSS para ramais WebRTC (opcional)
+      - "8089:8089/tcp"
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/etc/asterisk/healthcheck.sh"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 256
+    networks:
+      - dooria-net
+
+  dooria-go2rtc:
+    image: alexxit/go2rtc:1.9.4@sha256:61b8f04efe0f9025739ce0e5e5a5e0748b64c1e4bdb5ae707e9d0966150175e7
+    container_name: dooria-go2rtc
+    hostname: dooria-go2rtc
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    user: "65534:65534"
+    tmpfs:
+      - /tmp:size=32m
+    env_file:
+      - /opt/docker/secrets/dooria/app.env
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      # Runtime gerado por scripts/gen-go2rtc-config.sh a partir de app.env
+      # (contem credenciais RTSP; fora do Git). O template rastreado esta em
+      # config/go2rtc/go2rtc.yaml. Rode o gerador ANTES do `up`.
+      - /opt/docker/secrets/dooria/go2rtc.yaml:/config/go2rtc.yaml:ro
+    ports:
+      # WebRTC media para o navegador na LAN (API 1984 fica interna)
+      - "8555:8555/tcp"
+      - "8555:8555/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:1984/api/streams | grep -q '\"producers\"'"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    networks:
+      - dooria-net
+
+networks:
+  dooria-net:
+    name: dooria-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+  proxy:
+    external: true

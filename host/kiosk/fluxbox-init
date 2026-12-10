@@ -1,0 +1,11 @@
+session.configVersion: 13
+session.styleFile: /usr/share/fluxbox/styles/zimek_darkblue
+session.menuFile: /home/andreljp/.fluxbox/menu
+session.keyFile: /home/andreljp/.fluxbox/keys
+session.screen0.workspaces: 1
+session.screen0.workspaceNames: Console
+session.screen0.toolbar.visible: false
+session.screen0.toolbar.autoHide: true
+session.screen0.rootCommand: xsetroot -solid #0f141a
+session.screen0.focusModel: ClickToFocus
+session.screen0.autoRaise: false

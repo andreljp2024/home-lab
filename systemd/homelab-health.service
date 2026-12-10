@@ -1,0 +1,11 @@
+[Unit]
+Description=Monitoramento + motor de alertas do Home Server (Etapas 18/20)
+Documentation=file:/opt/docker/monitoring/README.md
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/docker/monitoring/alert-engine.sh
+Nice=10
+IOSchedulingClass=idle

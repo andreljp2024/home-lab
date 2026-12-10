@@ -1,0 +1,13 @@
+[Unit]
+Description=Disparo diario do snapshot do SQLite do MikroDash
+After=homelab-health.timer
+
+[Timer]
+# 05:29 LightNVR, 05:31 MikroDash, 05:33 DoorIA, 05:37 restic.
+OnCalendar=*-*-* 05:31:00
+Persistent=true
+RandomizedDelaySec=60
+Unit=mikrodash-db-snapshot.service
+
+[Install]
+WantedBy=timers.target
