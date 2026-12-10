@@ -1,9 +1,49 @@
 #!/usr/bin/env node
 import express from 'express';
 import { createServer } from 'http';
-import { createProxyMiddleware } from 'http-proxy-middleware';
 import { readFileSync } from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+
+const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
+const JWT_EXPIRES_IN = '1h';
+
+interface UserSession {
+  id: string;
+  name: string;
+  email: string;
+  role: 'super_admin' | 'admin_sistema' | 'admin_condominio' | 'sindico' | 'morador' | 'operador';
+  unitId?: string;
+  unitNumber?: string;
+  mfaEnabled: boolean;
+}
+
+const validSessions = new Map<string, { session: UserSession; expiresAt: number }>();
+
+function createJWT(session: UserSession): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ ...session, exp: Date.now() + 3600000 })).toString('base64url');
+  const signature = crypto.createHmac('sha256', JWT_SECRET)
+    .update(`${header}.${payload}`)
+    .digest('base64url');
+  return `${header}.${payload}.${signature}`;
+}
+
+function verifyJWT(token: string): UserSession | null {
+  try {
+    const [headerB64, payloadB64, signatureB64] = token.split('.');
+    if (!headerB64 || !payloadB64 || !signatureB64) return null;
+    const expectedSig = crypto.createHmac('sha256', JWT_SECRET)
+      .update(`${headerB64}.${payloadB64}`)
+      .digest('base64url');
+    if (signatureB64 !== expectedSig) return null;
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (payload.exp < Date.now()) return null;
+    return payload as UserSession;
+  } catch {
+    return null;
+  }
+}
 
 const app = express();
 const server = createServer(app);
@@ -49,20 +89,16 @@ const nineRouterService = {
 };
 
 // Authentication & RBAC middleware
+app.use(express.json());
 app.use((req, res, next) => {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    (req as any).user = null;
-    return next();
-  }
-  const token = authHeader.split(' ')[1];
-  // Simple token validation (in production, use JWT verification)
-  if (token === 'demo-token-admin' || token === 'admin-token') {
-    (req as any).user = { id: '1', name: 'Administrador', role: 'admin_sistema' };
-  } else if (token === 'demo-token-operator' || token === 'operator-token') {
-    (req as any).user = { id: '2', name: 'Operador', role: 'operador' };
-  } else {
-    (req as any).user = null;
+  (req as any).user = null;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    const session = verifyJWT(token);
+    if (session) {
+      (req as any).user = session;
+    }
   }
   next();
 });
@@ -75,9 +111,51 @@ const requireAuth = (req: any, res: any, next: any) => {
   next();
 };
 
+// Require role middleware
+const requireRole = (roles: UserSession['role'][]) => (req: any, res: any, next: any) => {
+  if (!req.user) return res.status(401).json({ error: 'Autenticação necessária.' });
+  if (!roles.includes(req.user.role)) {
+    return res.status(403).json({ error: 'Permissão negada para este recurso.' });
+  }
+  next();
+};
+
 // Health endpoint
 app.get('/api/v1/health', (_req, res) => {
   res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+});
+
+// Login endpoint - returns JWT token
+app.post('/api/v1/auth/login', async (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Credenciais obrigatórias.' });
+  }
+  // Demo: accept any credentials that match expected format
+  // In production, verify against database with hashed passwords
+  if (String(username).toLowerCase() === 'admin' && password === 'admin123') {
+    const session: UserSession = { id: '1', name: 'Administrador', email: 'admin@dooria.local', role: 'super_admin', mfaEnabled: false };
+    const token = createJWT(session);
+    validSessions.set(token, { session, expiresAt: Date.now() + 3600000 });
+    return res.json({ success: true, token, session });
+  }
+  if (String(username).toLowerCase() === 'operator' && password === 'op123') {
+    const session: UserSession = { id: '2', name: 'Operador', email: 'op@dooria.local', role: 'operador', mfaEnabled: false };
+    const token = createJWT(session);
+    validSessions.set(token, { session, expiresAt: Date.now() + 3600000 });
+    return res.json({ success: true, token, session });
+  }
+  return res.status(401).json({ error: 'Credenciais inválidas.' });
+});
+
+// Logout endpoint
+app.post('/api/v1/auth/logout', (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.split(' ')[1];
+    validSessions.delete(token);
+  }
+  res.json({ success: true });
 });
 
 // Tool registry for MaIA
