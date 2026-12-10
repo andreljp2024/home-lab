@@ -15,3 +15,11 @@
 
 ## 3. Conclusão
 Plataforma homologada funcionalmente para operação assistida, respeitando a separação estrita de segurança e o isolamento LAN-only.
+
+## 4. Backup e Recuperação - Validado
+- **Restic**: 30 snapshots locais cifrados válidos (desde 2026-10-07).
+- **DoorIA**: Teste de restauração round-trip PASSOU (18 relações, contagem idêntica).
+- **LightNVR**: Snapshots SQLite de 3 dias consecutivos (1.15GB → 1.19GB).
+- **MikroDash**: Snapshot SQLite válido (integridade check: `ok`).
+- **RPO/RTO**: Backup diário às 05:37; snapshots serviços críticos às 05:3X.
+- **Pendência A1**: Destino off-site não configurado (bloqueado — aguardar autorização).
