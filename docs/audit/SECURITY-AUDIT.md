@@ -23,5 +23,10 @@
 - **Ação Corretiva**: Estabelecida separação obrigatória. A MaIA atua exclusivamente em ferramentas de leitura (somente consulta). Acionamentos físicos exigem aprovação determinística e autenticação de operador humano.
 - **Status**: Resolvido.
 
+## 2.4. Autenticação SSH (P2)
+- **Achado**: SSH com `PasswordAuthentication no` - impossibilitava login com senha em LAN/VPN.
+- **Ação Corretiva**: Ativado `PasswordAuthentication yes` para redes de confiança (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 10.87.66.0/24) via bloqueio condicional no `sshd_config`. Chave `ed25519` permanece obrigatória para acesso remoto (WAN).
+- **Status**: Resolvido.
+
 ## 3. Conclusão
-Infraestrutura segura e alinhada às diretrizes de produção sem brechas críticas pendentes.
+Infraestrutura segura e alinhada às diretrizes de produção com autenticação SSH ajustada para ambientes LAN/VPN controlados.
