@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc --esModuleInterop server.ts",
     "start": "node server.js",
-    "dev": "ts-node server.ts"
+    "dev": "ts-node server.ts",
+    "test": "node --test"
   },
   "dependencies": {
     "express": "^4.18.2",
