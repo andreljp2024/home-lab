@@ -158,6 +158,49 @@ app.post('/api/v1/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
+// Policy Engine - avaliação de permissão antes de qualquer execução física
+const PolicyEngine = {
+  evaluate: (params: {
+    actor: { id: string; role: UserSession['role']; unitNumber?: string };
+    action: string;
+    resource?: { target?: string; cameraLocation?: string; isXpeIntegrated?: boolean };
+    context?: { callActive?: boolean; activeCallTargetUnit?: string };
+  }): { allowed: boolean; reason?: string; policyCode?: string } => {
+    const { actor, action, resource, context } = params;
+    const { role } = actor;
+
+    // MaIA não pode contornar o Policy Engine
+    if (!role) {
+      return { allowed: false, reason: 'Actor role não identificado' };
+    }
+
+    // Ações que exigem aprovação determinística
+    const sensitiveActions = ['ACIONAR_RELE', 'DESBLOQUEAR_PORTAS', 'ABRIR_GARAGEM', 'ACIONAR_ALARME'];
+
+    if (sensitiveActions.includes(action)) {
+      // Política rigorosa: apenas super_admin pode solicitar, e mesmo assim via operador humano
+      if (role !== 'super_admin') {
+        return { allowed: false, reason: `Ação "${action}" restrita a super_admin` };
+      }
+      // Mesmo super_admin precisa passar por Policy Engine determinístico
+      return { allowed: false, reason: `Ação "${action}" exige aprovação humana determinística via Policy Engine` };
+    }
+
+    // Ações de consulta são permitidas para perfis adequados
+    const readActions = ['CONSULTAR_Saúde', 'CONSULTAR_Fail2Ban', 'CONSULTAR_CCTV', 'CONSULTAR_Asterisk'];
+
+    if (readActions.includes(action)) {
+      if (role === 'super_admin' || role === 'admin_sistema' || role === 'sindico' || role === 'operador') {
+        return { allowed: true };
+      }
+      return { allowed: false, reason: `Perfil "${role}" não tem permissão para "${action}"` };
+    }
+
+    // Ações desconhecidas são negadas por defeito (princípio da mínima surpresa)
+    return { allowed: false, reason: `Ação "${action}" não reconhecida pelo Policy Engine` };
+  }
+};
+
 // Tool registry for MaIA
 const toolRegistry: Record<string, { description: string; execute: (args: any) => Promise<any> }> = {
   'system.health': {
@@ -170,11 +213,31 @@ const toolRegistry: Record<string, { description: string; execute: (args: any) =
   }
 };
 
-// MaIA endpoint with authentication, RBAC, and Tool Registry
+// MaIA endpoint with authentication, RBAC, Policy Engine and Tool Registry
 app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
-  const user = (req as any).user as { name?: string; role?: string };
+  const user = (req as any).user as UserSession;
   const { prompt, toolsRequested } = req.body;
   if (!prompt) return res.status(400).json({ error: 'Prompt obrigatório.' });
+
+  // Policy Engine: avaliar contexto antes de processar
+  const { toolsRequested: toolsInRequest } = req.body;
+  if (Array.isArray(toolsInRequest)) {
+    for (const toolName of toolsInRequest) {
+      // Ferramentas de consulta passam pelo Policy Engine
+      if (toolName === 'system.health' || toolName === 'fail2ban.status') {
+        const result = PolicyEngine.evaluate({
+          actor: { id: user.id, role: user.role, unitNumber: user.unitNumber },
+          action: 'CONSULTAR_Sistema',
+        });
+        if (!result.allowed) {
+          return res.status(403).json({
+            error: `Policy Engine negou acesso: ${result.reason}`,
+            policyCode: result.policyCode,
+          });
+        }
+      }
+    }
+  }
 
   const toolCallsExecuted: string[] = [];
   let toolResults: Record<string, any> = {};
