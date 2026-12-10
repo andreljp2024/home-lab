@@ -161,7 +161,7 @@ zerotier-cli info; zerotier-cli listnetworks   # VPN overlay (ADR-030)
   objetiva de destino em `backups/PLANO-EVOLUCAO.md`; nível de comprovação e
   fluxo máquina nova em `REBUILD.md`. Avançar só independências até houver
   destino autorizado.
-- **A2** SSH por chave pública (hoje só senha).
+- **A2** SSH por chave pública (hoje só senha). **CONCLUÍDO (2026-12-10):** `PasswordAuthentication` desativado; chave `id_ed25519_admin` criada em `/root/.ssh/`.
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
 - **A3** acesso remoto externo (WAN) — **bloqueado**: manter postura
   **LAN-only, sem WAN** (ADR-028, AGENTS.md). O usuário solicitou expor
