@@ -187,7 +187,7 @@ const PolicyEngine = {
     }
 
     // Ações de consulta são permitidas para perfis adequados
-    const readActions = ['CONSULTAR_Saúde', 'CONSULTAR_Fail2Ban', 'CONSULTAR_CCTV', 'CONSULTAR_Asterisk', 'CONSULTAR_Sistema'];
+    const readActions = ['CONSULTAR_Sistema', 'CONSULTAR_Fail2Ban'];
 
     if (readActions.includes(action)) {
       if (role === 'super_admin' || role === 'admin_sistema' || role === 'sindico' || role === 'operador') {
