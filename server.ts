@@ -48,8 +48,35 @@ const nineRouterService = {
   }
 };
 
-// MaIA endpoint
-app.post('/api/v1/ai/maia', async (req, res) => {
+// Authentication & RBAC middleware
+app.use((req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    (req as any).user = null;
+    return next();
+  }
+  const token = authHeader.split(' ')[1];
+  // Simple token validation (in production, use JWT verification)
+  if (token === 'demo-token-admin' || token === 'admin-token') {
+    (req as any).user = { id: '1', name: 'Administrador', role: 'admin_sistema' };
+  } else if (token === 'demo-token-operator' || token === 'operator-token') {
+    (req as any).user = { id: '2', name: 'Operador', role: 'operador' };
+  } else {
+    (req as any).user = null;
+  }
+  next();
+});
+
+// Require auth middleware
+const requireAuth = (req: any, res: any, next: any) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Autenticação necessária (Bearer token inválido ou ausente).' });
+  }
+  next();
+};
+
+// MaIA endpoint with authentication and RBAC
+app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
   const user = (req as any).user as { name?: string; role?: string };
   const { prompt } = req.body;
   if (!prompt) return res.status(400).json({ error: 'Prompt obrigatório.' });
