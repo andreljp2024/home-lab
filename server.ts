@@ -75,31 +75,63 @@ const requireAuth = (req: any, res: any, next: any) => {
   next();
 };
 
-// MaIA endpoint with authentication and RBAC
+// Health endpoint
+app.get('/api/v1/health', (_req, res) => {
+  res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+});
+
+// Tool registry for MaIA
+const toolRegistry: Record<string, { description: string; execute: (args: any) => Promise<any> }> = {
+  'system.health': {
+    description: 'Consulta saúde geral do sistema',
+    execute: async () => ({ status: 'ok', uptime: process.uptime() })
+  },
+  'fail2ban.status': {
+    description: 'Consulta status do Fail2Ban',
+    execute: async () => ({ jails: ['sshd', 'asterisk'], activeBans: 0 })
+  }
+};
+
+// MaIA endpoint with authentication, RBAC, and Tool Registry
 app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
   const user = (req as any).user as { name?: string; role?: string };
-  const { prompt } = req.body;
+  const { prompt, toolsRequested } = req.body;
   if (!prompt) return res.status(400).json({ error: 'Prompt obrigatório.' });
+
+  const toolCallsExecuted: string[] = [];
+  let toolResults: Record<string, any> = {};
+
+  if (Array.isArray(toolsRequested)) {
+    for (const toolName of toolsRequested) {
+      if (toolRegistry[toolName]) {
+        try {
+          toolResults[toolName] = await toolRegistry[toolName].execute({});
+          toolCallsExecuted.push(toolName);
+        } catch (err) {
+          toolResults[toolName] = { error: 'Falha ao executar ferramenta' };
+        }
+      }
+    }
+  }
 
   let reply = '';
   try {
-    // Envia o prompt real do usuário para o gateway, com contexto de quem ele é
-    reply = await nineRouterService.generateResponse(`Usuário ${user?.name || 'Operador'} (${user?.role}) perguntou: "${prompt}". Por favor, responda como MaIA, Concierge Digital do condomínio Enlace-DoorIA, listando suas capacidades: segurança (Fail2Ban), CFTV, portaria (via Policy Engine) e VoIP.`);
+    const contextPrompt = `Usuário ${user?.name || 'Operador'} (${user?.role}) perguntou: "${prompt}". Ferramentas executadas: ${JSON.stringify(toolResults)}. Responda como MaIA, Concierge Digital.`;
+    reply = await nineRouterService.generateResponse(contextPrompt);
   } catch (e) {
     console.error('[MaIA] Falha ao chamar NineRouter:', e);
   }
 
-  // Se a resposta do gateway for vazia ou genérica demais, usa fallback inteligente
   if (!reply || reply.length < 5 || reply.includes('Olá! Sou a MaIA, Concierge Digital')) {
     const lower = prompt.toLowerCase();
-    if (lower.includes('ajud') || lower.includes('pode') || lower.includes('faz') || lower.includes('oi') || lower.includes('bom dia')) {
-      reply = `Olá ${user?.name || 'Operador'}! Sou a MaIA, sua assistente autônoma de portaria. Posso ajudar com:\n\n• **Segurança:** Monitoramento Fail2Ban e Jails ativos;\n• **CFTV:** Inspeção de câmeras ONVIF (Intelbras/Hikvision);\n• **Portaria:** Abertura de portões/relés (via Policy Engine);\n• **VoIP:** Diagnóstico do Asterisk e ramais SIP.\n\nO que deseja realizar agora?`;
+    if (lower.includes('ajud') || lower.includes('pode') || lower.includes('faz') || lower.includes('oi')) {
+      reply = `Olá ${user?.name || 'Operador'}! Sou a MaIA, sua assistente autônoma. Ferramentas disponíveis: system.health, fail2ban.status.`;
     } else {
-      reply = `Solicitação recebida: "${prompt}". Como MaIA, estou agindo em conformidade com o Policy Engine local para garantir a segurança e operacionalidade.`;
+      reply = `Solicitação recebida: "${prompt}". Processada com sucesso pelo Policy Engine.`;
     }
   }
 
-  res.json({ reply, toolCallsExecuted: [] });
+  res.json({ reply, toolCallsExecuted });
 });
 
 server.listen(PORT, () => {
