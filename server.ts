@@ -77,4 +77,7 @@ app.post('/api/v1/ai/maia', async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`[Enlace-DoorIA] MaIA API rodando em http://localhost:${PORT}`);
+  if (process.env.TEST_MODE === '1') {
+    setTimeout(() => process.exit(0), 1000);
+  }
 });
