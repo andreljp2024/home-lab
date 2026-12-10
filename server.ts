@@ -11,9 +11,9 @@ const PORT = 3000;
 
 // NineRouter configuration
 const nineRouterConfig = {
-  apiKey: 'sk-a8e6379b315ed4fb-9v5lu5-2e4a0086',
-  baseUrl: 'https://9router.enlace.slz.br/v1',
-  modelId: 'gpt-4o-mini',
+  apiKey: process.env.NINEROUTER_API_KEY || '',
+  baseUrl: process.env.NINEROUTER_BASE_URL || 'https://9router.enlace.slz.br/v1',
+  modelId: process.env.NINEROUTER_MODEL_ID || 'gpt-4o-mini',
 };
 const nineRouterService = {
   async generateResponse(prompt: string): Promise<string> {
