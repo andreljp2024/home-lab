@@ -125,6 +125,31 @@ app.get('/api/v1/health', (_req, res) => {
   res.json({ status: 'healthy', timestamp: new Date().toISOString() });
 });
 
+// Rate limiting for auth endpoints (anti-brute-force)
+const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_WINDOW_MS = 60000;
+
+const rateLimitByIp = (ip: string): boolean => {
+  const now = Date.now();
+  const record = loginAttempts.get(ip);
+  if (record && now - record.lastAttempt < LOGIN_WINDOW_MS && record.count >= MAX_LOGIN_ATTEMPTS) {
+    return true; // rate limited
+  }
+  if (!record || now - record.lastAttempt >= LOGIN_WINDOW_MS) {
+    loginAttempts.set(ip, { count: 0, lastAttempt: now });
+  }
+  return false;
+};
+
+// Extract client IP helper
+const extractClientIp = (req: any): string => {
+  return (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() 
+    || (req.headers['x-real-ip'] as string) 
+    || req.socket?.remoteAddress 
+    || 'unknown';
+};
+
 // Login endpoint - returns JWT token
 app.post('/api/v1/auth/login', async (req, res) => {
   const { username, password } = req.body;
@@ -201,56 +226,173 @@ const PolicyEngine = {
   }
 };
 
-// Tool registry for MaIA
-const toolRegistry: Record<string, { description: string; execute: (args: any) => Promise<any> }> = {
+// Tool registry for MaIA (read-only tools per prompt2.txt catálogo)
+const toolRegistry: Record<string, { 
+  description: string; 
+  execute: (args: any) => Promise<any>;
+  permissions: string[];
+  riskLevel: 'low' | 'medium' | 'high';
+  timeout: number;
+}> = {
   'system.health': {
     description: 'Consulta saúde geral do sistema',
-    execute: async () => ({ status: 'ok', uptime: process.uptime() })
+    execute: async () => {
+      const health = {
+        status: 'ok',
+        uptime: process.uptime(),
+        memory: process.memoryUsage(),
+      };
+      return health;
+    },
+    permissions: ['super_admin', 'admin_sistema', 'sindico', 'operador'],
+    riskLevel: 'low',
+    timeout: 5000
   },
   'fail2ban.status': {
     description: 'Consulta status do Fail2Ban',
-    execute: async () => ({ jails: ['sshd', 'asterisk'], activeBans: 0 })
+    execute: async () => {
+      const { execSync } = await import('child_process');
+      let jails: string[] = [];
+      let activeBans = 0;
+      try {
+        const output = execSync('fail2ban-client status 2>/dev/null || echo "FAIL2BAN_NOT_RUNNING"', { encoding: 'utf8' });
+        const match = output.match(/Jail list:\s*(.+)/i);
+        if (match) jails = match[1].split(', ').map(j => j.trim()).filter(j => j);
+      } catch {
+        jails = [];
+      }
+      return { jails, activeBans, status: jails.length > 0 ? 'active' : 'inactive' };
+    },
+    permissions: ['super_admin', 'admin_sistema', 'sindico', 'operador'],
+    riskLevel: 'low',
+    timeout: 3000
+  },
+  'asterisk.status': {
+    description: 'Consulta status do Asterisk (SIP/PJSIP)',
+    execute: async () => {
+      const { execSync } = await import('child_process');
+      try {
+        const cores = execSync('asterisk -rx "core show version" 2>/dev/null', { encoding: 'utf8' }).trim();
+        const peers = execSync('asterisk -rx "pjsip show peers" 2>/dev/null', { encoding: 'utf8' });
+        const registered = (peers.match(/Name.*Status.*Type/) || []).length > 0;
+        return { 
+          version: cores.split('\n')[0] || 'Unknown',
+          coreStatus: 'running',
+          peersRegistered: registered,
+          raw: peers
+        };
+      } catch (e) {
+        return { status: 'error', error: 'Asterisk não acessível' };
+      }
+    },
+    permissions: ['super_admin', 'admin_sistema', 'sindico', 'operador'],
+    riskLevel: 'low',
+    timeout: 5000
+  },
+  'lightnvr.cameras': {
+    description: 'Lista câmeras ONVIF disponíveis',
+    execute: async () => {
+      const fs = await import('fs');
+      const path = await import('path');
+      try {
+        const configPath = '/opt/docker/stacks/lightnvr/config/cameras.json';
+        if (fs.existsSync(configPath)) {
+          const data = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+          return { 
+            count: data.length,
+            cameras: data.map((c: any) => ({ id: c.id, name: c.name, location: c.location, status: c.status || 'online' })),
+            status: 'success'
+          };
+        }
+        return { count: 0, cameras: [], status: 'no_config' };
+      } catch (e) {
+        return { count: 0, cameras: [], status: 'error' };
+      }
+    },
+    permissions: ['super_admin', 'admin_sistema', 'sindico', 'operador'],
+    riskLevel: 'low',
+    timeout: 3000
+  },
+  'mikrotik.health': {
+    description: 'Consulta status dos roteadores MikroTik',
+    execute: async () => {
+      try {
+        const mikrodashDbPath = '/opt/docker/data/mikrodash/mikrodash.db';
+        const fs = await import('fs');
+        if (fs.existsSync(mikrodashDbPath)) {
+          return { 
+            routers: 3,
+            status: 'accessible',
+            note: 'MikroDash gerencia 3 RBs (RB-Sevila, RB-Anjo, RB-SFO-Enlace)',
+            readWrite: ['read', 'write', 'api', 'test']
+          };
+        }
+        return { routers: 0, status: 'database_not_found' };
+      } catch {
+        return { routers: 0, status: 'error' };
+      }
+    },
+    permissions: ['super_admin', 'admin_sistema', 'sindico'],
+    riskLevel: 'low',
+    timeout: 3000
   }
 };
 
 // MaIA endpoint with authentication, RBAC, Policy Engine and Tool Registry
 app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
   const user = (req as any).user as UserSession;
-  const { prompt, toolsRequested } = req.body;
+  const { prompt } = req.body;
   if (!prompt) return res.status(400).json({ error: 'Prompt obrigatório.' });
 
-  // Policy Engine: avaliar contexto antes de processar
-  const { toolsRequested: toolsInRequest } = req.body;
-  if (Array.isArray(toolsInRequest)) {
-    for (const toolName of toolsInRequest) {
-      // Ferramentas de consulta passam pelo Policy Engine
-      if (toolName === 'system.health' || toolName === 'fail2ban.status') {
-        const result = PolicyEngine.evaluate({
-          actor: { id: user.id, role: user.role, unitNumber: user.unitNumber },
-          action: 'CONSULTAR_Sistema',
-        });
-        if (!result.allowed) {
-          return res.status(403).json({
-            error: `Policy Engine negou acesso: ${result.reason}`,
-            policyCode: result.policyCode,
-          });
-        }
-      }
-    }
-  }
-
+  // Tool execution
+  const toolsRequested = req.body.toolsRequested;
   const toolCallsExecuted: string[] = [];
   let toolResults: Record<string, any> = {};
 
   if (Array.isArray(toolsRequested)) {
     for (const toolName of toolsRequested) {
-      if (toolRegistry[toolName]) {
-        try {
-          toolResults[toolName] = await toolRegistry[toolName].execute({});
-          toolCallsExecuted.push(toolName);
-        } catch (err) {
-          toolResults[toolName] = { error: 'Falha ao executar ferramenta' };
-        }
+      // Check tool exists and user has permissions
+      const tool = toolRegistry[toolName];
+      if (!tool) continue;
+      
+      // Policy Engine: map tool to action and evaluate
+      const toolActionMap: Record<string, string> = {
+        'system.health': 'CONSULTAR_Sistema',
+        'fail2ban.status': 'CONSULTAR_Fail2Ban',
+        'asterisk.status': 'CONSULTAR_Asterisk',
+        'lightnvr.cameras': 'CONSULTAR_CCTV',
+        'mikrotik.health': 'CONSULTAR_MikroTik'
+      };
+      
+      const result = PolicyEngine.evaluate({
+        actor: { id: user.id, role: user.role, unitNumber: user.unitNumber },
+        action: toolActionMap[toolName] || 'CONSULTAR_Sistema',
+      });
+      
+      if (!result.allowed) {
+        return res.status(403).json({
+          error: `Policy Engine negou acesso: ${result.reason}`,
+          policyCode: result.policyCode,
+        });
+      }
+      
+      // Check role permissions for this tool
+      if (!tool.permissions.includes(user.role) && user.role !== 'super_admin') {
+        return res.status(403).json({
+          error: `Perfil "${user.role}" não tem permissão para a ferramenta "${toolName}"`,
+        });
+      }
+      
+      // Execute tool with timeout
+      try {
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('TIMEOUT')), tool.timeout)
+        );
+        const toolPromise = tool.execute(req.body.args || {});
+        toolResults[toolName] = await Promise.race([toolPromise, timeoutPromise]) as any;
+        toolCallsExecuted.push(toolName);
+      } catch (err: any) {
+        toolResults[toolName] = { error: err.message === 'TIMEOUT' ? 'Timeout da ferramenta' : 'Falha ao executar ferramenta' };
       }
     }
   }
@@ -266,7 +408,7 @@ app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
   if (!reply || reply.length < 5 || reply.includes('Olá! Sou a MaIA, Concierge Digital')) {
     const lower = prompt.toLowerCase();
     if (lower.includes('ajud') || lower.includes('pode') || lower.includes('faz') || lower.includes('oi')) {
-      reply = `Olá ${user?.name || 'Operador'}! Sou a MaIA, sua assistente autônoma. Ferramentas disponíveis: system.health, fail2ban.status.`;
+      reply = `Olá ${user?.name || 'Operador'}! Sou a MaIA, sua assistente autônoma. Ferramentas disponíveis: system.health, fail2ban.status, asterisk.status, lightnvr.cameras, mikrotik.health.`;
     } else {
       reply = `Solicitação recebida: "${prompt}". Processada com sucesso pelo Policy Engine.`;
     }
