@@ -164,15 +164,15 @@ def wait_hold(seconds):
 if mode in ("register", "hold"):
     first = rtt(build(cseq=1), 1)
     status1 = first.split("\r\n")[0] if first else "(sem resposta)"
-    if "200" in status1:
-        print(f"  [1] REGISTER (sem auth): {status1}  (auth dispensada)")
+if "200 OK" in status1:
+        print(f"  [1] REGISTER (sem auth): {status1} (auth dispensada)")
         final = "200"
     elif "401" in status1 or "407" in status1:
-        print(f"  [1] REGISTER (sem auth): {status1}  (challenge recebido, correto)")
+        print(f"  [1] REGISTER (sem auth): {status1} (challenge recebido, correto)")
         authed = rtt(build(auth=digest(first), cseq=2), 2)
         status2 = authed.split("\r\n")[0] if authed else "(sem resposta)"
         print(f"  [1] REGISTER (digest):   {status2}")
-        final = "200" if "200" in status2 else f"FAIL {status2}"
+        final = "200" if "200 OK" in status2 else f"FAIL {status2}"
     else:
         print(f"  [1] REGISTER: {status1}")
         final = f"FAIL {status1}"
