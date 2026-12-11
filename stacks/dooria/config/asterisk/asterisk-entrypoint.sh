@@ -33,8 +33,8 @@ bindaddr=${AMI_BINDADDR}
 
 [${ASTERISK_AMI_USERNAME}]
 secret=${ASTERISK_AMI_SECRET}
-read=system,call,command,agent,user,config,dtmf,reporting,cdr,log
-write=system,call,command,agent,user,config,dtmf,reporting,cdr,log
+read=call,dtmf,reporting,cdr,log
+write=call,dtmf,reporting,cdr,log
 permit=127.0.0.1/255.255.255.255
 permit=${REAL_DOCKER_SUBNET}
 EOF
@@ -138,12 +138,9 @@ fi
 # -----------------------------------------------------------------------------
 # 3. globals.conf - variavel global AST_SECRET (dialplan dooria-features)
 # O dialplan usa ${AST_SECRET} no header X-DOORIA-SHARED-SECRET do curl que
-# aciona o DoorIA (DTMF *07/*08). Valor = ASTERISK_AMI_SECRET (segredo
-# compartilhado ja existente; NAO versionar). Incluido via #include no
-# extensions.conf (asterisk.conf [global] NAO vira global de dialplan).
-# Se ausente, dialplan envia vazio e o DoorIA responde 401 (fail-safe).
-# -----------------------------------------------------------------------------
-printf '[globals]\nAST_SECRET=%s\n' "${ASTERISK_AMI_SECRET:-}" > /etc/asterisk/globals.conf
+# aciona o DoorIA (DTMF *07/*08). Valor = DOORIA_SHARED_SECRET (segredo
+# independente) com fallback para ASTERISK_AMI_SECRET por compatibilidade.
+printf '[globals]\nAST_SECRET=%s\n' "${DOORIA_SHARED_SECRET:-${ASTERISK_AMI_SECRET:-}}" > /etc/asterisk/globals.conf
 chmod 640 /etc/asterisk/globals.conf 2>/dev/null || true
 
 # asterisk.conf apenas com diretorios/verbosidade (sem [global] - vejo globals.conf)
