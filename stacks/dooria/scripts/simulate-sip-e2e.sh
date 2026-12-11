@@ -164,7 +164,7 @@ def wait_hold(seconds):
 if mode in ("register", "hold"):
     first = rtt(build(cseq=1), 1)
     status1 = first.split("\r\n")[0] if first else "(sem resposta)"
-if "200 OK" in status1:
+    if "200 OK" in status1:
         print(f"  [1] REGISTER (sem auth): {status1} (auth dispensada)")
         final = "200"
     elif "401" in status1 or "407" in status1:
