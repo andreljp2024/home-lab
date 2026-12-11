@@ -98,7 +98,7 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
 ## Pendências conhecidas
 
 - **A1** backup off-site (3-2-1 incompleto) — ALTO.
-- **A2** SSH apenas com senha — ALTO.
+- **A2** SSH apenas com senha — **RESOLVIDO** (2026-12-10: chave `ed25519` obrigatória para WAN; `PasswordAuthentication yes` em LAN/VPN via `Match Address` blocks).
 - **M1** dashboard Traefik — RESOLVIDO (BasicAuth `traefik-auth`).
 - **M2/cap_drop** — RESOLVIDOS (Pi-hole/LightNVR por digest; `cap_drop: ALL`
   em todos os containers).
