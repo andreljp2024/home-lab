@@ -61,12 +61,37 @@ def configurar(linhas, senha):
     }
 
 
+def conferir(config, linhas):
+    filtros = config['filtering']
+    if not filtros.get('rewrites_enabled') or not filtros.get('protection_enabled'):
+        raise ValueError('Ative a proteção e as reescritas DNS.')
+    if not any(u.get('name') and u.get('password') for u in config.get('users', [])):
+        raise ValueError('O painel precisa de uma conta configurada.')
+    ativos = {}
+    for regra in filtros['rewrites']:
+        if regra.get('enabled', True):
+            nome = regra['domain'].lower().rstrip('.')
+            ativos.setdefault(nome, set()).add(regra['answer'])
+    if 'kiosk.home.arpa' in ativos:
+        raise ValueError('O quiosque deve permanecer exclusivo do host.')
+    esperados = {}
+    for regra in registros(linhas):
+        esperados.setdefault(regra['domain'], set()).add(regra['answer'])
+    divergentes = [nome for nome, ips in esperados.items() if ativos.get(nome) != ips]
+    if divergentes:
+        raise ValueError('Revise os registros divergentes: ' + ', '.join(divergentes))
+    for h in ('home', 'ha', 'nvr', 'drive'):
+        if IP not in ativos[h + '.home.arpa']:
+            raise ValueError(f'{h}.home.arpa deve incluir o IPv4 do servidor.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     origem = parser.add_mutually_exclusive_group(required=True)
     origem.add_argument('--importar', type=Path)
     origem.add_argument('--novo', action='store_true')
     parser.add_argument('--destino', type=Path, default=BASE / 'adguardhome')
+    parser.add_argument('--conferir', action='store_true', help='Compara a configuração sem alterá-la')
     args = parser.parse_args()
     linhas = []
     if args.importar:
@@ -76,6 +101,17 @@ def main():
             parser.error('dns.hosts vazio ou inválido. Confira a origem.')
     os.umask(0o077)
     destino = args.destino / 'conf' / 'AdGuardHome.yaml'
+    if args.conferir:
+        try:
+            conferir(yaml.safe_load(destino.read_text()), linhas)
+        except yaml.YAMLError:
+            parser.error('YAML inválido. Revise a configuração local.')
+        except (KeyError, TypeError, AttributeError):
+            parser.error('Estrutura de configuração incompleta.')
+        except ValueError as erro:
+            parser.error(str(erro))
+        print('Configuração e registros compatíveis.')
+        return
     if destino.exists():
         parser.error('Configuração existente preservada.')
     senha = getpass.getpass('Nova senha de admin: ')

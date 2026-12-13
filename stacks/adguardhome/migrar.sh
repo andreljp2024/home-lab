@@ -2,8 +2,10 @@
 # Executar apenas no host de destino após revisar a configuração e o backup.
 set -euo pipefail
 cd "$(dirname "$0")"
-[[ ${1:-} == --ativar ]] || { echo 'Uso: bash migrar.sh --ativar' >&2; exit 2; }
-for ferramenta in docker dig curl; do command -v "$ferramenta" >/dev/null; done
+[[ ${1:-} == --ativar || ${1:-} == --conferir ]] || { echo 'Uso: bash migrar.sh --conferir | --ativar' >&2; exit 2; }
+for ferramenta in docker dig curl python3 flock; do command -v "$ferramenta" >/dev/null; done
+exec 9>/run/lock/homelab-adguard.lock
+flock -n 9 || { echo "Outra migração em andamento." >&2; exit 1; }
 arquivo=/opt/docker/data/adguardhome/conf/AdGuardHome.yaml
 [[ -s "$arquivo" ]]
 [[ $(docker inspect -f '{{.State.Running}}' pihole) == true ]]
@@ -11,16 +13,37 @@ if docker inspect adguardhome >/dev/null 2>&1; then
   echo 'Já existe um container adguardhome. Confira seu estado antes de prosseguir.' >&2
   exit 1
 fi
+python3 preparar.py --importar /opt/docker/data/pihole/config/pihole.toml --conferir
+dns_anterior() {
+  for modo in +tcp +notcp; do
+    dig +short +tries=1 +time=2 "$modo" @192.168.18.254 home.home.arpa A |
+      grep -Fxq 192.168.18.254 || return 1
+  done
+}
+dns_anterior || { echo 'DNS anterior indisponível. Troca cancelada.' >&2; exit 1; }
 docker network inspect proxy >/dev/null
 docker compose config --quiet
 docker compose pull adguardhome
 docker compose run --rm --no-deps --entrypoint /opt/adguardhome/AdGuardHome adguardhome \
   --check-config -c /opt/adguardhome/conf/AdGuardHome.yaml -w /opt/adguardhome/work
+if [[ $1 == --conferir ]]; then
+  echo 'Pré-verificação concluída. Pi-hole permanece ativo.'
+  exit 0
+fi
 reverter() {
   trap - EXIT INT TERM
   echo 'Falha na troca. Restaurando Pi-hole.' >&2
   docker compose stop adguardhome || true
-  docker start pihole || echo 'ATENÇÃO: confira o DNS imediatamente.' >&2
+  if docker start pihole; then
+    for tentativa in {1..10}; do
+      if dns_anterior; then
+        echo 'Pi-hole voltou a resolver home.home.arpa por TCP e UDP.' >&2
+        exit 1
+      fi
+      sleep 2
+    done
+  fi
+  echo 'ATENÇÃO: recuperação do DNS não confirmada. Verifique o host.' >&2
   exit 1
 }
 trap reverter EXIT

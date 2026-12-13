@@ -41,6 +41,18 @@ class AdGuard(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agh['registros']([linha])
 
+    def test_importacao_desatualizada(self):
+        config = agh['configurar']([], secrets.token_hex(16).encode())
+        agh['conferir'](config, [])
+        with self.assertRaisesRegex(ValueError, 'cam-12'):
+            agh['conferir'](config, ['192.168.18.12 cam-12.home.arpa'])
+
+    def test_conta_ausente(self):
+        config = agh['configurar']([], secrets.token_hex(16).encode())
+        config['users'] = []
+        with self.assertRaisesRegex(ValueError, 'conta'):
+            agh['conferir'](config, [])
+
     def test_portas(self):
         compose = yaml.safe_load((pasta / 'docker-compose.yml').read_text())
         servico = compose['services']['adguardhome']
@@ -90,28 +102,42 @@ class AdGuard(unittest.TestCase):
                 proc.wait(timeout=5)
 
 class Migracao(unittest.TestCase):
-    def simular(self, falha):
+    def simular(self, falha, acao='--ativar'):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             alvo = base / 'migrar.sh'
-            texto = (pasta / 'migrar.sh').read_text()
+            texto = (pasta / 'migrar.sh').read_text().replace('/run/lock/', './')
             alvo.write_text(texto.replace('/opt/docker/data/adguardhome/conf/AdGuardHome.yaml', str(alvo)))
             for nome, corpo in {
+                'python3': '[[ $FALHA != registros ]]',
                 'docker': '''echo "$*" >> chamadas
 case "$*" in
+  "stop pihole") touch troca ;;
+  "start pihole") rm -f troca ;;
   "inspect -f "*) echo true ;;
   "inspect adguardhome") exit 1 ;;
   "compose pull adguardhome") if [[ $FALHA == pull ]]; then exit 1; fi ;;
 esac''',
-                'dig': 'if [[ $FALHA == dns ]]; then exit 1; fi; echo 192.168.18.254',
+                'dig': 'if [[ $FALHA == anterior || ( -f troca && $FALHA == dns ) ]]; then exit 1; fi; echo 192.168.18.254',
                 'curl': '[[ $FALHA != painel ]]',
             }.items():
                 comando = base / nome
                 comando.write_text('#!/bin/bash\n' + corpo + '\n')
                 comando.chmod(0o700)
-            proc = subprocess.run(['bash', str(alvo), '--ativar'], capture_output=True,
+            proc = subprocess.run(['bash', str(alvo), acao], capture_output=True,
                                   env={'PATH': tmp + ':/usr/bin:/bin', 'FALHA': falha})
+            if falha in ('dns', 'painel'):
+                self.assertIn(b'voltou a resolver', proc.stderr)
             return proc.returncode, (base / 'chamadas').read_text().splitlines()
+
+    def test_sem_parada(self):
+        codigo, chamadas = self.simular('', '--conferir')
+        self.assertEqual(codigo, 0)
+        self.assertNotIn('stop pihole', chamadas)
+        for falha in ('registros', 'anterior'):
+            codigo, chamadas = self.simular(falha)
+            self.assertNotEqual(codigo, 0)
+            self.assertNotIn('stop pihole', chamadas)
 
     def test_preparacao(self):
         codigo, chamadas = self.simular('pull')

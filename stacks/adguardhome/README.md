@@ -4,7 +4,7 @@ Execute no Debian durante uma janela de manutenção com acesso local.
 A troca interrompe o DNS por alguns instantes. Preserve os dados antigos,
 o Compose anterior, os arquivos Traefik e uma cópia de /etc/hosts fora da
 árvore atual. Confirme backup recuperável, IP 192.168.18.254 na LAN, rede
-Docker proxy, Docker Compose com --wait, dig, curl e Python 3.11 ou superior
+Docker proxy, Docker Compose com --wait, dig, curl, flock e Python 3.11 ou superior
 com python3-bcrypt e python3-yaml. O procedimento pressupõe que o Pi-hole
 está rodando com restart unless-stopped e sem um serviço externo que o recrie.
 
@@ -28,6 +28,22 @@ as exceções necessárias antes da troca. Há um filtro padrão AdGuard.
 Apenas para instalação nova, use --novo em vez de --importar e cadastre os
 registros dos dispositivos antes de subir com docker compose up -d --wait.
 
+## Conferência antes da parada
+
+Após preparar o YAML, execute no diretório do stack como root.
+
+```bash
+bash migrar.sh --conferir
+```
+
+O comando baixa a imagem e executa a validação em container temporário.
+Mantém o Pi-hole ativo e verifica a resolução de home.home.arpa por TCP e UDP.
+Compara os nomes e endereços de dns.hosts com as reescritas ativas. Corrija
+divergências no YAML preservando o original. Para repetir apenas a comparação,
+sem Docker, use o comando de importação acima acrescentando --conferir.
+A opção --ativar repete as verificações. Ambas usam o mesmo bloqueio
+para impedir execuções simultâneas.
+
 ## Ativação e verificação
 
 Remova da implantação a antiga configuração dinâmica pihole-redirect.yml.
@@ -41,7 +57,7 @@ bash migrar.sh --ativar
 
 O script valida a imagem e o YAML antes da parada. Após parar o Pi-hole,
 falhas de inicialização, DNS ou acesso ao login acionam tentativa de reversão.
-O teste local com curl -k não valida confiança TLS. Confira o certificado
+A reversão consulta home.home.arpa via UDP e TCP após religar o Pi-hole. O script retorna erro mesmo quando a recuperação funciona, pois a migração falhou. O teste local com curl -k não valida confiança TLS. Confira o certificado
 no navegador. Em um cliente LAN consulte home.home.arpa e um domínio público
 via 192.168.18.254. Entre em https://adguard.home.arpa e confira os filtros,
 consultas e PTR da LAN via 192.168.18.1. A porta 3000 é interna à rede proxy.

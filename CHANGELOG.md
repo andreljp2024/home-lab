@@ -1,3 +1,8 @@
+## 2026-12-13 — Conferência antes da troca de DNS
+
+- Comparação com dns.hosts, bloqueio de execução concorrente e teste de resolução após reversão.
+- Modo --conferir para validar a preparação mantendo o Pi-hole em execução.
+
 ## 2026-12-13 — AdGuard Home
 
 - Substituição do stack Pi-hole pela versão v1.0.2 fixada por digest. Importador, reversão e testes locais.
