@@ -34,7 +34,7 @@ O **Enlace-DoorIA** é um sistema avançado de controle de acesso, interfonia IP
 
 ### Principais Módulos:
 1. **MaIA (Módulo de Automação e Inteligência Autônoma):** Gateway com integração opcional ao NineRouter. O servidor da raiz não implementa fallback Gemini.
-2. **Fail2Ban Security Dashboard:** Módulo de monitoramento e auditoria em tempo real para jails do host (`sshd`, `asterisk`).
+2. **Fail2Ban Security Dashboard:** [Painel web de leitura](stacks/FAIL2BAN.md) em `/fail2ban/`, com coleta a cada 30 segundos.
 3. **Policy Engine:** Motor de validação que impede acessos diretos desautorizados a relés, fechaduras e banco de dados.
 
 ---

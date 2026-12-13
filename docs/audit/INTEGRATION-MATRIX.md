@@ -1,3 +1,5 @@
+> Nota de 13/12/2026 — O painel do gateway usa GET /api/v1/fail2ban/status. Relatos históricos de integração não confirmam a instalação atual no Debian. Consulte [o guia](../../stacks/FAIL2BAN.md).
+
 # Relatório de Integração de Serviços - Enlace-DoorIA
 
 ## 1. DoorIA + Fail2Ban

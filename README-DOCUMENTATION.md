@@ -142,3 +142,5 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
   foram preservados; este conjunto os complementa.
 
 [DNS e migração do AdGuard Home](stacks/adguardhome/README.md)
+
+[Monitor web do Fail2Ban](stacks/FAIL2BAN.md)

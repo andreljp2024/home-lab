@@ -1,3 +1,8 @@
+## 2026-12-13 — Painel Fail2Ban
+
+- Painel web administrativo em /fail2ban/, API de leitura e coletor local sem divulgação de IPs.
+- Estados parcial e indisponível, contadores por jail e filtro por nome. Ativação em stacks/FAIL2BAN.md.
+
 ## 2026-12-13 — Backup do PostgreSQL em Docker
 
 - Rejeição de dumps sem tabelas públicas antes da publicação.

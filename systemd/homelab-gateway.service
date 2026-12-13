@@ -1,0 +1,20 @@
+[Unit]
+Description=Gateway MaIA e painel Fail2Ban local
+After=network.target homelab-fail2ban.service
+Wants=homelab-fail2ban.timer
+
+[Service]
+WorkingDirectory=/opt/docker
+DynamicUser=yes
+SupplementaryGroups=homelab-monitor
+EnvironmentFile=/opt/docker/secrets/gateway.env
+ExecStart=/usr/bin/env node /opt/docker/server.js
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+InaccessiblePaths=-/opt/docker/secrets -/opt/docker/data -/run/fail2ban
+
+[Install]
+WantedBy=multi-user.target

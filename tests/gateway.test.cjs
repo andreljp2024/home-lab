@@ -85,3 +85,32 @@ test('catálogo reflete a política e mantém consultas restritas', async () => 
     assert.equal((await post('ai/maia',{prompt:'teste',toolsRequested:[nome]},token)).status,403);
   }
 });
+
+test('Fail2Ban exige administrador, rejeita coleta vencida e diferencia zero de ausência', async t => {
+  const fs = require('node:fs');
+  const tmp = fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'monitor-'));
+  const arquivo = tmp + '/status.json';
+  process.env.FAIL2BAN_STATUS_FILE = arquivo;
+  t.after(() => {
+    delete process.env.FAIL2BAN_STATUS_FILE;
+    delete process.env.GATEWAY_OPERATOR_PASSWORD;
+    fs.rmSync(tmp,{recursive:true,force:true});
+  });
+  const consultar = bearer => fetch(base+'fail2ban/status',{headers:{authorization:'Bearer '+bearer}});
+  assert.equal((await consultar('')).status,401);
+  process.env.GATEWAY_OPERATOR_PASSWORD = randomUUID();
+  const op = await post('auth/login',{username:'operator',password:process.env.GATEWAY_OPERATOR_PASSWORD});
+  assert.equal((await consultar((await op.json()).token)).status,403);
+  assert.equal((await consultar(token)).status,503);
+  const salvar = (jails, idade=0) => fs.writeFileSync(arquivo,JSON.stringify({collectedAt:Date.now()-idade,jails}));
+  salvar([],91000);
+  assert.equal((await consultar(token)).status,503);
+  salvar([{name:'ssh',failed:0,banned:0,totalBanned:3,extra:'privado'}]);
+  const completo = await (await consultar(token)).json();
+  assert.equal(completo.activeBans,0);
+  assert.equal(completo.jails[0].extra,undefined);
+  salvar([{name:'ssh'}]);
+  const parcial = await (await consultar(token)).json();
+  assert.equal(parcial.activeBans,null);
+  assert.equal(parcial.status,'partial');
+});

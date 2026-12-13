@@ -2,9 +2,8 @@
 import crypto from 'crypto';
 import express from 'express';
 import { createServer } from 'http';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-const executar = promisify(execFile);
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const TTL = 3600;
@@ -97,6 +96,47 @@ const requireAuth = (req: any, res: any, next: any) => {
   }
   next();
 };
+
+type Jail = { name: string; failed: number | null; banned: number | null; totalBanned: number | null };
+
+async function lerFail2Ban() {
+  const arquivo = process.env.FAIL2BAN_STATUS_FILE || '/run/homelab-fail2ban/status.json';
+  const dados = JSON.parse(await readFile(arquivo, 'utf8'));
+  const idade = Date.now() - dados.collectedAt;
+  if (!Number.isSafeInteger(dados.collectedAt) || idade < 0 || idade > 90000 || !Array.isArray(dados.jails)) {
+    throw new Error('Coleta indisponível');
+  }
+  const contador = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : null;
+  const nomes = new Set<string>();
+  const jails: Jail[] = dados.jails.map((j: Jail) => {
+    if (typeof j.name !== 'string' || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(j.name) || nomes.has(j.name)) {
+      throw new Error('Jail inválida');
+    }
+    nomes.add(j.name);
+    return {name: j.name, failed: contador(j.failed), banned: contador(j.banned), totalBanned: contador(j.totalBanned)};
+  });
+  const partial = jails.some(j => [j.failed,j.banned,j.totalBanned].includes(null));
+  const activeBans = jails.some(j => j.banned === null) ? null : jails.reduce((n,j) => n + j.banned!, 0);
+  return { collectedAt: dados.collectedAt, validForMs: 90000 - idade, status: partial ? 'partial' : 'active', activeBans, jails };
+}
+
+app.use('/fail2ban', (_req, res, next) => {
+  res.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'none'");
+  res.set('Cache-Control', 'no-store');
+  next();
+}, express.static(path.join(__dirname, 'static/fail2ban')));
+
+app.get('/api/v1/fail2ban/status', requireAuth, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!['super_admin', 'admin_sistema'].includes((req as any).user.role)) {
+    return res.status(403).json({error: 'Acesso reservado à administração.'});
+  }
+  try {
+    return res.json(await lerFail2Ban());
+  } catch {
+    return res.status(503).json({error: 'Coleta indisponível ou com mais de 90 segundos.'});
+  }
+});
 
 // O gateway independente usa sessões em memória e IA opcional.
 const vivo = (_req: any, res: any) => res.json({ status: 'healthy', timestamp: new Date().toISOString() });
@@ -213,18 +253,9 @@ const toolRegistry: Record<string, {
   'fail2ban.status': {
     description: 'Consulta status do Fail2Ban',
     execute: async () => {
-      const consultar = async (args: string[]) =>
-        (await executar('fail2ban-client', args, { timeout: 3000 })).stdout;
-      const texto = await consultar(['status']);
-      const lista = texto.match(/Jail list:[ \t]*(.*)/i);
-      if (!lista) throw new Error('Estado desconhecido');
-      const jails = lista[1].split(',').map(j => j.trim()).filter(Boolean);
-      const totais = await Promise.all(jails.map(async jail => {
-        const qtd = (await consultar(['status', jail])).match(/Currently banned:\s*(\d+)/i);
-        if (!qtd) throw new Error('Contagem indisponível');
-        return Number(qtd[1]);
-      }));
-      return { jails, activeBans: totais.reduce((a,b) => a+b, 0), status: 'active' };
+      const { jails, activeBans, status } = await lerFail2Ban();
+      if (status === 'partial') throw new Error('Consulta parcial');
+      return { jails: jails.map(j => j.name), activeBans, status };
     },
     permissions: ['super_admin', 'admin_sistema', 'sindico', 'operador'],
     riskLevel: 'low',

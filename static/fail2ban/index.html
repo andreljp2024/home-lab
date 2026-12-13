@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fail2Ban · Enlace Home Lab</title><link rel="stylesheet" href="painel.css"><script defer src="painel.js"></script></head>
+<body>
+<header><div class="bar"><div class="brand"><svg width="34" height="38" viewBox="0 0 34 38" aria-hidden="true"><path fill="#3779ff" d="M17 1 33 7v11q0 11-16 19Q1 29 1 18V7Z"/><path stroke="white" stroke-width="3" fill="none" d="m9 18 6 6 10-12"/></svg>Enlace <span>Home Lab</span></div><button id="exit" hidden>Sair</button></div></header>
+<main>
+<form id="login"><small>ACESSO ADMINISTRATIVO</small><h1>Monitor Fail2Ban</h1><p>Entre com sua conta do gateway.</p>
+<label>Usuário<input id="user" autocomplete="username" required></label>
+<label>Senha<input id="pass" type="password" autocomplete="current-password" required></label>
+<p role="alert" id="error"></p><button class="primary">Entrar no painel</button></form>
+<section id="monitor" hidden>
+<div class="title"><div><small>SEGURANÇA DO SERVIDOR</small><h1>Fail2Ban <span id="status" role="status">Consultando</span></h1>
+<p id="updated"></p></div><button id="refresh" class="primary">↻　Atualizar</button></div>
+<div class="cards">
+<article>Jails monitoradas<strong id="count">—</strong><p>Serviços acompanhados</p></article>
+<article>Bloqueios ativos<strong id="active">—</strong><p>Soma por jail</p></article>
+<article>Falhas atuais<strong id="failed">—</strong><p>Tentativas contabilizadas</p></article>
+</div>
+<div class="panel">
+<div class="toolbar"><h2>Serviços monitorados</h2><input type="search" placeholder="Buscar por nome" id="search" aria-label="Buscar por nome"></div>
+<div id="rows"></div><p id="empty" role="status"></p>
+</div>
+<footer><span>Somente leitura · Atualização a cada 30 s</span><span>Um IP pode ser contado em mais de uma jail.</span></footer>
+</section></main></body></html>
