@@ -43,7 +43,7 @@ docker() {
       local ferramenta=$1
       shift
       if [[ ${1:-} == -h ]]; then shift 2; fi
-      if [[ $ferramenta == pg_dump ]]; then
+      if [[ $ferramenta == pg_dump && "$*" == *--snapshot=* ]]; then
         # Gravação entre a contagem e o dump. Não pertence à fotografia.
         "$bin/psql" -X -q -c 'INSERT INTO amostra VALUES (2)' || return 1
       fi
@@ -52,11 +52,23 @@ docker() {
     *) return 1 ;;
   esac
 }
+criar_copia() (
+  set -euo pipefail
+  export DDS_CONTAINER=origem DDS_SNAP_DIR="$tmp/copias" DDS_LOG="$tmp/copia.log"
+  export DDS_STAMP="$tmp/marca" DDS_LOCK="$tmp/trava"
+  source stacks/dooria/scripts/db-snapshot.sh
+)
 rodar() (
   set -euo pipefail
   source stacks/dooria/scripts/restore-test.sh
 )
 "$bin/pg_dump" -Fc > "$DRT_DUMP"
+set +e
+criar_copia >"$tmp/sem-tabelas" 2>&1
+vazio=$?
+set -e
+[[ $vazio != 0 && ! -e "$tmp/marca" ]]
+grep -q 'sem tabelas públicas' "$tmp/sem-tabelas"
 set +e
 rodar >"$tmp/vazio" 2>&1
 status=$?
@@ -64,7 +76,11 @@ set -e
 [[ $status != 0 ]]
 grep -q 'tabelas públicas ausentes' "$tmp/vazio"
 "$bin/psql" -X -v ON_ERROR_STOP=1 -q -c 'CREATE TABLE amostra(id integer); INSERT INTO amostra VALUES(1); CREATE TABLE "Outra tabela"(nome text);'
-"$bin/pg_dump" -Fc > "$DRT_DUMP"
+criar_copia
+[[ -s "$tmp/marca" ]]
+copias=("$tmp"/copias/dooria-*.dump)
+export DRT_DUMP="${copias[0]}"
+[[ -s "$DRT_DUMP" ]]
 rodar
 [[ $("$bin/psql" -XAtc 'SELECT count(*) FROM amostra') == 2 ]]
 [[ $(PGPORT="${portas[destino]}" "$bin/psql" -XAtc 'SELECT count(*) FROM amostra') == 1 ]]

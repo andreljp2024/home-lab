@@ -1,3 +1,8 @@
+## 2026-12-13 — Backup do PostgreSQL em Docker
+
+- Rejeição de dumps sem tabelas públicas antes da publicação.
+- Teste isolado com a imagem do Compose, dump truncado e preservação da cópia anterior.
+
 ## 2026-12-13 — Restauração PostgreSQL do DoorIA
 
 - Rejeição de esquemas sem tabelas, restauração transacional e contagem na mesma fotografia do dump.

@@ -35,3 +35,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Restaurar dump com escrita concorrente em PostgreSQL 16
         run: bash tests/restore-postgres.sh
+  restauracao-docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar backup e recuperação com a imagem PostgreSQL do Compose
+        run: sudo bash tests/restore-docker.sh

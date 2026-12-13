@@ -7,6 +7,10 @@ integrada ao Home Lab sem `network_mode: host` e sem alterar stacks existentes.
 - Branch: `feat/dooria-integration`.
 - Auditoria: `/opt/reports/dooria-01-auditoria-fase1-3.md`.
 
+## Teste de recuperação com Docker
+
+O workflow executa `tests/restore-docker.sh` em runner descartável com a imagem PostgreSQL fixada no Compose. O teste cria sua própria origem sintética sem portas publicadas, restaura o dump e verifica a limpeza após falha. Um dump truncado deve falhar na restauração. A rotina de snapshot exige ao menos uma tabela pública no índice antes de publicar o arquivo ou atualizar a marca de sucesso. Isso não garante que todas as tabelas da aplicação estejam presentes.
+
 ## Serviços
 
 | Container | Imagem (digest) | Rede | Portas no host | Papel |

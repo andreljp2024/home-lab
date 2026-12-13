@@ -96,9 +96,11 @@ if [ "$(head -c 5 "$TMP" 2>/dev/null)" != "PGDMP" ]; then
   ERRO "dump sem assinatura PGDMP (arquivo invalido)."
   exit 1
 fi
-if ! docker exec -i "$CONTAINER" pg_restore -l <"$TMP" >/dev/null 2>>"$LOG_FILE"; then
+# Ler o índice inteiro evita SIGPIPE sob pipefail. Não registrar nomes de tabelas.
+if ! docker exec -i "$CONTAINER" pg_restore -l <"$TMP" 2>>"$LOG_FILE" |
+    awk '$4 == "TABLE" && $5 == "public" && $1 ~ /^[0-9]+;$/ { achou=1 } END { exit !achou }'; then
   rm -f "$TMP"
-  ERRO "pg_restore -l rejeitou o dump (ver $LOG_FILE)."
+  ERRO "Índice inválido ou sem tabelas públicas. Cópia anterior preservada."
   exit 1
 fi
 SIZE=$(stat -c %s "$TMP" 2>/dev/null || echo 0)
