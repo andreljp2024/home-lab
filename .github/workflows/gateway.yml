@@ -42,3 +42,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validar backup e recuperação com a imagem PostgreSQL do Compose
         run: sudo bash tests/restore-docker.sh
+  painel-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: python3 -m pip install playwright
+      - name: Validar painel Fail2Ban em três larguras de tela
+        run: |
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          python3 tests/painel-web.py

@@ -25,11 +25,19 @@ devem ser legíveis pelo usuário dinâmico do gateway.
 ```bash
 cd /opt/docker
 getent group homelab-monitor >/dev/null || groupadd --system homelab-monitor
+bash scripts/verificar-painel.sh --antes
+```
+
+Resolva os itens marcados como FALHA antes de prosseguir. Se o gateway
+já estiver em execução, use apenas a verificação após a ativação.
+
+```bash
 install -m 644 systemd/homelab-fail2ban.{service,timer} systemd/homelab-gateway.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl start homelab-fail2ban.service
 systemctl enable --now homelab-fail2ban.timer homelab-gateway.service
 systemctl status homelab-fail2ban.timer homelab-gateway.service --no-pager
+bash scripts/verificar-painel.sh --depois
 ```
 
 No Debian abra http://127.0.0.1:3000/fail2ban/ com o usuário admin.
@@ -55,3 +63,18 @@ serviço. Consulte journalctl -u homelab-fail2ban.service -n 30 para diagnostica
 falhas. O painel não altera jails, desbloqueia endereços nem instala o Fail2Ban.
 Para desativar somente esta instalação, pare e desabilite homelab-fail2ban.timer
 e homelab-gateway.service. Não interrompa o serviço fail2ban.
+
+## Diagnóstico e testes
+
+O verificador assume a instalação padrão em /opt/docker com acesso local
+na porta 3000. Execute como root. Ele não inicia serviços nem exibe
+credenciais. A opção --antes verifica arquivos, dependências, configuração,
+unidades e coleta. A opção --depois verifica também o temporizador, o
+gateway, o arquivo gerado e a exigência de login da API. O retorno é zero
+quando todas as verificações passam. Confirme o acesso administrativo no
+navegador. A ausência de jails é tratada como pendência de configuração.
+
+O teste de interface usa dados temporários e um gateway isolado.
+Com Playwright instalado, defina CHROME_BIN com o caminho do navegador e
+execute `python3 tests/painel-web.py`. Sem a variável, o teste usa o Chromium
+do Playwright. O CI cobre as larguras de 390, 768 e 1280 pixels.

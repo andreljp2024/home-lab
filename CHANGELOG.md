@@ -1,3 +1,7 @@
+## 2026-12-13 — Diagnóstico do painel Fail2Ban
+
+- Conferência antes e depois da ativação no Debian, estado sem jails e teste de navegador no CI.
+
 ## 2026-12-13 — Painel Fail2Ban
 
 - Painel web administrativo em /fail2ban/, API de leitura e coletor local sem divulgação de IPs.

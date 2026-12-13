@@ -28,8 +28,8 @@ function listar() {
 function render(d) {
   clearTimeout(validade);
   dados = d;
-  el('status').textContent = !d ? 'Indisponível' : d.status === 'partial' ? 'Coleta parcial' : 'Ativo';
-  el('status').className = d?.status === 'active' ? 'ok' : '';
+  el('status').textContent = !d ? 'Indisponível' : !d.jails.length ? 'Sem jails' : d.status === 'partial' ? 'Coleta parcial' : 'Ativo';
+  el('status').className = d?.status === 'active' && d.jails.length ? 'ok' : '';
   el('updated').textContent = d ? 'Última coleta em ' + new Date(d.collectedAt).toLocaleString('pt-BR') : 'Sem coleta válida nos últimos 90 segundos.';
   el('count').textContent = numero(d?.jails.length);
   el('active').textContent = numero(d?.activeBans);
