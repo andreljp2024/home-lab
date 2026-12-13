@@ -28,3 +28,10 @@ jobs:
           AGH_BIN="$RUNNER_TEMP/AdGuardHome/AdGuardHome" python3 -m unittest discover -s tests
       - run: git diff --exit-code -- server.js
       - run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
+  restauracao-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restaurar dump com escrita concorrente em PostgreSQL 16
+        run: bash tests/restore-postgres.sh

@@ -1,3 +1,8 @@
+## 2026-12-13 — Restauração PostgreSQL do DoorIA
+
+- Rejeição de esquemas sem tabelas, restauração transacional e contagem na mesma fotografia do dump.
+- Ensaio isolado com escrita concorrente no PostgreSQL 16 incluído no CI.
+
 ## 2026-12-13 — Correções da auditoria de homologação
 
 - Validação de conteúdo dos snapshots LightNVR e UUID real da montagem.

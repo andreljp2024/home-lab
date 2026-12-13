@@ -102,10 +102,17 @@ bash stacks/dooria/scripts/watch-xpe-sip.sh     # monitor AO VIVO do SIP do devi
   `--network none`, `docker rm -f` no fim): **Fase 1** restaura o dump
   **armazenado** mais recente e confere o esquema (tabelas + colunas/tipos);
   contagem divergente é `INFO` (dump pode ser mais antigo que o banco vivo).
-  **Fase 2** tira um dump **fresco**, restaura no mesmo descartável e compara a
-  contagem **exata** de linhas com a origem (falha se divergir). Somente
-  leitura na origem. Resultado: esquema confere e round-trip exato. Rode após
-  migrações de schema.
+  A fase 1 rejeita esquemas públicos sem tabelas.
+  **Fase 2** usa uma transação de leitura com pg_export_snapshot para que
+  a contagem e o pg_dump observem os mesmos dados mesmo sob escrita.
+  Compara as quantidades de linhas por tabela, sem validar o conteúdo
+  de cada linha. O teste não recupera permissões ou proprietários.
+  Rode após migrações de esquema. Em ambiente de teste com PostgreSQL
+  16 instalado, use `bash tests/restore-postgres.sh` como usuário comum.
+  Para outro diretório dos binários, defina PG_BIN com o caminho absoluto.
+  O ensaio cria duas instâncias temporárias em loopback e simula somente
+  os comandos de controle do Docker e a verificação de UID.
+
 
 Sem FAIL: o `productionValidator` (strict) **aprova** — os `CONDO_*` já estão
 preenchidos em homolog (valores do local a confirmar no go-live; CNPJ/UF passam
