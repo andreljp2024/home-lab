@@ -123,13 +123,13 @@ function baseMonitor(type, name, extra) {
 }
 
 const MONITORS = [
-    baseMonitor("dns", "Pi-hole DNS", {
+    baseMonitor("dns", "AdGuard Home DNS", {
         hostname: "home.home.arpa",
         port: 53,
         dns_resolve_type: "A",
-        dns_resolve_server: "pihole",
+        dns_resolve_server: "adguardhome",
         interval: 120,
-        description: "Resolucao DNS local (Pi-hole)",
+        description: "Resolucao DNS local (AdGuard Home)",
     }),
     baseMonitor("port", "Traefik", {
         hostname: "traefik",
@@ -165,13 +165,13 @@ const MONITORS = [
 ];
 
 const TAG_DEFS = [
-    { name: "infraestrutura", color: "#3B82F6", monitors: ["Pi-hole DNS", "Traefik", "Homepage"] },
+    { name: "infraestrutura", color: "#3B82F6", monitors: ["AdGuard Home DNS", "Traefik", "Homepage"] },
     { name: "automacao", color: "#22C55E", monitors: ["Home Assistant", "ESPHome"] },
     { name: "nvr", color: "#F59E0B", monitors: ["LightNVR"] },
 ];
 
 const STATUS_GROUPS = [
-    { name: "Infraestrutura", monitors: ["Pi-hole DNS", "Traefik", "Homepage"] },
+    { name: "Infraestrutura", monitors: ["AdGuard Home DNS", "Traefik", "Homepage"] },
     { name: "Automacao", monitors: ["Home Assistant", "ESPHome"] },
     { name: "Cameras / NVR", monitors: ["LightNVR"] },
 ];

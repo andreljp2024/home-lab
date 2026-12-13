@@ -172,32 +172,12 @@ seguintes (§7–§13) e nas tabelas de `SERVICES.md`/`INVENTORY.md`.
 > Traefik não deve ser exposto diretamente à Internet sem uma decisão
 > arquitetural específica.
 
-## 8. Pi-hole
+## 8. AdGuard Home
 
-- Função: DNS local e bloqueio de anúncios.
-- Status: **ATIVO / TESTADO**.
-- Container: `pihole` — imagem `pihole/pihole@sha256:5b9c8cf5…` (Core
-  v6.4.3, Web v6.6, FTL v6.7.1; digest fixado), 99,1 MB.
-- Rede `proxy`; IP `172.18.0.6`. Publica `53/tcp` e `53/udp` (`0.0.0.0` e
-  `[::]`) e é roteado por `pihole.home.arpa` / `pihole.homelab.local`.
-- Upstream DNS: `94.140.14.14`, `94.140.15.15`, `1.1.1.1`, `8.8.8.8`.
-- `domain = "pi.hole"`; `listeningMode = ALL`; `queryLogging = true`.
-- Registros locais (autoritativo em `pihole.toml` `dns.hosts`; o
-  `dnsmasq/99-local.conf` é apenas espelho e **não é carregado**, pois
-  `misc.etc_dnsmasq_d=false`): `192.168.18.254` para `homelab`, `traefik`,
-  `pihole`, `ha`, `nvr`, `esphome`, `home`, `uptime`, `portaria`, `mikrodash`,
-  `nasnet` (`.home.arpa`) e `traefik.homelab.local` / `pihole.homelab.local`;
-  com `local=/home.arpa/` e `local=/homelab.local/`. Arquivos legados
-  `config/custom.list` e `dnsmasq/hosts.local` (apenas 5 nomes) não são a
-  fonte — não editar.
-- Integração com RouterOS: **DONE (2026-10-06)** — `/ip dns set servers=192.168.18.254,94.140.14.14`
-  e `/ip dhcp-server network set 0 dns-server=192.168.18.254,94.140.14.14`
-  (clientes LAN recebem **primário `192.168.18.254`** [Pi-hole] e **secundário
-  `94.140.14.14`** [AdGuard]; se o Pi-hole parar, o fallback mantém a LAN).
-  Pendente: **reservar/excluir `192.168.18.254` do pool DHCP** (manual).
-- Verificar: `dig @192.168.18.254 google.com`. Reiniciar:
-  `docker restart pihole`. Diagnóstico: `docker logs pihole`.
-- Não há credenciais neste documento.
+DNS previsto em 192.168.18.254 e 127.0.0.1, TCP e UDP 53.
+Painel em https://adguard.home.arpa via Traefik. Dados em data/adguardhome.
+Veja o [guia de migração](stacks/adguardhome/README.md) antes de ativar.
+Referências ao Pi-hole no histórico descrevem o ambiente anterior.
 
 ## 9. VPN
 

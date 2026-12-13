@@ -27,7 +27,7 @@ O **Enlace-DoorIA** é um sistema avançado de controle de acesso, interfonia IP
          ▼                                         ▼
   [ Docker Engine ]                        [ Serviços de Borda ]
    ├── Traefik (TLS / Proxy)                ├── Fail2Ban (Intrusão)
-   ├── Pi-hole (DNS / AdBlock)              ├── Asterisk 20 (VoIP/SIP)
+   ├── AdGuard Home (DNS / AdBlock)              ├── Asterisk 20 (VoIP/SIP)
    ├── LightNVR (CFTV 13 Câmeras)           └── go2rtc (WebRTC <50ms)
    └── DoorIA Core (PostgreSQL + Drizzle)
 ```
@@ -78,3 +78,5 @@ e os patches antes de planejar a implantação. Não substitua a aplicação
 completa pelo gateway da raiz.
 
 Veja [o registro de validação](VALIDACAO.md) e o [histórico](CHANGELOG.md).
+
+[Configuração e migração do AdGuard Home](stacks/adguardhome/README.md)

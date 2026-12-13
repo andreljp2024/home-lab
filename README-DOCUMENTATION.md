@@ -140,3 +140,5 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
 - Manter este índice coerente com os arquivos existentes.
 - Documentos originais (`README.md`, `ARCHITECTURE.md`, `MAINTENANCE.md`)
   foram preservados; este conjunto os complementa.
+
+[DNS e migração do AdGuard Home](stacks/adguardhome/README.md)

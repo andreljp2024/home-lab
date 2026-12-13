@@ -30,8 +30,8 @@ Atualizado: 2026-11-13
               ┌───────┘        │        └────────┐
               ▼                ▼                 ▼
        ┌──────────────┐  ┌─────────────┐  ┌──────────────┐
-       │ Home Assistant│  │   LightNVR  │  │    Pi-hole   │
-       │ ha.home.arpa │  │nvr.home.arpa│  │pihole.home.  │
+       │ Home Assistant│  │   LightNVR  │  │    AdGuard Home   │
+       │ ha.home.arpa │  │nvr.home.arpa│  │adguard.home.  │
        │              │  │             │  │    arpa      │
        │   porta 8123 │  │  porta 8080 │  │  porta 53    │
        │  (interna)   │  │  (interna)  │  │   (interna)  │
@@ -80,7 +80,7 @@ exporia o broker ao mesmo caminho que serve a web.
 | Serviço | Configuração | Dados | Gravação |
 |---|---|---|---|
 | Traefik | `/opt/docker/stacks/traefik` | — | — |
-| Pi-hole | `/opt/docker/stacks/pihole` | `/opt/docker/data/pihole` | — |
+| AdGuard Home | `/opt/docker/stacks/adguardhome` | `/opt/docker/data/adguardhome` | — |
 | LightNVR | `/opt/docker/data/lightnvr/etc-lightnvr` | `.../var-lib` | `/opt/lightnvr-recordings` |
 | Home Assistant | `/opt/docker/config/automation/homeassistant` | `/opt/docker/data/automation/homeassistant` | — |
 | Mosquitto | `/opt/docker/config/automation/mosquitto` | `/opt/docker/data/automation/mosquitto/data` | — |
@@ -134,17 +134,17 @@ O servidor não é o gargalo; o bitrate da câmera é.
 
 ## Rede
 
-- `proxy`: rede externa compartilhada por Traefik, Pi-hole, LightNVR e
+- `proxy`: rede externa compartilhada por Traefik, AdGuard Home, LightNVR e
   Home Assistant. Containers se resolvem por nome.
 - `automation`: rede externa compartilhada por Home Assistant e Mosquitto
   (Etapa 14). MQTT circula apenas aqui; 1883 não é publicado no host.
 - ESPHome usa apenas `proxy` (Etapa 15): o painel é web e passa pelo
   Traefik, na porta interna 6052. Não entra na rede `automation`.
 - Nenhum serviço exposto na LAN diretamente — apenas via Traefik.
-- DNS local via Pi-hole (53). Nomes `*.home.arpa` → `192.168.18.254`.
+- DNS local via AdGuard Home (53). Nomes `*.home.arpa` → `192.168.18.254`.
 - `/etc/resolv.conf` do host não é alterado; aponta para o DNS do
   roteador. Os nomes locais são resolvidos pelos clientes configurados
-  para o Pi-hole.
+  para o AdGuard Home.
 - Firewall do host (Etapa 16): `INPUT` DROP com allow de LAN para
   `22/53/80/443`; `DOCKER-USER` bloqueia conexões novas de fora da LAN,
   preservando o tráfego de saída dos containers. Aplicado por
@@ -175,10 +175,10 @@ O servidor não é o gargalo; o bitrate da câmera é.
   preparação/documentação enquanto isso não for resolvido. Ver
   `/opt/docker/config/automation/homeassistant/AUTOMATIONS.md`.
 - Regra permanente: a automação **nunca desliga** infraestrutura (Home Server,
-  RouterOS, switch, HD/LightNVR, Pi-hole, MQTT). Lista de protegidos documentada
+  RouterOS, switch, HD/LightNVR, AdGuard Home, MQTT). Lista de protegidos documentada
   em `/opt/docker/config/automation/homeassistant/AUTOMATIONS.md`.
 - Notificações de infraestrutura continuam na Etapa 20, fora do HA (evita
-  dependência circular com o Pi-hole/HA).
+  dependência circular com o AdGuard Home/HA).
 
 ## LightNVR — consolidação operacional (Etapa 23)
 
@@ -216,8 +216,7 @@ O servidor não é o gargalo; o bitrate da câmera é.
    nenhum firmware compilado, nenhum `/dev/ttyUSB*` mapeado e nenhuma
    integração de dispositivo feita. Descoberta mDNS em bridge ainda não
    testada contra dispositivo real.
-7. ESPHome: `pihole.toml` é editado diretamente no host; o FTL mantém os
-   registros `dns.hosts`. Alterações de DNS devem ser revalidadas com
+7. Use as reescritas DNS do AdGuard Home. Alterações de DNS devem ser revalidadas com
    `dig @192.168.18.254`.
 8. SSH sem chave pública: `PasswordAuthentication yes` mantido (Etapa 16).
    Instalar chave e desativar senha é recomendação pendente.

@@ -967,3 +967,10 @@ Descartada · Adiada.
 - **M1** — RESOLVIDO: dashboard do Traefik com BasicAuth (`traefik-auth`).
 - **M2/cap_drop** — RESOLVIDOS: imagens do Pi-hole/LightNVR por digest e
   `cap_drop: ALL` em todos os containers (2026-10-03).
+
+## ADR-034 — AdGuard Home no lugar do Pi-hole
+
+Substitui a ADR-003 na configuração de homologação. Mantém o IP da LAN,
+os quatro upstreams, PTR local e o painel via Traefik. Publica DNS somente
+em loopback e no IP da LAN em IPv4. A ativação depende do procedimento em
+[stacks/adguardhome](stacks/adguardhome/README.md). Sem mudança no RouterOS.

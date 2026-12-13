@@ -23,12 +23,12 @@
         description: Proxy reverso & TLS
         server: homelab
         container: traefik
-    - Pi-hole:
-        icon: pi-hole.png
-        href: https://pihole.home.arpa/admin/
+    - AdGuard Home:
+        icon: adguard-home.png
+        href: https://adguard.home.arpa/
         description: DNS & bloqueio de ads
         server: homelab
-        container: pihole
+        container: adguardhome
     - MikroDash:
         icon: mdi-router-network
         href: https://mikrodash.home.arpa

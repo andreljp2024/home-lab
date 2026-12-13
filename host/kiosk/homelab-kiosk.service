@@ -1,6 +1,6 @@
 [Unit]
 Description=Quiosque local (Xorg + Fluxbox + Chromium) - console do Home Lab
-# Depois da rede/DNS (o kiosk abre nvr.home.arpa, resolvido pelo Pi-hole) e -
+# Depois da rede/DNS (o kiosk abre nvr.home.arpa, resolvido pelo AdGuard Home) e -
 # critico - do systemd-logind estar de pe: no boot, o X que subia antes do
 # logind perdia o seat quando o logind assumia (DRM/input revogados -> X morria
 # em ~1s). Nao atrasa o boot: apenas roda depois do logind iniciar.

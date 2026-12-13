@@ -57,7 +57,7 @@ RESTIC_SOURCES=(
 #   kuma error.log               - 146 MiB+, log regeneravel
 #   *.bak-* / *.backups          - copias internas do propio lightnvr.db (160MiB)
 #   *.tmp                        - artefatos temporarios de snapshot
-#   gravity*/pihole-FTL*         - dbs regeneraveis pelo Pi-hole
+#   querylog.json*               - consultas DNS privadas e descartáveis
 #   www do lightnvr              - interface web, reproduzida pela imagem
 #   *.log                        - logs (descartaveis)
 #   .git, __pycache__, *.pyc    - repos internos / artefatos Python
@@ -84,15 +84,7 @@ RESTIC_EXCLUDES=(
   '*.bak-*'
   '*.backups'
   '*.tmp'
-  'gravity.db'
-  'gravity_old.db'
-  'gravity.db-journal'
-  'pihole-FTL.db'
-  'pihole-FTL.db-wal'
-  'pihole-FTL.db-shm'
-  '/opt/docker/data/pihole/config/listsCache/'
-  '/opt/docker/data/pihole/config/config_backups/'
-  '/opt/docker/data/pihole/config/gravity_backups/'
+  '/opt/docker/data/adguardhome/work/data/querylog.json*'
   '*.log'
   '*.log.?'
   '/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/*.backups'

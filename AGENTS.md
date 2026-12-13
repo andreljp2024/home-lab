@@ -21,7 +21,7 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 - **NÃO** instalar: Grafana, Prometheus, Zabbix, Loki, Elasticsearch/OpenSearch,
   Portainer, Cockpit, Node-RED, Frigate, ZoneMinder, Shinobi; nem Zigbee2MQTT,
   Z-Wave, Matter, OpenThread. Sem VLAN e sem exposição à WAN.
-- **NÃO** usar tag `latest` cega nem autoupdate. Pi-hole, LightNVR, Traefik e
+- **NÃO** usar tag `latest` cega nem autoupdate. AdGuard Home, LightNVR, Traefik e
   MikroDash são fixados por **digest**; trocar um digest é decisão consciente e
   registrada.
 - **NÃO** alterar LUKS/LVM, o Docker Root Dir (`/var/lib/docker`), o DNS global
@@ -46,7 +46,7 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 - A sessão SSH atual vem de `192.168.18.106`. Trocar o IP do host (`.254`) ou
   reiniciar a rede **derruba a sessão** — use os scripts com rollback
   (`/usr/local/sbin/net-apply-254.sh` / `net-rollback-254.sh`).
-- O host **não** resolve `*.home.arpa` sem apontar para o Pi-hole (o
+- O host **não** resolve `*.home.arpa` sem apontar para o AdGuard Home (o
   `/etc/resolv.conf` usa AdGuard): `dig @192.168.18.254 ha.home.arpa`.
 - Os containers **não** alcançam as portas publicadas do host (bloqueio da ponte
   Docker). Para testar, use o nome/IP do container na rede `proxy`/`automation`.
@@ -133,8 +133,7 @@ zerotier-cli info; zerotier-cli listnetworks   # VPN overlay (ADR-030)
 - Um stack por pasta em `stacks/<funcao>/<servico>/`; o arquivo pode ser
   `docker-compose.yml`, `compose.yml` ou `compose.yaml`.
 - Nomes de host internos são roteados pelo Traefik (`*.home.arpa`) e resolvidos
-  pelo Pi-hole (`dns.hosts` em `pihole.toml`, espelhado em
-  `data/pihole/dnsmasq/99-local.conf`).
+  pelo AdGuard Home (reescritas em `data/adguardhome/conf/AdGuardHome.yaml`).
 - Documentação: toda mudança de infra → `CHANGELOG.md` + doc afetado; manter
   `README-DOCUMENTATION.md` (índice) coerente. Nunca incluir segredos.
 - Timers: `homelab-health.timer` (5 min), `lightnvr-storage-guard.timer`,

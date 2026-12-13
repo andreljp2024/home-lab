@@ -39,7 +39,7 @@ Fonte real por arquivo/dado (inspecionado em 2026-10-07 — `git ls-files`,
 | HAs dados `.storage`, auth | `data/automation/homeassistant/` | **Restic** (arquivo) + **tar por serviço** (consistente) | ✅ | ❌ | ✅ | **db bruto restic = WAL em voo**; usar `ha-config-*.tar.gz` p/ dados |
 | Uptime Kuma | `data/management/uptime-kuma/` | Restic + **tar por serviço** | ✅ | ❌ | ✅ | `kuma.db` consistente via `.backup` do script |
 | LightNVR config + db | `data/lightnvr/` | **Restic + snapshot consistente** (Etapa 31.5; `database/` ativo fora do restic; **self-heal** Etapa 31.6) | ✅ | ❌ | ✅ | **snapshot `lightnvr-*.db` via Backup API** — restore **ENSAIADO** (integrity ok); **restore funcional do container 🟡** (doc 031.5 §14) |
-| Pi-hole (config) | `data/pihole/config/` | Restic + legado | ✅ | ❌ | ✅ | `gravity.db`/`FTL.db` regeneráveis → excluídos por design |
+| AdGuard Home (config) | `data/adguardhome/conf/` | Restic + legado | ✅ | ❌ | ✅ | Restaurar também data/adguardhome/work e validar |
 | Mosquitto (`conf`,`acl`,`passwd`) | `config/automation/mosquitto/` | Git (`conf`) + restic (todos) + tar mosquitto | ✅ | parcial | ✅ | `passwd`/`acl` só restic/legado (Git ignora) |
 | Cloudreve config + db | `/opt/docker/data/cloudreve` | **Restic + snapshot consistente** (`cloudreve-*.db`, 05:35 timer) | ✅ | ❌ | ✅ | `conf.ini` e `uploads/` via restic; snapshot SQLite via timer (05:35) |
 | ESPHome (YAML+secrets) | `data/automation/esphome/` | Restic + legado + tar esphome | ✅ | ❌ | ✅ | cache `.esphome` excluído (regenerável) |
@@ -69,7 +69,7 @@ manual, nunca versionar); o **snapshot consistente do `lightnvr.db`** foi
 |---|---|---|
 | 1 | **O que vem do Git?** | Tudo que é **construção reproduzível**: `stacks/` (composes), `config/` (app), `configs/` (borda), docs, `scripts/*.sh`, `monitoring/`, units de `systemd/` (backup/snapshot, operacionais `homelab-*`/`lightnvr-storage-guard`/`postboot-validate`, `audit-pos-reboot`) e **estado do host** (`host/` — kiosk + `/usr/local/sbin` na 31.4; `host/scripts/` em 2026-12-08). |
 | 2 | **O que vem do backup legado?** | **Configuração pura do host**: `fstab`, `crypttab`, `network/interfaces`, `dhcpcd.conf`, `ssh/sshd_config(.d)`, `docker/daemon.json`, `sysctl.d/*`, `default/grub`, `logrotate.d/*`, `lvm/lvmlocal.conf` — **só** no tar (`backups/system/home-server-*.tar.gz` → `system/etc/`). Não está no restic nem no Git. |
-| 3 | **O que vem do Restic?** | **Dados de aplicação + runtime**: `/opt/docker/data` (bancos, `config`, `acme.json`, Pi-hole config, LightNVR etc.), `config/automation/…/secrets.yaml`, `secrets/`, `.envs/`, `certs/`, `/opt/reports`, `/etc/cron.d` e o drop-in `docker.service.d` (`/opt/scripts` e as units `homelab-*`/`lightnvr-storage-guard`/`postboot-validate` também vêm do **Git** — `host/scripts/` e `systemd/`). |
+| 3 | **O que vem do Restic?** | **Dados de aplicação + runtime**: `/opt/docker/data` (bancos, `config`, `acme.json`, AdGuard Home config, LightNVR etc.), `config/automation/…/secrets.yaml`, `secrets/`, `.envs/`, `certs/`, `/opt/reports`, `/etc/cron.d` e o drop-in `docker.service.d` (`/opt/scripts` e as units `homelab-*`/`lightnvr-storage-guard`/`postboot-validate` também vêm do **Git** — `host/scripts/` e `systemd/`). |
 | 4 | **O que vem dos backups específicos de serviço?** | **Bancos consistentes**: `backups/homeassistant/ha-config-*.tar.gz` (HA `.backup`), `backups/uptime-kuma/*` (Kuma `.backup`), `backups/mosquitto/*`, `backups/esphome/*`. Para **dados** de HA/Kuma **use sempre o tar por serviço**, não o db bruto do restic. |
 | 5 | **O que precisa ser recriado manualmente?** | Perfil do Chromium do kiosk (`~/.config/chromium-kiosk/` — login/ordem da grade); CA do host (`/usr/local/share/ca-certificates/`) derivar de `certs/local/home.arpa.crt`; segredos não versionados (falta uma credencial RTSP/câmera, senha admin do painel, etc.); gravações do NVR (vazio). |
 | 6 | **O que depende de credencial externa?** | Senha do repo restic (papel/gestor), credenciais do destino off-site (**inexistente**), RTSP das câmeras, senhas dos serviços, chaves SSH, passphrase LUKS. |
@@ -88,7 +88,7 @@ manual, nunca versionar); o **snapshot consistente do `lightnvr.db`** foi
 | Docker (config/inventários) | `docker/daemon.json`, `manifests/` | ❌ | ❌ | ✅ | — | — | ✅ (tar) | 🟢 |
 | Compose/stacks | `stacks/` | ✅ | ✅ | ✅ | — | — | ✅ (restore) | 🟢 |
 | Traefik (config + TLs) | `configs/traefik/**`, `data/traefik` | ⚠︎ (sem `.htpasswd`) | ✅ | ✅ | — | — | ✅ | 🟢 |
-| Pi-hole (config) | `data/pihole/config` | ❌ | ✅ | ✅ | — | — | ✅ | 🟢 |
+| AdGuard Home (config) | `data/adguardhome/conf` | ❌ | ✅ | ✅ | — | — | ✅ | 🟢 |
 | Home Assistant | `config/…/homeassistant` + `data` | ⚠︎ (YAMLs) | ✅ (db em voo) | ✅ | ✅ `homeassistant/` (`.backup` consistente) | — | ✅ (tar) | 🟢 |
 | Mosquitto | `config/automation/mosquitto` | ⚠︎ (`conf`) | ✅ | ✅ | ✅ `mosquitto/` | — | ✅ (Etapa 24) | 🟢 |
 | ESPHome | `data/automation/esphome` + YAMLs | ⚠︎ | ✅ | ✅ | ✅ `esphome/` | — | ✅ (Etapa 17) | 🟢 |

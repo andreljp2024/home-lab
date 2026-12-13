@@ -26,7 +26,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | Hostname / FQDN | `homelab` / `homelab.home.arpa` |
 | IP / Gateway | `192.168.18.254/24` **fixo** (`inet static`) / `192.168.18.1` |
 | DNS host | `94.140.14.14`, `94.140.15.15` (ifupdown `post-up`) |
-| DNS LAN | Pi-hole `192.168.18.254:53` |
+| DNS LAN | AdGuard Home `192.168.18.254:53` |
 | Firewall | nftables, INPUT policy drop (`homelab-firewall`) |
 | SSH | porta 22, `PermitRootLogin no`, senha habilitada (A2 pendente) |
 | Console local | X.Org 1.21.1.16 + Fluxbox 1.3.7 + Chromium 154 (quiosque; sem display manager) |
@@ -50,7 +50,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | Nome | Imagem | Rede / IP | Portas host | Status |
 |------|--------|-----------|-------------|--------|
 | traefik | `traefik:v3.7.13@sha256:24841fe2…` (3.7.13) | proxy / .2 | 80, 443 | ATIVO |
-| pihole | `pihole/pihole@sha256:5b9c8cf5…` (v6.4.3, pinado) | proxy / .6 | 53/tcp+udp | ATIVO |
+| adguardhome | `adguard/adguardhome:v1.0.2` por digest | proxy | 53/tcp+udp | HOMOLOGAÇÃO |
 | painel-traefik | `nginx` (digest fixado) | proxy / dinâmico | via Traefik | ATIVO |
 | homeassistant | `homeassistant/home-assistant:2026.9.4` | proxy .8; automation .2 | via Traefik | ATIVO |
 | mosquitto | `eclipse-mosquitto:2.1.2-alpine` | automation / .3 | — (interna) | ATIVO |
@@ -101,7 +101,7 @@ e `cap_drop: ALL`, com `cap_add` mínimas por serviço.
 | Container | Host | Container |
 |-----------|------|-----------|
 | traefik | `/opt/docker/data/traefik`; `/opt/docker/configs/traefik/dynamic`; `/opt/docker/stacks/traefik/traefik.yml`; `/opt/docker/certs/local`; `/opt/docker/logs/traefik`; `/var/run/docker.sock` (ro) | `/etc/traefik`; `/etc/traefik/dynamic`; `/etc/traefik/traefik.yml`; `/etc/traefik/certs`; `/var/log/traefik`; `/var/run/docker.sock` |
-| pihole | `/opt/docker/data/pihole/config`; `/opt/docker/data/pihole/dnsmasq`; `/opt/docker/logs/pihole` | `/etc/pihole`; `/etc/dnsmasq.d`; `/var/log/pihole` |
+| adguardhome | `/opt/docker/data/adguardhome/{conf,work}` | `/opt/adguardhome/{conf,work}` |
 | homeassistant | `/opt/docker/config/automation/homeassistant`; `/opt/docker/data/automation/homeassistant`; `/opt/docker/backups/homeassistant` | `/config`; `/data`; `/backups` |
 | mosquitto | `/opt/docker/config/automation/mosquitto` (ro); `/opt/docker/data/automation/mosquitto/{data,log}`; `/opt/docker/secrets/mosquitto/healthcheck_pass.txt` | `/mosquitto/config`; `/mosquitto/data`; `/mosquitto/log`; `/mosquitto/secrets/healthcheck_pass` |
 | esphome | `/opt/docker/data/automation/esphome` | `/config` |

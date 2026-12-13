@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Executar apenas no host de destino após revisar a configuração e o backup.
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ ${1:-} == --ativar ]] || { echo 'Uso: bash migrar.sh --ativar' >&2; exit 2; }
+for ferramenta in docker dig curl; do command -v "$ferramenta" >/dev/null; done
+arquivo=/opt/docker/data/adguardhome/conf/AdGuardHome.yaml
+[[ -s "$arquivo" ]]
+[[ $(docker inspect -f '{{.State.Running}}' pihole) == true ]]
+if docker inspect adguardhome >/dev/null 2>&1; then
+  echo 'Já existe um container adguardhome. Confira seu estado antes de prosseguir.' >&2
+  exit 1
+fi
+docker network inspect proxy >/dev/null
+docker compose config --quiet
+docker compose pull adguardhome
+docker compose run --rm --no-deps --entrypoint /opt/adguardhome/AdGuardHome adguardhome \
+  --check-config -c /opt/adguardhome/conf/AdGuardHome.yaml -w /opt/adguardhome/work
+reverter() {
+  trap - EXIT INT TERM
+  echo 'Falha na troca. Restaurando Pi-hole.' >&2
+  docker compose stop adguardhome || true
+  docker start pihole || echo 'ATENÇÃO: confira o DNS imediatamente.' >&2
+  exit 1
+}
+trap reverter EXIT
+trap 'exit 1' INT TERM
+docker stop pihole
+docker compose up -d --wait --wait-timeout 120 adguardhome
+for ip in 127.0.0.1 192.168.18.254; do
+  for modo in +tcp +notcp; do
+    for host in adguard home ha nvr drive; do
+      dig +short +tries=1 +time=3 "$modo" "@$ip" "$host.home.arpa" A | grep -Fxq 192.168.18.254
+    done
+  done
+done
+dig +short +tries=2 +time=5 @192.168.18.254 example.org A | grep -Eq '^[0-9]+\.'
+curl -kfsS --max-time 5 --retry 4 --retry-all-errors --resolve adguard.home.arpa:443:127.0.0.1 \
+  https://adguard.home.arpa/login.html -o /dev/null
+trap - EXIT INT TERM
+echo 'AdGuard Home ativo. Pi-hole preservado e parado. Valide o certificado e o acesso de um cliente LAN.'

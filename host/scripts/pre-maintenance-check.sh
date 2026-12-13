@@ -38,7 +38,7 @@ if mountpoint -q /opt/lightnvr-recordings; then ok "HD do NVR montado"; else fai
 
 # 5) Containers criticos em execucao
 missing=""
-for c in traefik pihole lightnvr homeassistant mosquitto esphome; do
+for c in traefik adguardhome lightnvr homeassistant mosquitto esphome; do
   [ "$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null)" = running ] || missing="$missing $c"
 done
 [ -z "$missing" ] && ok "containers criticos em execucao (6/6)" || fail "containers nao running:$missing"
@@ -54,7 +54,7 @@ tmax=$(( ${tmax:-0} / 1000 ))
 
 # 8) Rede e DNS
 ping -c1 -W2 192.168.18.1 >/dev/null 2>&1 && ok "gateway 192.168.18.1 responde" || fail "gateway nao responde"
-[ -n "$(dig +short +time=2 +tries=1 @192.168.18.126 google.com 2>/dev/null)" ] && ok "DNS do Pi-hole responde" || fail "DNS do Pi-hole nao responde"
+[ -n "$(dig +short +time=2 +tries=1 @192.168.18.254 google.com 2>/dev/null)" ] && ok "DNS do AdGuard Home responde" || fail "DNS do AdGuard Home nao responde"
 
 echo
 if [ "$FAIL" -eq 0 ]; then echo "PRE-MANUTENCAO: APTO"; exit 0

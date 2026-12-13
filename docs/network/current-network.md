@@ -14,23 +14,23 @@ Documento consolidado da topologia **real** encontrada no ambiente (Etapa
 
 ## DNS
 
-- **Pi-hole** (container) é o DNS local + ad-block da LAN.
-- `/etc/resolv.conf` do host aponta para o **AdGuard**, não para o Pi-hole
+- **AdGuard Home** (container) é o DNS local + ad-block da LAN.
+- `/etc/resolv.conf` do host aponta para o **AdGuard público**, não para o AdGuard Home
   (decisão documentada: não alterar o DNS global do host).
 - Consultas locais, quando necessário no host, devem usar o filtro explícito
   `dig @192.168.18.254 <nome>.home.arpa`.
-- Nomes resolvidos para `192.168.18.254` (campo `dns.hosts` em `pihole.toml`):
-  `homelab`, `traefik`, `pihole`, `ha`, `nvr`, `esphome`, `home`, `uptime`,
+- Nomes resolvidos para `192.168.18.254` (reescritas DNS):
+  `homelab`, `traefik`, `adguard`, `ha`, `nvr`, `esphome`, `home`, `uptime`,
   `portaria`, `mikrodash`, `nasnet` (`*.home.arpa`); além de
-  `traefik.homelab.local` / `pihole.homelab.local`.
+  `traefik.homelab.local` / `adguard.homelab.local`.
 - Câmeras/CFTV (`dns.hosts`, 2026-10-29): `cam-12`…`cam-19`,
   `cam-22`, `cam-26`, `cam-98` (totem XPE `.98`), `cam-99` (gravador Intelbras
   `.99`) resolvem para o **IP de cada dispositivo** (`192.168.18.NN`), não para
-  o host. `kiosk.home.arpa` **não** entra no Pi-hole de propósito (só
+  o host. `kiosk.home.arpa` **não** entra no AdGuard Home de propósito (só
   `/etc/hosts`; a rota é protegida por allowlist — ver `kiosk.yml`).
-- No **próprio host** (navegador e quiosque da TV), como ele não usa o Pi-hole,
+- No **próprio host** (navegador e quiosque da TV), como ele não usa o AdGuard Home,
   estes nomes são resolvidos por `/etc/hosts` → `127.0.0.1` (linha única com
-  `home`, `ha`, `esphome`, `nvr`, `pihole`, `uptime`, **`portaria`**,
+  `home`, `ha`, `esphome`, `nvr`, `adguard`, `uptime`, **`portaria`**,
   **`mikrodash`**, **`nasnet`** e `traefik.homelab.local`; `kiosk.home.arpa`
   em linha própria). Ao adicionar um serviço novo atrás do Traefik, inclua o
   nome aqui ou o quiosque abrirá em branco (`2026-10-09`: faltava
@@ -47,7 +47,7 @@ dig @192.168.18.254 ha.home.arpa
 
 | Rede | Uso |
 |---|---|
-| `proxy` | Traefik + serviços web (pihole, lightnvr, homepage, uptime-kuma, homeassistant, esphome, mikrodash, nasnet-panel, painel) |
+| `proxy` | Traefik + serviços web (adguardhome, lightnvr, homepage, uptime-kuma, homeassistant, esphome, mikrodash, nasnet-panel, painel) |
 | `automation` | Mosquitto (MQTT) — comunidade isolada, fora do Traefik |
 | `nasnet-routers` | Nasnet Panel + proxies socat (`172.31.0.0/24`) — tráfego 8728 sem TLS isolado; saída TLS para os RBs em 8729 |
 

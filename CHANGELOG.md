@@ -1,3 +1,8 @@
+## 2026-12-13 — AdGuard Home
+
+- Substituição do stack Pi-hole pela versão v1.0.2 fixada por digest. Importador, reversão e testes locais.
+- Integração com Homepage, Traefik, quiosque, manutenção, Uptime Kuma e Restic. Ativação no host pendente.
+
 ## 2026-12-13 — Verificações de backup e instalação
 
 - Conferência de três snapshots adicionais, retenção após verificação e rejeição de marca futura do LightNVR.

@@ -36,7 +36,7 @@ SWAP_WARN=25                          # % de swap em uso
 LOAD_WARN_FACTOR=150                  # load5 > 1.5 x threads
 LOAD_CRIT_FACTOR=200                  # load5 > 2.0 x threads
 TEMP_WARN=85; TEMP_CRIT=95            # temperatura maxima (C)
-CONTAINERS_CRIT="traefik painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage uptime-kuma mikrodash nasnet-panel nasnet-proxy-sevila nasnet-proxy-anjo nasnet-proxy-sfo"
+CONTAINERS_CRIT="traefik painel-traefik adguardhome lightnvr homeassistant mosquitto esphome homepage uptime-kuma mikrodash nasnet-panel nasnet-proxy-sevila nasnet-proxy-anjo nasnet-proxy-sfo"
 # DoorIA em homologacao (ADR-027): monitorado, mas WARN (nao pagina) ate o go-live.
 CONTAINERS_WARN="dooria-postgres dooria-app dooria-asterisk dooria-go2rtc cloudreve"
 # ---------------------------------------------------------------------------
@@ -311,8 +311,8 @@ else cond WARN network_external "Sem conectividade externa (HTTPS)"; fi
   echo; echo "## DNS"
 } >> "$TMP"
 DNS_CRIT=0
-# O IP do host e fixo (192.168.18.254), mas testamos o Pi-hole tambem pelo
-# loopback (docker-proxy escuta em 0.0.0.0:53) para nao depender do IP.
+# O IP do host e fixo (192.168.18.254), mas testamos o AdGuard Home tambem pelo
+# loopback (porta 53 publicada no loopback e na LAN) para nao depender do IP.
 HOST_IP=$(ip -4 -o addr show enp6s0 2>/dev/null | awk '{print $4}' | cut -d/ -f1)
 DNS_SERVERS="127.0.0.1"
 if [ -n "$HOST_IP" ] && [ "$HOST_IP" != "127.0.0.1" ]; then DNS_SERVERS="$DNS_SERVERS $HOST_IP"; fi
@@ -323,16 +323,16 @@ for srv in $DNS_SERVERS; do
     echo "  @$srv google.com -> FALHOU" >> "$TMP"; DNS_CRIT=1
   fi
 done
-if [ "$DNS_CRIT" -eq 1 ]; then cond CRIT dns_pihole "DNS do Pi-hole indisponivel"; else cond OK dns_pihole "DNS do Pi-hole respondendo"; fi
-# Nomes locais: valida que o Pi-hole RESPONDE (nao fixa o IP do host, que e
+if [ "$DNS_CRIT" -eq 1 ]; then cond CRIT dns_adguardhome "DNS do AdGuard Home indisponivel"; else cond OK dns_adguardhome "DNS do AdGuard Home respondendo"; fi
+# Nomes locais: valida que o AdGuard Home RESPONDE (nao fixa o IP do host, que e
 # fixo em 192.168.18.254, mas mantemos a checagem IP-independente).
-for h in homelab ha nvr pihole traefik esphome home uptime mikrodash nasnet; do
+for h in homelab ha nvr adguard traefik esphome home uptime mikrodash nasnet; do
   out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$h.home.arpa" A 2>/dev/null | head -1)
   if [ -n "$out" ]; then echo "  $h.home.arpa -> $out" >> "$TMP"
   else echo "  $h.home.arpa -> FALHOU" >> "$TMP"; cond WARN "dns_local_$h" "DNS local $h.home.arpa nao resolve"; fi
 done
 # aliases .homelab.local roteados pelo Traefik
-for h in traefik pihole; do
+for h in traefik adguard; do
   out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$h.homelab.local" A 2>/dev/null | head -1)
   if [ -n "$out" ]; then echo "  $h.homelab.local -> $out" >> "$TMP"
   else echo "  $h.homelab.local -> FALHOU" >> "$TMP"; cond WARN "dns_local_alias_$h" "DNS local $h.homelab.local nao resolve"; fi
@@ -362,7 +362,7 @@ http_check mikrodash mikrodash.home.arpa /healthz 200
 http_check nasnet  nasnet.home.arpa  /health 200
 http_check cloudreve drive.home.arpa / 200302
 http_check home    home.home.arpa    / 200401
-http_check pihole  pihole.home.arpa  / 200301403302
+http_check adguardhome  adguard.home.arpa  / 200301302303307
 http_check portaria portaria.home.arpa / 200 WARN
 if [ "$(docker inspect mosquitto --format '{{.State.Health.Status}}' 2>/dev/null)" = "healthy" ]; then
   echo "  mosquitto healthcheck -> healthy" >> "$TMP"; cond OK service_mqtt "MQTT (mosquitto) healthy"

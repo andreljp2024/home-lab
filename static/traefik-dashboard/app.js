@@ -82,7 +82,7 @@ const pilulas = (lista, selo = false) => {
   return el('span', null, itens.map((i) => el('span', { classe: 'pilula' + (selo ? ' selo' : ''), texto: i })));
 };
 
-/** Remove o sufixo @provedor para exibição: "pihole@docker" -> "pihole". */
+/** Remove o sufixo @provedor para exibição: "adguardhome@docker" -> "adguardhome". */
 const nomeLimpo = (n) => String(n || '').split('@')[0];
 
 /* ---------- acesso à API ---------- */
