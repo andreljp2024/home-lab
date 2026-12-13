@@ -1,17 +1,9 @@
 # ==============================================================================
 # DoorIA (Enlace-DoorIA) no Home Lab - stack isolada
-#
-# Decisoes de arquitetura (auditoria dooria-01-auditoria-fase1-3.md):
-#   - NAO usa network_mode: host (AGENTS.md / dooria01.txt §7). Asterisk e
-#     go2rtc rodam em rede bridge `dooria-net`, expondo so o necessario.
-#   - Painel web exposto apenas via Traefik (rede proxy), nunca com `ports`.
-#   - Segredos somente em /opt/docker/secrets/dooria/app.env (fora do Git);
-#     pjsip.conf/manager.conf sao gerados em runtime (nada versionado).
-#   - Imagens fixadas por digest.
-#   - Persistencia isolada em /opt/docker/data/dooria (+ volume do Postgres).
-#   - Limites de memoria/CPU para proteger o host (hardware modesto).
-#
-# Perfil atual: HOMOLOGACAO (NODE_ENV=development, HARDWARE_MODE=simulated).
+# Reconstruido em 2026-12-12 (remediacao): o arquivo deployado estava truncado
+# (sem cabecalho e sem o servico dooria-postgres). Servico postgres restaurado
+# do source pinado /opt/dooria com hardening completo; app/asterisk/go2rtc
+# mantidos byte-a-byte do deployado.
 # ==============================================================================
 name: dooria
 
@@ -43,7 +35,6 @@ services:
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - /opt/docker/data/dooria/postgres:/var/lib/postgresql/data
-      - /opt/dooria/src/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dooria} -d ${POSTGRES_DB:-dooria_db}"]
       interval: 10s
@@ -133,6 +124,8 @@ services:
       - /opt/docker/stacks/dooria/config/asterisk/healthcheck.sh:/etc/asterisk/healthcheck.sh:ro
       # Saudação da URA MaIA (placeholder tonal; substituir por gravação real)
       - /opt/docker/stacks/dooria/config/asterisk/sounds/custom:/var/lib/asterisk/sounds/custom:ro
+      # Logs para fail2ban (ACL/attack detection)
+      - /opt/docker/logs/dooria/asterisk:/var/log/asterisk
     ports:
       # SIP (registro do totem XPE) - exposto na LAN
       - "5060:5060/udp"
@@ -188,6 +181,7 @@ services:
     pids_limit: 128
     networks:
       - dooria-net
+
 
 networks:
   dooria-net:

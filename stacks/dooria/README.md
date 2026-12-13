@@ -500,13 +500,19 @@ a anterior ficou como `dooria-app:homolog-pre-p1-20261029`
 - Validação Chromium: admin **5 câmeras** (1 vídeo real 640×480
   `readyState=4` + 4 offline), morador/operador **4**; vídeo estável após F5;
   fallback forçado manteve **1** `captureStream` por 8 s.
-- **Câmeras sem imagem:** são os 4 placeholders offline
-  (`cam-garagem-entrada`, `cam-hall-social`, `cam-salao-festas`,
-  `cam-guarita-interna`). Não há RTSP/go2rtc para elas
-  (`CAMERA_*_ENABLED=false`; a técnica não tem stream próprio). Só
-  `cam-totem-xpe` (`.98`) transmite. Para exibi-las, configurar
-  `GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL`, gerar o `go2rtc.yaml`, subir o
-  go2rtc e marcar a câmera como `online`.
+- **Câmeras do morador (estado 2026-12-13):** as 3 sociais estão **online**,
+  mapeadas por frame+overlay do NVR para as câmeras físicas —
+  `cam-garagem-entrada`=`cam-15` (`.15`, overlay "Portao-Interno", acesso
+  veicular), `cam-hall-social`=`cam-22` (`.22`, lobby/escada) e
+  `cam-salao-festas` (=`gourmet`)=`cam-108` (`.108`, sala com mesas/copa).
+  URLs em `GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL` (`CAMERA_*_ENABLED=true`),
+  streams `camera_garagem/hall/gourmet` no `go2rtc.yaml`. Resta **1 placeholder
+  `offline`**: `cam-guarita-interna` (técnica/restrita, sem stream próprio; 403
+  para morador). Validação: `frame.jpeg` com quadros reais, `/cameras` 4
+  online, RBAC morador 4 (sem a técnica). Para (re)mapear outra câmera, trocar
+  a `GO2RTC_CAMERA_*_URL`, rodar `gen-go2rtc-config.sh`, reiniciar o go2rtc e
+  atualizar `camera_devices` (`stream_url`/`ip_address`/`webrtc_stream_id`/
+  `status='online'`). Rollback em `/root/dooria-cameras-20261213-135441/`.
 - **Ordem da grade (2026-11-09):** `CamerasGrid` ordena câmeras `online`
   primeiro, então o totem ao vivo aparece antes dos placeholders offline; o
   rodapé dos tiles offline mostra **"sem stream"** em vez das métricas falsas

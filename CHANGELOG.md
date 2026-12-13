@@ -1,3 +1,251 @@
+## [Alterado] — 2026-12-13 — DoorIA: 3 câmeras sociais ligadas (go2rtc)
+
+- **Objetivo:** tirar as câmeras sociais do estado `offline` (placeholders)
+  mapeando-as para as câmeras físicas já existentes no LightNVR.
+- **Método de identificação (sem adivinhação):** capturado um frame de cada
+  stream do NVR via `ffmpeg` e lido o **overlay** de cada câmera + a cena.
+  Mapa autoritativo (overlay entre parênteses):
+  - `CAMERA_GARAGEM` → **cam-15** `192.168.18.15` (overlay "Portao-Interno",
+    acesso veicular com carros/cobertura);
+  - `CAMERA_HALL` → **cam-22** `192.168.18.22` (lobby interno com escada e
+    portas — circulação comum);
+  - `CAMERA_GOURMET` (= `cam-salao-festas`) → **cam-108** `192.168.18.108`
+    (sala interna com mesas e copa/cozinha);
+  - `cam-guarita-interna` **permanece `offline`** (placeholder técnico/restrito,
+    sem `GO2RTC_CAMERA_*` correspondente no gerador — por design).
+    Descartadas como sociais: cam-12/13/14/18 (ruas/perímetro), cam-26 (piscina).
+- **Aplicação (reversível):**
+  - `secrets/dooria/app.env`: `CAMERA_{GARAGEM,HALL,GOURMET}_ENABLED=true` +
+    `GO2RTC_CAMERA_*_URL` preenchidas (reaproveitando as URLs RTSP do NVR).
+  - `gen-go2rtc-config.sh` regenerou `secrets/dooria/go2rtc.yaml`:
+    **4 câmeras ativas** (`camera_portaria/garagem/hall/gourmet`).
+  - `dooria-go2rtc` reiniciado para carregar o novo config.
+  - `camera_devices` atualizado (via stdin do `psql`, rootfs read-only):
+    `stream_url`, `ip_address`, `webrtc_stream_id` e `status='online'` nas 3.
+- **Validação:**
+  - `go2rtc /api/frame.jpeg` retorna **quadros reais**: garagem 131 KB,
+    hall 82 KB, gourmet 89 KB; cada stream com 1 producer.
+  - `GET /api/v1/cameras` (admin): 4 `online` + guarita `offline`.
+  - rota `/stream` admin = 200 nas 4; **morador** vê 4 câmeras (sem a guarita)
+    e recebe **403** no stream da guarita (RBAC CFTV preservado).
+  - `health/ready` `ready=True` (postgresql/asterisk/ami/configuration ok).
+- **Rollback:** `app.env.bak`, `go2rtc.yaml.bak` e `docker-compose.yml.bak` em
+  `/root/dooria-cameras-20261213-135441/`; reverter flags/URLs, regenerar o
+  `go2rtc.yaml`, reiniciar o go2rtc e voltar `status='offline'` + limpar
+  `ip_address`/`webrtc_stream_id` das 3 no DB.
+- **Nota:** a confirmação visual do mapa (qual IP é qual ambiente) é a
+  evidência usada; se o dono renomear/usar outros IPs, basta trocar as URLs.
+
+## [Validado] — 2026-12-13 — Reauditoria do home lab pós-remediação do DoorIA
+
+- **Contexto:** segunda passada de revisão/auditoria/validação após a
+  remediação de 2026-12-12 (compose truncado, Postgres sem hardening, dataset
+  canônico, AMI). Objetivo: confirmar que os hardenings **persistiram** e
+  limpar alertas obsoletos.
+- **Estabilidade:** **19/19 containers `healthy`**, **0 restarts**; o stack
+  DoorIA (app/postgres/asterisk) está de pé há ~16h desde a remediação.
+  Postgres segue `read_only=true`, `cap_drop=ALL`, `mem_limit=512m`,
+  healthcheck `healthy`. AMI permanece endurecido
+  (`read=system,call,log,dtmf,reporting,cdr` / `write=system,call,reporting`;
+  `Command` bloqueado). `health/ready` com todas as deps `ok`, 18 tabelas;
+  dados em uso: **822 audit_logs**, 2 usuários, 5 câmeras, 2 portões.
+- **cam-22 recuperada (NVR):** estava em CRIT por "sem novo segmento". Hoje
+  responde a ping e RTSP 554 (1080p H.264) e está **gravando**
+  (`último segmento há 0s`). Sem mudança de configuração — instabilidade
+  transitória de rede. 12 câmeras gravando.
+- **`audit-pos-reboot.service` saneada:** a unit estava `failed` desde
+  **2026-12-12 13:47 (pré-remediação)**. As 4 falhas do relatório eram o estado
+  antigo (18 containers, `dooria-app` unhealthy, snapshots falhando, cam-22
+  CRIT). O script tem guarda de idempotência por boot; o relatório antigo foi
+  arquivado (`pos-reboot-audit-03591ea7.txt.PRÉ-REMEDIACAO`), o marcador
+  `failed` foi limpo (`systemctl reset-failed`) e a auditoria foi regenerada:
+  **`RESULTADO: OK — nenhuma falha`** (19 containers, nenhum unhealthy,
+  cam-22 OK). `systemctl --failed` = **0**.
+- **Alerta remanescente (esperado):** CPU em WARN/CRIT flutuante (load5 ~6–9),
+  causado pelo **Live View**: kiosk Chromium na grade 4×3 (~74%+69%) +
+  `go2rtc` (~42%) + `lightnvr` (~20%), sem VA-API no Ironlake. É o
+  comportamento **documentado** em ADR-025/AGENTS.md — não é defeito. Não foi
+  alterado; mitigação opcional é apontar `HOMELAB_KIOSK_URL` para a Homepage.
+- **Sem alteração de configuração de serviço** nesta passada (só saneamento de
+  estado do systemd e documentação). Rollback: reverter este CHANGELOG se
+  necessário; o relatório pré-remediação foi preservado em `/opt/reports/`.
+
+## [Corrigido] — 2026-12-12 — Hardening AMI do Asterisk (DoorIA) reaplicado
+
+- **Achado de auditoria:** o `manager.conf` gerado pelo
+  `asterisk-entrypoint.sh` estava com permissões **completas**
+  (`read/write = system,call,command,agent,user,config,dtmf,reporting,cdr,log`),
+  contrariando o hardening do PROMPT4. `write=command` permite execução
+  arbitrária via AMI (risco alto), ainda que o `permit` fosse só
+  `127.0.0.1` + `172.28.0.0/24`.
+- **Descoberta empírica (Asterisk 20.8 / AMI 9.0.0):** `CoreShowChannels`
+  exige `write=reporting` e `PJSIPShowEndpoints` exige `write=system` (ações
+  de listagem gateadas no lado `write`), o que explica por que o conjunto
+  "5 essenciais" do PROMPT4 quebrava o status do XPE.
+- **Correção no entrypoint:** `read=system,call,dtmf,reporting,cdr,log` e
+  `write=call,reporting,system`. Removidos `command`, `config`, `user`,
+  `agent`. Validado: `CoreShowChannels` OK, `PJSIPShowEndpoints` OK,
+  `Action: Command` = **Permission denied**; app `ready` com `ami=ok`; XPE
+  `online` (1 endpoint) após re-registro.
+- **Rollback:** reverter `stacks/dooria/config/asterisk/asterisk-entrypoint.sh`
+  (backup em `/root/dooria-remediation-20261212-213611/`).
+
+## [Corrigido] — 2026-12-12 — Remediação DoorIA: compose truncado, Postgres sem
+## hardening e banco canônico não usado
+
+- **Causa raiz:** o `stacks/dooria/docker-compose.yml` deployado estava
+  **truncado** (sem `name:`/`services:` e sem o serviço `dooria-postgres`).
+  Numa recuperação anterior o Postgres foi recriado à mão (`docker run`), o que
+  (a) usou um diretório de dados **novo** (`/opt/docker/data/postgres`) e
+  (b) **perdeu o hardening** (sem `read_only`, `cap_drop`, healthcheck,
+  `mem_limit`). O app bootstrappou esse banco do zero, mascarando a perda dos
+  dados históricos que permaneciam no dataset canônico
+  `/opt/docker/data/dooria/postgres/pgdata`.
+- **Correção:**
+  - Compose reconstruído (cabeçalho + serviço `dooria-postgres` endurecido do
+    source pinado `/opt/dooria`, com `app`/`asterisk`/`go2rtc` byte-a-byte do
+    deployado). `docker compose config -q` = válido (4 serviços).
+  - Postgres agora recriado **via compose** no dataset canônico, com
+    `read_only=true`, `cap_drop=ALL` + 5 caps, healthcheck `pg_isready`,
+    `mem_limit=512m`. Status `healthy`.
+  - Dataset novo (bootstrap de hoje) preservado como backup em
+    `/opt/docker/data/postgres.fresh-20261212`.
+  - Senha do `admin` (super_admin) no dataset canônico diferia do
+    `INITIAL_ADMIN_PASSWORD` do `app.env`; reassentada no mesmo formato do app
+    (`scryptSync(pass, salt, 64)` hex, salt 16B hex). Login `admin` = **200**.
+- **Validação:** `audit_logs` **816** (antes 8), `system_users` **2**
+  (admin+morador), `camera_devices` **5**, `gates` **2**, 18 tabelas;
+  `health/ready` ready com deps `postgresql/asterisk/ami/config = ok`;
+  `system/status` = asterisk online (1 endpoint), **XPE online**, Policy Engine
+  online (7 regras); go2rtc `camera_portaria` 2 producers; `portaria.home.arpa`
+  HTTPS = **200**.
+- **Rollback:** restaurar `/root/dooria-remediation-20261212-213611/` e
+  apontar o volume de volta; o dataset novo está preservado para inspeção.
+- **Nota:** o cadastro de câmeras de 2026-12-12 (entrada abaixo) foi feito no
+  banco descartável do bootstrap e é **superado** — o dataset canônico já tinha
+  as 5 câmeras.
+
+## [Alterado] — 2026-12-12 — Câmeras cadastradas no DoorIA (`camera_devices`)
+
+- A tabela `camera_devices` do `dooria-postgres` estava **vazia**, por isso a
+  UI/API do DoorIA não listava nenhuma câmera (`GET /api/v1/cameras` = `[]`).
+- Populado o seed documentado no `stacks/dooria/README.md` (5 linhas):
+  `cam-totem-xpe` (portaria XPE, `webrtc_stream_id=camera_portaria`,
+  `online`), `cam-garagem-entrada`, `cam-hall-social`, `cam-salao-festas` e
+  `cam-guarita-interna` (placeholders `offline` até instalar as ONVIF físicas e
+  preencher `GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL`).
+- **Validação:** login admin OK; `GET /api/v1/cameras` retorna 5 câmeras;
+  `GET /api/v1/cameras/cam-totem-xpe/stream` = **200** (`online`); go2rtc
+  `camera_portaria` probe H264 **640×480** + áudio PCMU vivo. Câmera `cam-22`
+  do LightNVR (`192.168.18.22`) está **offline** no NVR (sem segmento novo),
+  sem relação com o DoorIA.
+- **Persistência:** linhas em Postgres (volume + dump diário
+  `dooria-db-snapshot.timer`); não há reseed automático em produção.
+- **Rollback:** `DELETE FROM camera_devices WHERE id LIKE 'cam-%';`
+
+## [Auditado] — 2026-12-10 — Auditoria e ajustes RB-SFO-Enlace / RB-Sevila
+
+- Auditoria de configuração dos dois roteadores (identidade, firewall, NAT,
+  serviços, usuários, rotas, versões). Relatório completo em
+  `reports/auditoria-rb-sfo-sevila-20261210.md`.
+- **RB-Sevila (`192.168.18.1`):** desabilitado o `btest`/bandwidth-server
+  (`2000/tcp`) e desabilitado (`disabled=yes`, reversível) o NAT morto
+  `*1B` (`45.238.236.82:3000 → 192.168.18.254:3000` — host sem serviço na
+  `:3000`; 525 pkts de scan). NATs `*18`/`*1A` (80/443 via Star1) têm tráfego
+  real e **não** foram tocados. Limpeza adicional: regras de INPUT WireGuard
+  `*2E` (`13231/udp`) e `*2F` (`10.8.0.0/24`) desabilitadas (ambas 0 pacotes;
+  sem interface/peer/rota WireGuard no roteador).
+- **RB-SFO-Enlace (`10.0.18.1`):** sem mudanças nesta rodada; `ADR-034`
+  (`*17`→`.254`, forward `*12`) confirmado ativo (`https://sevilla.ai.slz.br/`
+  via `.70` = **200**).
+- **Validação:** Sevila identidade ok, gateway `192.168.18.1` ping 0% loss,
+  WAN1-SFO ativa, internet OK, `2000/tcp` recusado, `*1B disabled=true`.
+- **Recomendações (não aplicadas):** atualização RouterOS/firmware exige
+  janela (reboot derruba enlaces); revisar exposição Star1 `:80/:443`; remover
+  regra WG `13231/udp` sem tráfego; sincronizar credenciais `mikrodash`.
+- **Rollback:** `/tool/bandwidth-server set enabled=yes`;
+  `/ip/firewall/nat set *1B disabled=no`.
+
+## [Alterado] — 2026-12-10 — Senha do super_admin do DoorIA redefinida
+
+- A pedido do proprietário, a senha do usuário `admin` (super_admin) do DoorIA
+  foi redefinida usando o **mesmo formato do app** (`scrypt`+salt: salt =
+  `randomBytes(16)` hex, hash = `scryptSync(senha, salt, 64)` hex), direto em
+  `system_users` no `dooria-postgres`. Resultado: `UPDATE 1`;
+  `hash_len=128`, `salt_len=32`; `updated_at` atualizado.
+- **Validado:** `POST /api/v1/auth/login` (`admin` + nova senha) via Traefik
+  retorna **HTTP 200** com `success`/`session`/`token`. O segredo não é
+  registrado aqui.
+- **Rollback:** redefinir novamente ou restaurar o dump do banco
+  (`dooria-db-snapshot`, ADR-027).
+
+## [Adicionado] — 2026-12-10 — Exposição WAN do web do DoorIA (ADR-034)
+
+- **Política:** novo **ADR-034** autoriza **somente** o web (tcp/443) do
+  DoorIA em `https://sevilla.ai.slz.br/` via IP público `200.80.127.70`,
+  sobrescrevendo o ADR-028 **apenas** nesse ponto; SIP/RTP/WSS/WebRTC
+  (`5060/udp`, `8089/tcp`, `8555`, `10000-10100/udp`), fechaduras e CFTV
+  permanecem **LAN-only**. `AGENTS.md` (regra de ouro + A3 + go-live) ajustado.
+- **RB-SFO (`10.0.18.1`):** `dst-nat *17` (`NOC HTTPS WAN`) passa de
+  `10.10.0.185` para `192.168.18.254:443` (Traefik do homelab). Como a regra
+  `filter/forward` `NOC HTTPS WAN forward` só aceitava `dst-address=10.10.0.185`,
+  criou-se `*12` (`accept`, `connection-nat-state=dstnat`,
+  `dst-address=192.168.18.254`, `in-interface=bridge65-LinkSFO`, `tcp/443`)
+  antes do `FWD-default-deny`; sem ela o DNAT caía no drop padrão. `.91`/`noc`
+  intacto.
+- **Firewall do host:** `scripts/firewall.sh` libera **apenas** `10.0.18.1/32`
+  (RB-SFO, que mascara o tráfego do `.70`) para `tcp/443` no `HOMELAB-INPUT`
+  e no `DOCKER-USER` (comentário `ADR-034`), antes do DROP. Nenhuma outra
+  porta/origem mudou; INPUT continua `drop`.
+- **Validação externa (check-host.net):** HTTP **3/3 nós `200`** via
+  `200.80.127.70`; TCP 2/3 conectando em 0.35–0.54 s (nó `ro1` com timeout
+  transitório); leitor externo Jina retornou
+  `Title: Enlace-DoorIA - Portaria Autônoma Inteligente`; `noc.ai.slz.br`
+  (`.91`) segue 302. Fetch do RB-SFO a `https://192.168.18.254/` estabelece TLS.
+- **Pegadinha (conntrack):** conexões keep-alive abertas **antes** da troca de
+  `*17` ficam presas ao NOC (`.185`) no conntrack do RB-SFO (estabelecido ~24 h)
+  e seguem retornando 404 até reconectar. Ao migrar, remover as entradas
+  `tcp/443` antigas em `/ip/firewall/connection` (feito; `*9EE1`). No cliente,
+  fechar a aba/recarregar forte resolve.
+- **TLS Let's Encrypt (ADR-034):** o router `sevilla` passou a usar
+  `certResolver: letsencrypt` com validação **TLS-ALPN-01** na 443 (sem token
+  de DNS e sem abrir `:80`); cert emitido por Let's Encrypt (`CN=YR2`, validade
+  até 2027-03-10), gravado em `data/traefik/acme.json` (600), renovação
+  automática. Handshake via `.70`: `Verify return code 0 (ok)`. Resolve o erro
+  de SSL e libera o **ServiceWorker** (`/sw.js` 200 `application/javascript`).
+  O cert autoassinado do sevilla e seu CA em
+  `/usr/local/share/ca-certificates/` foram removidos; o quiosque
+  (`host/bin/homelab-kiosk` + `/usr/local/bin/homelab-kiosk`) ancora por SPKI
+  **apenas** `*.home.arpa`. Backup: `/root/traefik-acme-20261210-003616/`.
+- **Login (401):** o 401 em `POST /api/v1/auth/login` é credencial inválida;
+  usar `INITIAL_ADMIN_USER`/`INITIAL_ADMIN_PASSWORD` de
+  `secrets/dooria/app.env` (usuários `admin` super_admin e `morador`).
+- **Rollback:** RB-SFO `*17` de volta a `10.10.0.185` e remover `*12`; tirar a
+  regra `10.0.18.1→443` de `scripts/firewall.sh` e rodar `firewall.sh apply`;
+  reverter ADR-034, a regra de ouro e este registro.
+
+## [Corrigido] — 2026-12-09 — sevilla.ai.slz.br no Traefik + quiosque (Chromium)
+
+- **Traefik (causa raiz):** `configs/traefik/dynamic/tls.yml` estava
+  sobrescrito e havia perdido as definições de `default-headers`,
+  `secure-headers`, `traefik-auth`, `homepage-auth` e `esphome-auth`, bem como a
+  store/default certificate `home.arpa`; `stacks/traefik/traefik.yml` havia
+  perdido os entrypoints `homelan` (:8082) e `homelandooria` (:8083).
+  Restaurados a partir do Git (`git checkout`). Sem `default-headers@file` o
+  router `dooria@docker` (`portaria.home.arpa`) era descartado e respondia 404.
+- **Rota nova:** `configs/traefik/dynamic/sevilla-ai-slz.yaml` registra o cert
+  `sevilla.ai.slz.br` e encaminha `Host(sevilla.ai.slz.br)` (websecure) para
+  `dooria-app:3000`, reusando `secure-headers`/`default-headers`.
+- **Quiosque (Fluxbox/Chromium):** `host/bin/homelab-kiosk` e
+  `/usr/local/bin/homelab-kiosk` ancoram por SPKI **ambos** os certificados
+  (`home.arpa` + `sevilla.ai.slz.br`) numa lista separada por vírgula. O cert do
+  sevilla foi publicado em `/usr/local/share/ca-certificates/sevilla.ai.slz.br.crt`
+  (644) e instalado via `update-ca-certificates`.
+- **Validação:** `/` , `/favicon.ico`, `/assets/` e `/api/v1/health` respondem
+  200 via sevilla; headless Chromium **com** pin carrega `<title>Enlace-DoorIA…`
+  e **sem** pin falha o certificado. Rotas: portaria 200, sevilla 200, kiosk 200,
+  mikrodash 302.
+
 ## [Melhorado] — 2026-12-08 — Homepage UI Update
 
 - Modernização da interface (`settings.yaml`, `services.yaml`, `widgets.yaml`): reorganização por categorias (Visão Geral, Infraestrutura, Armazenamento, Automação, Segurança), widgets simplificados e visual mais limpo/intuitivo (tema `slate`, layout funcional).

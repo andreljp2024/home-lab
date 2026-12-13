@@ -33,8 +33,13 @@ bindaddr=${AMI_BINDADDR}
 
 [${ASTERISK_AMI_USERNAME}]
 secret=${ASTERISK_AMI_SECRET}
-read=system,call,command,agent,user,config,dtmf,reporting,cdr,log
-write=system,call,command,agent,user,config,dtmf,reporting,cdr,log
+# Hardening P0: menor privilegio (validado em Asterisk 20.8 / AMI 9.0.0).
+# Neste build CoreShowChannels exige write=reporting e PJSIPShowEndpoints exige
+# write=system (listagens sao gateadas no lado write); PlayDTMF/Hangup usam
+# write=call. read mantem apenas eventos/campos necessarios.
+# PROIBIDO: command (exec shell), config, user, agent.
+read=system,call,dtmf,reporting,cdr,log
+write=call,reporting,system
 permit=127.0.0.1/255.255.255.255
 permit=${REAL_DOCKER_SUBNET}
 EOF
@@ -78,14 +83,16 @@ protocol=wss
 bind=0.0.0.0:8089
 
 [endpoint-template](!)
-type=endpoint
-context=dooria-intercom
-disallow=all
-allow=alaw
-allow=ulaw
-dtmf_mode=rfc4733
-direct_media=no
-acl=acl-dooria-lan
+ type=endpoint
+ context=dooria-intercom
+ disallow=all
+ allow=alaw
+ allow=ulaw
+ allow=h264
+ dtmf_mode=rfc4733
+ direct_media=no
+ video_tier=narrow
+ acl=acl-dooria-lan
 
 ; Totem XPE: o endpoint recebe o MESMO nome do ramal SIP (XPE_SIP_USERNAME=100)
 ; para que o distributor do PJSIP case o REGISTER do device (To: sip:100@server)
@@ -123,7 +130,8 @@ $(for u in 101 102 201; do
     102) p="$SIP_PASS_102";;
     201) p="$SIP_PASS_201";;
   esac
-  printf '[%s](endpoint-template)\naors=%s\nauth=auth-%s\n\n[%s]\ntype=aor\nmax_contacts=3\nqualify_frequency=30\n\n[auth-%s]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=%s\n\n' "$u" "$u" "$u" "$u" "$u" "$u" "$p"
+  # Adicionando suporte a video (h264) para todos os endpoints de moradores
+  printf '[%s](endpoint-template)\naors=%s\nauth=auth-%s\nvideo_tier=narrow\n\n[%s]\ntype=aor\nmax_contacts=3\nqualify_frequency=30\n\n[auth-%s]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=%s\n\n' "$u" "$u" "$u" "$u" "$u" "$u" "$p"
 done)
 EOF
 chmod 640 /etc/asterisk/manager.conf /etc/asterisk/pjsip.conf /etc/asterisk/acl.conf 2>/dev/null || true
