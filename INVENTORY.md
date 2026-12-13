@@ -62,7 +62,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | nasnet-proxy-sevila | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .11 | — (interna) | ATIVO |
 | nasnet-proxy-anjo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .12 | — (interna) | ATIVO |
 | nasnet-proxy-sfo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .13 | — (interna) | ATIVO |
-| lightnvr | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2, pinado) | proxy / .7 | 8556/tcp+udp (WebRTC) | ATIVO |
+| lightnvr | `ghcr.io/opensensor/lightnvr:0.51.0@sha256:7745513b…` (0.51.0, pinado) | proxy | 8556/tcp+udp (WebRTC) | HOMOLOGAÇÃO |
 | cloudreve | `cloudreve/cloudreve@sha256:5c6c5baf…` (4.19.1, pinado) | proxy / dinâmico | via Traefik | ATIVO |
 | dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (homolog) |
 | dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (homolog) |

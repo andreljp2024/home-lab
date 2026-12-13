@@ -1,3 +1,7 @@
+## 2026-12-13 — LightNVR 0.51.0 em homologação
+
+- Imagem oficial por digest, validação do Compose no CI e procedimento de recuperação em stacks/lightnvr/README.md. Host ainda não atualizado.
+
 ## 2026-12-13 — Conferência antes da troca de DNS
 
 - Comparação com dns.hosts, bloqueio de execução concorrente e teste de resolução após reversão.

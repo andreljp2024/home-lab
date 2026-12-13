@@ -9,7 +9,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 |---|---|---|---|---|
 | `traefik` | `traefik:v3.7.13` (digest fixado) | `proxy` | proxy reverso + TLS `*.home.arpa` | `https://traefik.home.arpa` (painel, basicAuth) |
 | `pihole` | `pihole/pihole` (digest fixado) | `proxy` | DNS + ad-block | `https://pihole.home.arpa` |
-| `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.48.2) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
+| `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.51.0) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
 | `homepage` | `ghcr.io/gethomepage/homepage:v2.4.0` | `proxy` | painel central | `https://home.home.arpa` |
 | `uptime-kuma` | `louislam/uptime-kuma:2.5.5` | `proxy` | monitor de disponibilidade | `https://uptime.home.arpa` |
 | `cloudreve` | `cloudreve/cloudreve:4.19.1` (digest fixado) | `proxy` | armazenamento em nuvem pessoal (SQLite) | `https://drive.home.arpa` |

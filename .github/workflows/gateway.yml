@@ -19,6 +19,7 @@ jobs:
           python-version: "3.12"
       - run: python3 -m pip install bcrypt PyYAML
       - run: docker compose -f stacks/adguardhome/docker-compose.yml config --quiet
+      - run: docker compose -f stacks/lightnvr/docker-compose.yml config --quiet
       - name: Validar DNS com o AdGuard Home oficial
         run: |
           curl -fsSL --retry 3 https://github.com/AdguardTeam/AdGuardHome/releases/download/v1.0.2/AdGuardHome_linux_amd64.tar.gz -o "$RUNNER_TEMP/agh.tar.gz"

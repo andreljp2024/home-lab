@@ -7,13 +7,36 @@ restrito: `600`, UID `10001`).
 ## Container
 
 - Compose: `/opt/docker/stacks/lightnvr/docker-compose.yml`
-- Imagem: `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (oficial; **digest fixado**)
-- Versão: `0.48.2` (build 2026-11-13; upgrade de `0.44.3` em 2026-11-26)
+- Imagem: `ghcr.io/opensensor/lightnvr:0.51.0@sha256:7745513b230025122168305b5993b308281a85b6dd5b74d5df82d155fc7c0caf`
+- Versão de homologação: [0.51.0](https://github.com/opensensor/lightNVR/releases/tag/v0.51.0). Implantação no host pendente.
 - Rede: `proxy` (externa). Porta publicada: `8556/tcp+udp` (WebRTC). `8080`
   (web), `8554` (RTSP) e `8555` (go2rtc) são internas; `1984` é loopback.
 - `security_opt: no-new-privileges:true`; bridge (não host); sem socket Docker.
 - Healthcheck: `curl -fsS http://127.0.0.1:8080/api/health`.
 - TZ: `America/Fortaleza`.
+
+## Atualização de 0.48.2 para 0.51.0
+
+Apenas a referência da imagem mudou no Compose. A nova versão inclui
+alterações em go2rtc e SQLite. Não habilitar a saída externa opcional.
+Antes da janela de manutenção, validar o Compose e baixar a imagem no
+diretório do stack com `docker compose config --quiet` e `docker compose pull lightnvr`.
+Confirmar a montagem de /opt/lightnvr-recordings e guardar uma cópia privada
+da configuração, da imagem em uso e do Compose anterior. Executar
+`/opt/docker/scripts/lightnvr-db-snapshot.sh` e verificar se existe um novo
+snapshot íntegro em /var/backups/lightnvr. Preservá-lo fora da retenção.
+
+Na janela, com a gravação temporariamente interrompida, atualizar apenas o
+serviço com `docker compose up -d --no-deps --wait --wait-timeout 240 lightnvr`.
+Conferir saúde, versão, 13 câmeras, gravações novas e anteriores, RTSP,
+WebRTC e consumo de CPU e memória. Não considerar a saúde HTTP suficiente.
+
+Em caso de falha, parar o serviço e preservar o estado novo para análise.
+Restaurar a configuração e o Compose anterior com `ghcr.io/opensensor/lightnvr@sha256:67c5e589e0d061701afd249c8be83a2726d2eb0d08ce41629e66a19d6f165cbf`.
+Se o banco mudou, restaurar o snapshot anterior com o serviço parado,
+sem misturar WAL/SHM de outra versão. Preservar os arquivos de vídeo.
+A restauração do banco pode perder índices e alterações posteriores ao
+snapshot. Recriar apenas o LightNVR e repetir as verificações.
 
 ## Persistência (bind mounts)
 

@@ -198,10 +198,9 @@ auto-authorize/membros nele, não no ZeroTier Central. Rollback em
 ## 10. LightNVR
 
 - Função: CFTV — gravação contínua RTSP das câmeras.
-- Status: **ATIVO / TESTADO**.
-- Container: `lightnvr` — imagem `ghcr.io/opensensor/lightnvr@sha256:67c5e589…`
-  (digest fixado; versão **0.48.2** desde 2026-11-26; antes `0.44.3` desde
-  2026-10-28 e `caubequay00/lightnvr` 0.34.5). Rede `proxy` (IP dinâmico).
+- Status da atualização: homologação, sem confirmação no host.
+- Container: `lightnvr` — imagem `ghcr.io/opensensor/lightnvr:0.51.0@sha256:7745513b…`
+  (versão anterior 0.48.2). Rede `proxy` (IP dinâmico).
   Portas internas: 8080 (web), 8554/8555 (RTSP/WebRTC); 1984 é loopback.
   Porta publicada: `8556/tcp+udp` (WebRTC). Acesso: `nvr.home.arpa`.
 - Câmeras (13 cadastradas; 12 gravando; 11 com tile; `cam-16` desabilitada):

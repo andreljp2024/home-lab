@@ -204,8 +204,8 @@ O servidor não é o gargalo; o bitrate da câmera é.
 
 1. LightNVR: senha alterada de `admin/admin` (2026-10-03) para a credencial
    padronizada; a rotação RTSP das câmeras (M4) segue pendente.
-2. LightNVR: imagem oficial `ghcr.io/opensensor/lightnvr` **0.48.2** fixada por
-   digest (2026-10-03; upgrade do fork `caubequay00` 0.34.5) — não usa `latest`.
+2. LightNVR: imagem oficial `ghcr.io/opensensor/lightnvr` **0.51.0** fixada por
+   digest em homologação — não usa `latest`.
 3. Câmeras `.12` e `.14` sofreram lockout de autenticação — ver
    `/opt/reports/etapa-12-lightnvr-capacidade.txt`.
 4. RouterOS: DHCP/DNS local ainda não configurados (etapas 07/08

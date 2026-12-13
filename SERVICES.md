@@ -17,7 +17,7 @@ NÃO IMPLEMENTADO.
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | ATIVO/TESTADO | `ha.home.arpa` | Automação |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | ATIVO/TESTADO | rede `automation` | Broker MQTT |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | ATIVO (sem dispositivo) | `esphome.home.arpa` | Device builder |
-| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2) | ATIVO/TESTADO | `nvr.home.arpa` | CFTV/gravação |
+| LightNVR | `ghcr.io/opensensor/lightnvr:0.51.0@sha256:7745513b…` (0.51.0) | HOMOLOGAÇÃO | `nvr.home.arpa` | CFTV/gravação |
 | DoorIA | `dooria-app:homolog` + Asterisk/go2rtc/Postgres | ATIVO (HOMOLOGAÇÃO) | `portaria.home.arpa` | Porteiro/interfone IP |
 | ZeroTier | `zerotier-one` 1.16.2 (apt) | ATIVO/TESTADO | `10.87.66.73` (`vpn_vps_enlace`) | VPN overlay (ADR-030) |
 | WireGuard/Tailscale | — | NÃO IMPLEMENTADO | — | VPN alternativas |
