@@ -20,7 +20,9 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
   nem `docker volume prune` (política da Etapa 19).
 - **NÃO** instalar: Grafana, Prometheus, Zabbix, Loki, Elasticsearch/OpenSearch,
   Portainer, Cockpit, Node-RED, Frigate, ZoneMinder, Shinobi; nem Zigbee2MQTT,
-  Z-Wave, Matter, OpenThread. Sem VLAN e sem exposição à WAN.
+  Z-Wave, Matter, OpenThread. Sem VLAN. Exposição à WAN proibida, **exceto**
+  o web do DoorIA em `sevilla.ai.slz.br` via `.70` (ADR-034); SIP/RTP/WebRTC
+  seguem LAN-only.
 - **NÃO** usar tag `latest` cega nem autoupdate. Pi-hole, LightNVR, Traefik e
   MikroDash são fixados por **digest**; trocar um digest é decisão consciente e
   registrada.
@@ -163,14 +165,14 @@ zerotier-cli info; zerotier-cli listnetworks   # VPN overlay (ADR-030)
   destino autorizado.
 - **A2** SSH por chave pública (hoje só senha).
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
-- **A3** acesso remoto externo (WAN) — **bloqueado**: manter postura
-  **LAN-only, sem WAN** (ADR-028, AGENTS.md). O usuário solicitou expor
-  `home.ai.slz.br` via tunnel Cloudflare; rejeitado por risco crítico de
-  segurança física (portaria, fechaduras, PIN de encomendas, convites QR,
-  câmeras CFTV na internet pública). Caminho suportado: **VPN (Etapa 08)**.
-  Para avançar, necessário novo ADR autorizando exposição WAN e alteração
-  das regras de ouro do `AGENTS.md`. Documentado em `CHANGELOG.md`
-  (2026-10-27).
+- **A3** acesso remoto externo (WAN) — **parcialmente autorizado**: o web do
+  DoorIA em `sevilla.ai.slz.br` via `200.80.127.70` foi liberado pelo
+  **ADR-034** (RB-SFO `*17` → `192.168.18.254:443` + firewall só
+  `10.0.18.1→tcp/443`). O restante segue **LAN-only**: SIP/RTP/WebRTC,
+  fechaduras, CFTV e demais UIs **não** vão para a WAN (ADR-028 mantido nesses
+  pontos). Tunnel Cloudflare para `home.ai.slz.br` continua **rejeitado** por
+  risco crítico de segurança física. Caminho suportado para o resto: **VPN
+  (Etapa 08)**. Documentado em `CHANGELOG.md` (2026-10-27 e 2026-12-10).
 - **Nasnet Panel — implantado (2026-11-17, ADR-032):** stack
   `stacks/management/nasnet-panel/`, `https://nasnet.home.arpa`, sem portas
   publicadas e sem WAN. **Sem login próprio**: o navegador envia as
@@ -251,9 +253,10 @@ zerotier-cli info; zerotier-cli listnetworks   # VPN overlay (ADR-030)
 - **DoorIA** go-live: habilitar **SIP no XPE-3115-IP** (`.98`, porta 5060
   fechada hoje) e registrar o ramal `100`; preencher `CONDO_*` e
   `XPE_RTSP_PASSWORD` reais em `secrets/dooria/app.env`; testar áudio
-  bidirecional e DTMF `*07`/`*08`; só então `NODE_ENV=production`. Exposição
-  **LAN-only, sem WAN** e ACL `acl-dooria-lan` já decididas no **ADR-028**
-  (firewall do host inalterado). Ver ADR-027, ADR-028 e `stacks/dooria/README.md`.
+  bidirecional e DTMF `*07`/`*08`; só então   `NODE_ENV=production`. **Web público** (`sevilla.ai.slz.br`, tcp/443) liberado
+  pelo **ADR-034**; SIP/RTP/WSS/WebRTC e a ACL `acl-dooria-lan` continuam
+  **LAN-only** conforme **ADR-028** (softphone remoto só via VPN). Ver ADR-027,
+  ADR-028, ADR-034 e `stacks/dooria/README.md`.
 - Descoberta ONVIF periódica **quebrada upstream** no LightNVR (0.42.9 e ainda
   logando erro no start da 0.48.2) — usar o botão da UI
   (`POST /api/onvif/discovery/discover`).

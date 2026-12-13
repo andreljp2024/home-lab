@@ -44,18 +44,26 @@ export DISPLAY
 export LANG="${LANG:-pt_BR.UTF-8}"
 export LANGUAGE="${LANGUAGE:-pt_BR:pt:en}"
 
-# Ancora de confianca no certificado local (SPKI SHA-256 da chave publica).
-# Fonte publica: /usr/local/share/ca-certificates/home.arpa.crt (644).
-CA=/usr/local/share/ca-certificates/home.arpa.crt
-SPKI=""
-if [ -r "$CA" ] && command -v openssl >/dev/null 2>&1; then
-    SPKI=$(openssl x509 -in "$CA" -pubkey -noout 2>/dev/null \
-        | openssl pkey -pubin -outform der 2>/dev/null \
-        | openssl dgst -sha256 -binary 2>/dev/null \
-        | openssl base64 -A 2>/dev/null)
+# Ancoras de confianca nos certificados autoassinados locais (SPKI SHA-256).
+# Fontes publicas (644), legiveis pelo usuario do quiosque:
+#   /usr/local/share/ca-certificates/home.arpa.crt -> *.home.arpa
+# sevilla.ai.slz.br usa Let's Encrypt (CA publica confiavel): nao precisa de pin.
+# A lista de SPKI e separada por virgula (formato do Chromium). Sem isso, abrir
+# *.home.arpa no --kiosk cai em erro de certificado e a tela fica cinza.
+SPKI_LIST=""
+if command -v openssl >/dev/null 2>&1; then
+    for CA in /usr/local/share/ca-certificates/home.arpa.crt; do
+        [ -r "$CA" ] || continue
+        s=$(openssl x509 -in "$CA" -pubkey -noout 2>/dev/null \
+            | openssl pkey -pubin -outform der 2>/dev/null \
+            | openssl dgst -sha256 -binary 2>/dev/null \
+            | openssl base64 -A 2>/dev/null)
+        [ -n "$s" ] || continue
+        if [ -n "$SPKI_LIST" ]; then SPKI_LIST="$SPKI_LIST,$s"; else SPKI_LIST="$s"; fi
+    done
 fi
 CERT_FLAG=""
-[ -n "$SPKI" ] && CERT_FLAG="--ignore-certificate-errors-spki-list=$SPKI"
+[ -n "$SPKI_LIST" ] && CERT_FLAG="--ignore-certificate-errors-spki-list=$SPKI_LIST"
 
 # Posicao inicial da janela do quiosque.
 # O modo --kiosk do Chromium abre em tela cheia no monitor onde a janela nasce,

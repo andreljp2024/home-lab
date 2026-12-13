@@ -53,3 +53,12 @@ accessLog:
 ping:
   entryPoint: web
 
+# ACME Let's Encrypt (ADR-034) para sevilla.ai.slz.br.
+# Validacao TLS-ALPN-01 na 443 (ja exposta via RB-SFO *17), sem token de DNS
+# e sem abrir :80. Certificados gravados em /etc/traefik/acme.json (600).
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      storage: /etc/traefik/acme.json
+      tlsChallenge: {}
+

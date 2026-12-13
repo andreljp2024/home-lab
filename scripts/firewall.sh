@@ -30,6 +30,9 @@ LAN6=fe80::/10
 ZT=10.87.66.0/24
 NIC=enp6s0
 CHAIN=HOMELAB-INPUT
+# ADR-034: unico ingresso WAN permitido — web do DoorIA em sevilla.ai.slz.br.
+# O RB-SFO (10.0.18.1) mascara o trafego do IP publico 200.80.127.70:443.
+DOORIA_WAN=10.0.18.1/32
 
 apply_v4() {
     $IPT -N "$CHAIN" 2>/dev/null || $IPT -F "$CHAIN"
@@ -43,6 +46,8 @@ apply_v4() {
     $IPT -A "$CHAIN" -p udp --dport 9993 -j ACCEPT
     $IPT -A "$CHAIN" -s "$ZT" -p tcp -m multiport --dports 22,53,80,443 -j ACCEPT
     $IPT -A "$CHAIN" -s "$ZT" -p udp --dport 53 -j ACCEPT
+    # ADR-034: web do DoorIA (sevilla.ai.slz.br) via RB-SFO, somente tcp/443.
+    $IPT -A "$CHAIN" -s "$DOORIA_WAN" -p tcp --dport 443 -m comment --comment "ADR-034 DoorIA web via .70" -j ACCEPT
     $IPT -A "$CHAIN" -j DROP
     $IPT -C INPUT -j "$CHAIN" 2>/dev/null || $IPT -I INPUT 1 -j "$CHAIN"
 
@@ -59,6 +64,8 @@ apply_v4() {
     $IPT -A DOCKER-USER -i "$NIC" -s "$LAN" -p tcp -m multiport --dports "$DOCKER_TCP_PORTS" -j RETURN
     $IPT -A DOCKER-USER -i "$NIC" -s "$LAN" -p udp -m multiport --dports "$DOCKER_UDP_PORTS" -j RETURN
     $IPT -A DOCKER-USER -i "$NIC" -s "$LAN" -p udp --dport 10000:10100 -j RETURN
+    # ADR-034: somente tcp/443 do RB-SFO (web do DoorIA via .70).
+    $IPT -A DOCKER-USER -i "$NIC" -s "$DOORIA_WAN" -p tcp --dport 443 -m comment --comment "ADR-034 DoorIA web via .70" -j RETURN
     $IPT -A DOCKER-USER -i "$NIC" -m conntrack --ctstate NEW -j DROP
     $IPT -A DOCKER-USER -j RETURN
 

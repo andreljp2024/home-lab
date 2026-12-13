@@ -1,0 +1,27 @@
+# Rota publica do DoorIA em sevilla.ai.slz.br (ADR-034).
+#
+# - TLS: Let's Encrypt via ACME TLS-ALPN-01 (certResolver `letsencrypt`,
+#   definido no traefik.yml). A validacao usa a porta 443, ja exposta via
+#   RB-SFO *17 -> 192.168.18.254. O certificado fica em acme.json (600),
+#   fora deste arquivo. NAO registrar certFile/keyFile fixos aqui.
+# - Backend: dooria-app:3000 na rede proxy. Reusa os middlewares oficiais
+#   definidos no tls.yml (secure-headers/default-headers). NAO redefinir
+#   middlewares aqui.
+# - Uma unica regra Host() cobre raiz, assets, favicon e API.
+
+http:
+  routers:
+    to-dooria-sevilla:
+      rule: "Host(`sevilla.ai.slz.br`)"
+      entryPoints: [websecure]
+      service: dooria-sevilla
+      priority: 100
+      tls:
+        certResolver: letsencrypt
+      middlewares: [secure-headers@file, default-headers@file]
+
+  services:
+    dooria-sevilla:
+      loadBalancer:
+        servers:
+          - url: "http://dooria-app:3000"

@@ -959,6 +959,65 @@ Descartada · Adiada.
   de inventário/Homepage/monitoramento. Detalhes em
   `docs/services/cloudreve/`.
 
+## ADR-034 — Exposição pública do web do DoorIA (`sevilla.ai.slz.br`) via `.70`
+
+- **Contexto:** o DoorIA (ADR-027) está em produção LAN-only por ADR-028. O
+  proprietário requisitou acesso público **somente ao web** do DoorIA pelo IP
+  público `200.80.127.70` (DNS `sevilla.ai.slz.br`), mantendo o painel NOC no
+  `200.80.127.91` (`noc.ai.slz.br`). O ingress público do site SFO é o Traefik
+  do host `noc` (`10.10.0.185`); o **RB-SFO-Enlace** (`10.0.18.1`) faz DNAT
+  `200.80.127.70:443 → 10.10.0.185:443` (regra `NOC HTTPS WAN`). O Traefik do
+  homelab (`192.168.18.254:443`) já serve `Host(sevilla.ai.slz.br) →
+  dooria-app:3000` (inicialmente com cert autoassinado; agora Let's Encrypt via
+  ACME TLS-ALPN-01 — decisão 4). A regra de ouro do `AGENTS.md` e o ADR-028
+  proíbem WAN; este ADR é a autorização explícita exigida.
+- **Decisão (2026-12-10):** autorizar **apenas o web (tcp/443)** do DoorIA:
+  1. **RB-SFO** `dst-nat` `*17` (`NOC HTTPS WAN`): `200.80.127.70:443` →
+     `192.168.18.254:443` (nosso Traefik). O `.91`/`noc` permanece intacto.
+     Como a regra de `filter`/`forward` existente (`NOC HTTPS WAN forward`) só
+     aceitava `dst-address=10.10.0.185`, adicionou-se `*12`
+     (`connection-nat-state=dstnat`, `dst-address=192.168.18.254`,
+     `in-interface=bridge65-LinkSFO`, `tcp/443`, `action=accept`) antes do
+     `FWD-default-deny`; sem isso o pacote DNAT'd caía no drop padrão.
+  2. **Firewall do host** (`scripts/firewall.sh`): liberar **somente**
+     `10.0.18.1/32` (RB-SFO, que mascara o tráfego vindo do `.70`) para
+     `tcp/443` no `HOMELAB-INPUT` e no `DOCKER-USER`. Nenhuma outra porta ou
+     origem muda; INPUT continua `drop` por padrão.
+  3. **SIP/RTP/WSS/WebRTC** (`5060/udp`, `8089/tcp`, `8555`, `10000-10100/udp`)
+     continuam **LAN-only**; softphone remoto só via VPN (segmento do ADR-028
+     inalterado).
+  4. **TLS confiável:** o router `sevilla` usa `certResolver: letsencrypt`
+     (Let's Encrypt, validação **TLS-ALPN-01** na 443 — sem token de DNS e sem
+     abrir `:80`), com `acme.json` (600) em `data/traefik`. Substitui o cert
+     autoassinado do sevilla; `*.home.arpa` continua autoassinado (ADR-013) e
+     o quiosque ancora por SPKI apenas `home.arpa`.
+- **Alternativas:** (a) reverse-proxy no Traefik do NOC com cert válido —
+  preferível para TLS, porém sem acesso de gestão ao `10.10.0.185` no momento;
+  (b) tunnel Cloudflare — rejeitado (ADR-028/A3); (c) VPN ZeroTier — suportado,
+  mas não atende ao pedido de URL pública. **Escolhido:** (0) direto via `.70`
+  para o Traefik do homelab.
+- **Consequências/riscos:** o Traefik do host fica alcançável na 443 pública;
+  com `sniStrict` só são servidos SNIs com certificado (`sevilla.ai.slz.br` e
+  `home.arpa`). O cert do `sevilla` é **Let's Encrypt válido**
+  (`Verification: OK`), então não há aviso e o ServiceWorker funciona;
+  renovação automática. Expor o web do DoorIA à
+  internet agrega risco (UI/auth): mitigado pela autenticação da aplicação e
+  pelo fail2ban do Asterisk; monitorar. Fechaduras, CFTV e SIP seguem sem WAN.
+- **Validação (2026-12-10):** externamente (check-host.net) HTTP **3/3 nós
+  `200`** via `200.80.127.70` e TCP 2/3 conectando em 0.35–0.54 s (nó `ro1`
+  com timeout transitório); o leitor externo Jina retornou
+  `Title: Enlace-DoorIA - Portaria Autônoma Inteligente`; fetch do RB-SFO a
+  `https://192.168.18.254/` estabelece TLS. Handshake via `.70` retorna
+  `issuer=Let's Encrypt (CN=YR2)` e `Verify return code 0 (ok)`; `/`,
+  `/sw.js` (`application/javascript`) e `/api/v1/health` dão `200`. O quiosque
+  passou a ancorar por SPKI **apenas** `*.home.arpa`. `iptables -S` mostra
+  apenas `10.0.18.1 → tcp/443`; `noc.ai.slz.br` (`.91`) permanece 302.
+- **Rollback:** RB-SFO `*17` de volta para `10.10.0.185`; remover a regra
+  `10.0.18.1→443` de `scripts/firewall.sh` e rodar `firewall.sh apply`;
+  reverter este ADR e a exceção na regra de ouro do `AGENTS.md`. Para o TLS:
+  remover `certificatesResolvers` e o `certResolver` do router, restaurando o
+  cert autoassinado (backup em `/root/traefik-acme-20261210-003616/`).
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).
