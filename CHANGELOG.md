@@ -1,3 +1,21 @@
+## [Monitor] — 2026-12-13 — SMART do HD do NVR (setores pendentes)
+
+- `WDC WD10SPZX-35Z10T0` (1 TB USB, 22% usado): health **PASSED**, self-test
+  **curto: Completed without error**; `Reallocated=0`,
+  `Offline_Uncorrectable=0`, mas `Current_Pending_Sector=3` e
+  `UDMA_CRC_Error_Count=48` (histórico de link/cabo USB). Temperatura 36 °C.
+- Backup já **validado** (restic + snapshots de hoje), dado protegido. Ação
+  tomada: **self-test longo agendado** para 2026-12-14 01:30 via timer
+  transitório `smart-long-nvr` (cancelar: `systemctl stop smart-long-nvr.timer`).
+  Recomendação: monitorar tendência de `pending`/CRC e testar cabo/porta USB.
+
+## [Validado] — 2026-12-13 — LightNVR v0.47.3 + go2rtc (consolidação)
+
+- Registro consolidado no repo canônico (antes só no clone `/opt/dooria`):
+  LightNVR **v0.47.3** (digest `67c5e589…`) validado; `go2rtc` integrado;
+  substream `cam-98` (`Channels/102`) verificado; `cam-108` com áudio
+  (`record_audio=1`); `/api/health` OK; `nvr.home.arpa` via Traefik OK.
+
 ## [Alterado] — 2026-12-13 — DoorIA: 3 câmeras sociais ligadas (go2rtc)
 
 - **Objetivo:** tirar as câmeras sociais do estado `offline` (placeholders)
