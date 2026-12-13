@@ -123,3 +123,21 @@ estão detalhadas com procedimento passo a passo em
 - **BACKUP EXTERNO AINDA NÃO CONFIGURADO** (pendência legítima).
 - As cópias `*_wal`/`*_shm` do banco do HA não são copiadas em quente;
   usa-se o snapshot consistente do script da Etapa 13.
+
+## Verificação adicional do backup local
+
+Instale scripts/verificar-snapshots.py junto com scripts/backup-restic.sh
+em /opt/docker/scripts e mantenha Python 3 disponível. Antes da ativação
+execute `python3 /opt/docker/scripts/verificar-snapshots.py` no servidor.
+O retorno esperado é zero. Confira os timers se houver falhas.
+
+Para DoorIA, Cloudreve e MikroDash, a marca deve ter até 26 horas.
+O nome e a modificação do arquivo devem ficar a até 600 segundos da
+marca. A verificação de tamanho e assinatura é preliminar e não prova
+que a restauração funciona. O LightNVR mantém seu fluxo próprio.
+
+Se uma verificação adicional falhar, a rotina tenta copiar os arquivos
+e verificar o repositório. O ciclo retorna erro, mantém a marca anterior
+e pula a retenção. Falhas persistentes exigem atenção ao espaço livre.
+Após corrigir o snapshot, repita a rotina e confirme o novo horário de sucesso.
+Para rollback, restaure o par de scripts da versão anterior.

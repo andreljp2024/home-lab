@@ -1,12 +1,13 @@
 #!/usr/bin/env node
+import crypto from 'crypto';
 import express from 'express';
 import { createServer } from 'http';
-import { readFileSync } from 'fs';
-import path from 'path';
-import crypto from 'crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const executar = promisify(execFile);
 
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
-const JWT_EXPIRES_IN = '1h';
+const TTL = 3600;
 
 interface UserSession {
   id: string;
@@ -22,7 +23,7 @@ const validSessions = new Map<string, { session: UserSession; expiresAt: number 
 
 function createJWT(session: UserSession): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const payload = Buffer.from(JSON.stringify({ ...session, exp: Date.now() + 3600000 })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ ...session, jti: crypto.randomUUID(), exp: Math.floor(Date.now()/1000) + TTL })).toString('base64url');
   const signature = crypto.createHmac('sha256', JWT_SECRET)
     .update(`${header}.${payload}`)
     .digest('base64url');
@@ -31,15 +32,12 @@ function createJWT(session: UserSession): string {
 
 function verifyJWT(token: string): UserSession | null {
   try {
-    const [headerB64, payloadB64, signatureB64] = token.split('.');
-    if (!headerB64 || !payloadB64 || !signatureB64) return null;
-    const expectedSig = crypto.createHmac('sha256', JWT_SECRET)
-      .update(`${headerB64}.${payloadB64}`)
-      .digest('base64url');
-    if (signatureB64 !== expectedSig) return null;
-    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    if (payload.exp < Date.now()) return null;
-    return payload as UserSession;
+    const entry = validSessions.get(token);
+    if (!entry || entry.expiresAt <= Date.now()) {
+      validSessions.delete(token);
+      return null;
+    }
+    return entry.session;
   } catch {
     return null;
   }
@@ -47,48 +45,37 @@ function verifyJWT(token: string): UserSession | null {
 
 const app = express();
 const server = createServer(app);
-const PORT = 3000;
+const PORT = Number(process.env.PORT ?? 3000);
+const configurado = () => !!(process.env.GATEWAY_ADMIN_PASSWORD || process.env.GATEWAY_OPERATOR_PASSWORD);
 
-// NineRouter configuration
-const nineRouterConfig = {
-  apiKey: process.env.NINEROUTER_API_KEY || '',
-  baseUrl: process.env.NINEROUTER_BASE_URL || 'https://9router.enlace.slz.br/v1',
-  modelId: process.env.NINEROUTER_MODEL_ID || 'gpt-4o-mini',
-};
-const nineRouterService = {
-  async generateResponse(prompt: string): Promise<string> {
-    try {
-      const response = await fetch(`${nineRouterConfig.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${nineRouterConfig.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: nineRouterConfig.modelId,
-          messages: [
-            { role: 'system', content: 'Você é a MaIA, Concierge Digital do condomínio Enlace-DoorIA. Você gerencia segurança, portaria e automação. Você tem acesso ao menu "Fail2Ban Monitor" para segurança, e pode realizar tarefas de portaria e gestão. Seja profissional, técnico e cordial.' },
-            { role: 'user', content: prompt }
-          ],
-          max_tokens: 150,
-        }),
-      });
+async function consultarMaia(prompt: string): Promise<string> {
+  const chave = process.env.NINEROUTER_API_KEY;
+  const base = process.env.NINEROUTER_BASE_URL;
+  if (!chave || !base) throw new Error('Provedor não configurado');
+  const response = await fetch(base.replace(/\/+$/, '') + '/chat/completions', {
+    signal: AbortSignal.timeout(15000),
+    redirect: 'error',
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${chave}`,
+    },
+    body: JSON.stringify({
+      model: process.env.NINEROUTER_MODEL_ID || 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: 'Você é a MaIA, Concierge Digital do condomínio Enlace-DoorIA. Você gerencia segurança, portaria e automação. Você tem acesso ao menu "Fail2Ban Monitor" para segurança, e pode realizar tarefas de portaria e gestão. Seja profissional, técnico e cordial.' },
+        { role: 'user', content: prompt }
+      ],
+      max_tokens: 150,
+    }),
+  });
+  if (!response.ok) throw new Error('Provedor indisponível');
+  const data = await response.json();
+  const texto = data?.choices?.[0]?.message?.content;
+  if (typeof texto !== 'string' || !texto.trim()) throw new Error('Resposta inválida');
+  return texto.trim();
+}
 
-      if (!response.ok) {
-        const errorBody = await response.text();
-        throw new Error(`NineRouter error: ${response.status} ${response.statusText} - ${errorBody}`);
-      }
-
-      const data = await response.json();
-      return data.choices?.[0]?.message?.content || 'Resposta vazia';
-    } catch (error) {
-      console.error('[NineRouter]', error);
-      throw error;
-    }
-  }
-};
-
-// Authentication & RBAC middleware
 app.use(express.json());
 app.use((req, res, next) => {
   const authHeader = req.headers.authorization;
@@ -111,63 +98,38 @@ const requireAuth = (req: any, res: any, next: any) => {
   next();
 };
 
-// Require role middleware
-const requireRole = (roles: UserSession['role'][]) => (req: any, res: any, next: any) => {
-  if (!req.user) return res.status(401).json({ error: 'Autenticação necessária.' });
-  if (!roles.includes(req.user.role)) {
-    return res.status(403).json({ error: 'Permissão negada para este recurso.' });
-  }
-  next();
-};
-
-// Health endpoint
-app.get('/api/v1/health', (_req, res) => {
-  res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+// O gateway independente usa sessões em memória e IA opcional.
+const vivo = (_req: any, res: any) => res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+app.get('/api/v1/health', vivo);
+app.get('/api/v1/health/live', vivo);
+app.get('/api/v1/health/ready', (_req, res) => {
+  const ready = configurado();
+  res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready' });
 });
 
-// Rate limiting for auth endpoints (anti-brute-force)
-const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
-const MAX_LOGIN_ATTEMPTS = 5;
-const LOGIN_WINDOW_MS = 60000;
-
-const rateLimitByIp = (ip: string): boolean => {
-  const now = Date.now();
-  const record = loginAttempts.get(ip);
-  if (record && now - record.lastAttempt < LOGIN_WINDOW_MS && record.count >= MAX_LOGIN_ATTEMPTS) {
-    return true; // rate limited
+setInterval(() => {
+  for (const [token, entry] of validSessions) {
+    if (entry.expiresAt <= Date.now()) validSessions.delete(token);
   }
-  if (!record || now - record.lastAttempt >= LOGIN_WINDOW_MS) {
-    loginAttempts.set(ip, { count: 0, lastAttempt: now });
-  }
-  return false;
-};
-
-// Extract client IP helper
-const extractClientIp = (req: any): string => {
-  return (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() 
-    || (req.headers['x-real-ip'] as string) 
-    || req.socket?.remoteAddress 
-    || 'unknown';
-};
+}, 60000).unref();
 
 // Login endpoint - returns JWT token
 app.post('/api/v1/auth/login', async (req, res) => {
   const { username, password } = req.body;
-  if (!username || !password) {
+  if (!configurado()) return res.status(503).json({ error: 'Login não configurado.' });
+  if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
     return res.status(400).json({ error: 'Credenciais obrigatórias.' });
   }
-  // Demo: accept any credentials that match expected format
-  // In production, verify against database with hashed passwords
-  if (String(username).toLowerCase() === 'admin' && password === 'admin123') {
+  if (username.toLowerCase() === 'admin' && password === process.env.GATEWAY_ADMIN_PASSWORD) {
     const session: UserSession = { id: '1', name: 'Administrador', email: 'admin@dooria.local', role: 'super_admin', mfaEnabled: false };
     const token = createJWT(session);
-    validSessions.set(token, { session, expiresAt: Date.now() + 3600000 });
+    validSessions.set(token, { session, expiresAt: Math.floor(Date.now()/1000)*1000 + TTL*1000 });
     return res.json({ success: true, token, session });
   }
-  if (String(username).toLowerCase() === 'operator' && password === 'op123') {
+  if (username.toLowerCase() === 'operator' && password === process.env.GATEWAY_OPERATOR_PASSWORD) {
     const session: UserSession = { id: '2', name: 'Operador', email: 'op@dooria.local', role: 'operador', mfaEnabled: false };
     const token = createJWT(session);
-    validSessions.set(token, { session, expiresAt: Date.now() + 3600000 });
+    validSessions.set(token, { session, expiresAt: Math.floor(Date.now()/1000)*1000 + TTL*1000 });
     return res.json({ success: true, token, session });
   }
   return res.status(401).json({ error: 'Credenciais inválidas.' });
@@ -251,17 +213,18 @@ const toolRegistry: Record<string, {
   'fail2ban.status': {
     description: 'Consulta status do Fail2Ban',
     execute: async () => {
-      const { execSync } = await import('child_process');
-      let jails: string[] = [];
-      let activeBans = 0;
-      try {
-        const output = execSync('fail2ban-client status 2>/dev/null || echo "FAIL2BAN_NOT_RUNNING"', { encoding: 'utf8' });
-        const match = output.match(/Jail list:\s*(.+)/i);
-        if (match) jails = match[1].split(', ').map(j => j.trim()).filter(j => j);
-      } catch {
-        jails = [];
-      }
-      return { jails, activeBans, status: jails.length > 0 ? 'active' : 'inactive' };
+      const consultar = async (args: string[]) =>
+        (await executar('fail2ban-client', args, { timeout: 3000 })).stdout;
+      const texto = await consultar(['status']);
+      const lista = texto.match(/Jail list:[ \t]*(.*)/i);
+      if (!lista) throw new Error('Estado desconhecido');
+      const jails = lista[1].split(',').map(j => j.trim()).filter(Boolean);
+      const totais = await Promise.all(jails.map(async jail => {
+        const qtd = (await consultar(['status', jail])).match(/Currently banned:\s*(\d+)/i);
+        if (!qtd) throw new Error('Contagem indisponível');
+        return Number(qtd[1]);
+      }));
+      return { jails, activeBans: totais.reduce((a,b) => a+b, 0), status: 'active' };
     },
     permissions: ['super_admin', 'admin_sistema', 'sindico', 'operador'],
     riskLevel: 'low',
@@ -300,7 +263,7 @@ const toolRegistry: Record<string, {
           const data = JSON.parse(fs.readFileSync(configPath, 'utf8'));
           return { 
             count: data.length,
-            cameras: data.map((c: any) => ({ id: c.id, name: c.name, location: c.location, status: c.status || 'online' })),
+            cameras: data.map((c: any) => ({ id: c.id, name: c.name, location: c.location, status: c.status || 'unknown' })),
             status: 'success'
           };
         }
@@ -317,19 +280,16 @@ const toolRegistry: Record<string, {
     description: 'Consulta status dos roteadores MikroTik',
     execute: async () => {
       try {
-        const mikrodashDbPath = '/opt/docker/data/mikrodash/mikrodash.db';
+        const mikrodashDbPath = '/opt/docker/data/management/mikrodash/mikrodash.db';
         const fs = await import('fs');
         if (fs.existsSync(mikrodashDbPath)) {
           return { 
-            routers: 3,
-            status: 'accessible',
-            note: 'MikroDash gerencia 3 RBs (RB-Sevila, RB-Anjo, RB-SFO-Enlace)',
-            readWrite: ['read', 'write', 'api', 'test']
+            routers: null, status: 'unknown', databasePresent: true
           };
         }
-        return { routers: 0, status: 'database_not_found' };
+        return { routers: null, status: 'database_not_found' };
       } catch {
-        return { routers: 0, status: 'error' };
+        return { routers: null, status: 'error' };
       }
     },
     permissions: ['super_admin', 'admin_sistema', 'sindico'],
@@ -342,10 +302,14 @@ const toolRegistry: Record<string, {
 app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
   const user = (req as any).user as UserSession;
   const { prompt } = req.body;
-  if (!prompt) return res.status(400).json({ error: 'Prompt obrigatório.' });
+  if (typeof prompt !== 'string' || !prompt.trim()) return res.status(400).json({ error: 'Prompt obrigatório.' });
 
   // Tool execution
   const toolsRequested = req.body.toolsRequested;
+  if (toolsRequested !== undefined && (!Array.isArray(toolsRequested) || toolsRequested.length > 5 ||
+    toolsRequested.some(name => typeof name !== 'string' || !Object.hasOwn(toolRegistry, name)))) {
+    return res.status(400).json({ error: 'Lista de ferramentas inválida.' });
+  }
   const toolCallsExecuted: string[] = [];
   let toolResults: Record<string, any> = {};
 
@@ -384,42 +348,37 @@ app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
       }
       
       // Execute tool with timeout
+      let timer: NodeJS.Timeout | undefined;
       try {
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('TIMEOUT')), tool.timeout)
-        );
-        const toolPromise = tool.execute(req.body.args || {});
-        toolResults[toolName] = await Promise.race([toolPromise, timeoutPromise]) as any;
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('TIMEOUT')), tool.timeout);
+        });
+        toolResults[toolName] = await Promise.race([tool.execute(req.body.args || {}), timeout]);
+        if (['error','unknown','no_config','database_not_found'].includes(toolResults[toolName]?.status)) {
+          return res.status(503).json({ error: 'Dados indisponíveis.', toolCallsExecuted });
+        }
         toolCallsExecuted.push(toolName);
-      } catch (err: any) {
-        toolResults[toolName] = { error: err.message === 'TIMEOUT' ? 'Timeout da ferramenta' : 'Falha ao executar ferramenta' };
+      } catch {
+        return res.status(503).json({ error: 'Consulta indisponível.', toolCallsExecuted });
+      } finally {
+        clearTimeout(timer);
       }
     }
   }
 
-  let reply = '';
+  if (!process.env.NINEROUTER_API_KEY || !process.env.NINEROUTER_BASE_URL) {
+    return res.status(503).json({ error: 'IA não configurada.', toolCallsExecuted });
+  }
   try {
-    const contextPrompt = `Usuário ${user?.name || 'Operador'} (${user?.role}) perguntou: "${prompt}". Ferramentas executadas: ${JSON.stringify(toolResults)}. Responda como MaIA, Concierge Digital.`;
-    reply = await nineRouterService.generateResponse(contextPrompt);
-  } catch (e) {
-    console.error('[MaIA] Falha ao chamar NineRouter:', e);
-  }
-
-  if (!reply || reply.length < 5 || reply.includes('Olá! Sou a MaIA, Concierge Digital')) {
-    const lower = prompt.toLowerCase();
-    if (lower.includes('ajud') || lower.includes('pode') || lower.includes('faz') || lower.includes('oi')) {
-      reply = `Olá ${user?.name || 'Operador'}! Sou a MaIA, sua assistente autônoma. Ferramentas disponíveis: system.health, fail2ban.status, asterisk.status, lightnvr.cameras, mikrotik.health.`;
-    } else {
-      reply = `Solicitação recebida: "${prompt}". Processada com sucesso pelo Policy Engine.`;
-    }
-  }
-
-  res.json({ reply, toolCallsExecuted });
-});
-
-server.listen(PORT, () => {
-  console.log(`[Enlace-DoorIA] MaIA API rodando em http://localhost:${PORT}`);
-  if (process.env.TEST_MODE === '1') {
-    setTimeout(() => process.exit(0), 1000);
+    const reply = await consultarMaia(JSON.stringify({ prompt, resultados: toolResults }));
+    return res.json({ reply, toolCallsExecuted });
+  } catch (err) {
+    const timeout = err instanceof Error && err.name === 'TimeoutError';
+    return res.status(timeout ? 504 : 502).json({ error: 'Falha na consulta à IA.', toolCallsExecuted });
   }
 });
+
+export { server };
+if (require.main === module) {
+  server.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log('Gateway MaIA iniciado'));
+}

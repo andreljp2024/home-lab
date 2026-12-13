@@ -1,3 +1,16 @@
+## 2026-12-13 — Verificações de backup e instalação
+
+- Conferência de três snapshots adicionais, retenção após verificação e rejeição de marca futura do LightNVR.
+- Validação da base externa do DoorIA em diretório temporário e sete testes de backup.
+
+## 2026-12-13 — Gateway independente em homologação
+
+- Login configurável, sessões revogáveis e prontidão local.
+- Tratamento de falhas do NineRouter e revisão dos indicadores de consulta.
+- Testes isolados, integração contínua e exclusão de node_modules do Git.
+- Escopo e pendências em VALIDACAO.md. Registros históricos sobre o host
+  não representam validação da versão atual.
+
 ## [Produção Auditada] — 2026-12-10 — DoorIA homologação finalizada
 
 - **Status:** 19/19 containers `healthy`; `NODE_ENV=production` validado com 18 tabelas PostgreSQL conectadas; todos os health checks `/api/v1/health/ready` PASS.

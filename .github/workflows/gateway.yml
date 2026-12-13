@@ -1,0 +1,19 @@
+name: Gateway MaIA
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: python3 -m unittest discover -s tests
+      - run: git diff --exit-code -- server.js
+      - run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n

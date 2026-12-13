@@ -108,7 +108,7 @@ SNAP_FRESH() {
   snap_ts=$(cat "$SNAP_STAMP" 2>/dev/null || echo 0)
   echo "$snap_ts" | grep -qE '^[0-9]+$' || return 1
   snap_age=$(( $(date +%s) - snap_ts ))
-  [ "$snap_age" -le "$SNAP_MAX_AGE" ] || return 1
+  [ "$snap_age" -ge 0 ] && [ "$snap_age" -le "$SNAP_MAX_AGE" ] || return 1
   SNAP_FILE=$(ls -1 "$SNAP_DIR"/lightnvr-*.db 2>/dev/null | sort | tail -1)
   [ -n "$SNAP_FILE" ] && [ -f "$SNAP_FILE" ] || return 1
   # Erro 31.7: associar stamp -> snapshot e exigir arquivo plausivel.
@@ -159,6 +159,13 @@ fi
 
 LOG_MSG "=== inicio backup-local restic ==="
 
+# Preservar os demais dados mesmo se um dos três snapshots estiver atrasado.
+PARCIAL=0
+if ! python3 /opt/docker/scripts/verificar-snapshots.py >>"$LOG" 2>&1; then
+  PARCIAL=1
+  LOG_MSG "Snapshots adicionais pendentes. Cópia parcial sem retenção automática."
+fi
+
 # --- backup (fontes + exclusoes do CONFIG COMUM; A1.2) ----------------------
 # As listas vivem em restic-backup-common.sh (fonte única da verdade,
 # compartilhada com o backup remoto futuro) — o comentário completo das
@@ -172,6 +179,18 @@ if ! "${BACKUP_CMD[@]}" >>"$LOG" 2>&1; then
 fi
 LOG_MSG "backup concluido."
 
+# --- integridade ------------------------------------------------------------
+if ! restic check --with-cache >>"$LOG" 2>&1; then
+  ERRO "restic check falhou (repositorio corrompido? ver $LOG)."
+  exit 1
+fi
+LOG_MSG "integridade OK (restic check)."
+
+if [ "$PARCIAL" -ne 0 ]; then
+  ERRO "Cópia parcial. Verifique os snapshots no log. Marca de sucesso preservada."
+  exit 1
+fi
+
 # --- retencao ---------------------------------------------------------------
 if ! restic forget \
     --keep-daily "$RET_DAILY" --keep-weekly "$RET_WEEKLY" --keep-monthly "$RET_MONTHLY" \
@@ -180,13 +199,6 @@ if ! restic forget \
   exit 1
 fi
 LOG_MSG "retencao aplicada (daily=$RET_DAILY weekly=$RET_WEEKLY monthly=$RET_MONTHLY)."
-
-# --- integridade ------------------------------------------------------------
-if ! restic check --with-cache >>"$LOG" 2>&1; then
-  ERRO "restic check falhou (repositorio corrompido? ver $LOG)."
-  exit 1
-fi
-LOG_MSG "integridade OK (restic check)."
 
 # --- marca para monitoramento ----------------------------------------------
 printf '%s\n' "$(date +%s)" > "$STAMP"

@@ -90,3 +90,6 @@ __pycache__/
 config/management/homepage/.bak/
 config/management/homepage/*.bak.*
 config/management/homepage/**/*.bak.*
+# Dependências locais do gateway
+node_modules/
+.env
