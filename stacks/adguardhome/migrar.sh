@@ -10,8 +10,14 @@ arquivo=/opt/docker/data/adguardhome/conf/AdGuardHome.yaml
 [[ -s "$arquivo" ]]
 [[ $(docker inspect -f '{{.State.Running}}' pihole) == true ]]
 if docker inspect adguardhome >/dev/null 2>&1; then
-  echo 'Já existe um container adguardhome. Confira seu estado antes de prosseguir.' >&2
-  exit 1
+  estado=$(docker inspect -f '{{.State.Status}}' adguardhome)
+  id=$(docker inspect -f '{{.Id}}' adguardhome)
+  proprio=$(docker compose ps --all --quiet adguardhome)
+  if [[ "$estado" != exited || -z "$proprio" || "$id" != "$proprio" ]]; then
+    echo 'Container ativo ou alheio ao stack. Troca cancelada.' >&2
+    exit 1
+  fi
+  echo 'Retomando tentativa anterior com o container parado deste stack.'
 fi
 python3 preparar.py --importar /opt/docker/data/pihole/config/pihole.toml --conferir
 dns_anterior() {

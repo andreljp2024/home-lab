@@ -63,7 +63,7 @@ async function consultarMaia(prompt: string): Promise<string> {
     body: JSON.stringify({
       model: process.env.NINEROUTER_MODEL_ID || 'gpt-4o-mini',
       messages: [
-        { role: 'system', content: 'Você é a MaIA, Concierge Digital do condomínio Enlace-DoorIA. Você gerencia segurança, portaria e automação. Você tem acesso ao menu "Fail2Ban Monitor" para segurança, e pode realizar tarefas de portaria e gestão. Seja profissional, técnico e cordial.' },
+        { role: 'system', content: 'Você é a MaIA, Concierge Digital do condomínio Enlace-DoorIA. Responda somente com base nas consultas fornecidas. Não afirme que executou outras operações. Seja profissional, técnico e cordial.' },
         { role: 'user', content: prompt }
       ],
       max_tokens: 150,
@@ -299,6 +299,30 @@ const toolRegistry: Record<string, {
 };
 
 // MaIA endpoint with authentication, RBAC, Policy Engine and Tool Registry
+const acoesConsulta: Record<string, string> = {
+  'system.health': 'CONSULTAR_Sistema',
+  'fail2ban.status': 'CONSULTAR_Fail2Ban',
+  'asterisk.status': 'CONSULTAR_Asterisk',
+  'lightnvr.cameras': 'CONSULTAR_CCTV',
+  'mikrotik.health': 'CONSULTAR_MikroTik'
+};
+
+function avaliarConsulta(user: UserSession, nome: string) {
+  return PolicyEngine.evaluate({
+    actor: { id: user.id, role: user.role, unitNumber: user.unitNumber },
+    action: acoesConsulta[nome] ?? ''
+  });
+}
+
+app.get('/api/v1/ai/maia/tools', requireAuth, (req, res) => {
+  const user = (req as any).user as UserSession;
+  const tools = Object.entries(toolRegistry)
+    .filter(([nome, tool]) => avaliarConsulta(user, nome).allowed &&
+      (user.role === 'super_admin' || tool.permissions.includes(user.role)))
+    .map(([name, tool]) => ({ name, description: tool.description }));
+  res.json({ tools });
+});
+
 app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
   const user = (req as any).user as UserSession;
   const { prompt } = req.body;
@@ -319,20 +343,7 @@ app.post('/api/v1/ai/maia', requireAuth, async (req, res) => {
       const tool = toolRegistry[toolName];
       if (!tool) continue;
       
-      // Policy Engine: map tool to action and evaluate
-      const toolActionMap: Record<string, string> = {
-        'system.health': 'CONSULTAR_Sistema',
-        'fail2ban.status': 'CONSULTAR_Fail2Ban',
-        'asterisk.status': 'CONSULTAR_Asterisk',
-        'lightnvr.cameras': 'CONSULTAR_CCTV',
-        'mikrotik.health': 'CONSULTAR_MikroTik'
-      };
-      
-      const result = PolicyEngine.evaluate({
-        actor: { id: user.id, role: user.role, unitNumber: user.unitNumber },
-        action: toolActionMap[toolName] || 'CONSULTAR_Sistema',
-      });
-      
+      const result = avaliarConsulta(user, toolName);
       if (!result.allowed) {
         return res.status(403).json({
           error: `Policy Engine negou acesso: ${result.reason}`,

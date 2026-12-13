@@ -60,7 +60,13 @@ ERRO() { :; }
 restic() { echo "$1" >> chamadas; }
 python3() { return "$1_STATUS"; }
 """.replace('$1_STATUS', str(int(parcial)))
+            contador = Path(tmp) / "marca-parciais"
+            contador.write_text("1")
             resultado = subprocess.run(['bash', '-c', preparo + trecho], cwd=tmp)
+            if parcial:
+                self.assertEqual(contador.read_text().strip(), "2")
+            else:
+                self.assertFalse(contador.exists())
             return (resultado.returncode, (Path(tmp)/'chamadas').read_text().split(),
                     (Path(tmp)/'marca').exists())
 

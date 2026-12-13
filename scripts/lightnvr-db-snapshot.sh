@@ -90,9 +90,13 @@ LOG_MSG "=== inicio snapshot do lightnvr.db ==="
 
 # --- Backup API + validacao (escreve em *.tmp; so publica se valido) ---------
 # Falha do python => exit != 0: nada e publicado, stamp nao atualiza.
-if ! python3 - "$DB" "$BASE" >>"$LOG_FILE" 2>&1 <<'PY'
+if ! python3 - "$DB" "$BASE" "$(dirname "$0")" >>"$LOG_FILE" 2>&1 <<'PY'
 import sqlite3, os, sys
-db, base = sys.argv[1], sys.argv[2]
+from pathlib import Path
+db, base, pasta = sys.argv[1:]
+sys.path.insert(0, pasta)
+sys.dont_write_bytecode = True
+from validar_lightnvr import conferir
 tmp = base + ".tmp"
 src = dst = None
 try:
@@ -107,8 +111,8 @@ try:
     dst.execute("PRAGMA journal_mode=DELETE").fetchone()   # snapshot autonomo
     dst.commit()
     size = os.path.getsize(tmp)
-    if size <= 0:
-        raise RuntimeError("snapshot temporario vazio")
+    if size < 1048576:
+        raise RuntimeError("snapshot inferior a 1 MiB")
     if dst is not None:
         dst.close(); dst = None
     if src is not None:
@@ -116,6 +120,16 @@ try:
     for aux in (tmp + "-wal", tmp + "-shm", base + ".db-wal", base + ".db-shm"):
         if os.path.exists(aux):
             os.remove(aux)
+    total = conferir(tmp)
+    anterior = max(Path(base).parent.glob("lightnvr-*.db"), default=None)
+    if anterior:
+        try:
+            antes = conferir(anterior)
+        except (ValueError, sqlite3.Error, OSError):
+            print("AVISO: snapshot anterior não comparável")
+        else:
+            if total < antes:
+                print(f"AVISO: câmeras configuradas passaram de {antes} para {total}")
     os.replace(tmp, base + ".db")                     # publicacao atomica
     print(f"  snapshot {os.path.basename(base)}.db size={size} quick={qc} integrity={ic}")
 except BaseException as e:

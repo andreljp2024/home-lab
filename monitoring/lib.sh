@@ -13,4 +13,8 @@ nvr_mounted() { mountpoint -q "$NVR_PATH"; }
 
 nvr_source()  { findmnt -no SOURCE --target "$NVR_PATH" 2>/dev/null; }
 nvr_fstype()  { findmnt -no FSTYPE --target "$NVR_PATH" 2>/dev/null; }
-nvr_by_uuid() { [ -b "/dev/disk/by-uuid/$NVR_UUID" ]; }
+nvr_by_uuid() {
+  local atual
+  atual=$(findmnt -rn -o UUID --mountpoint "$NVR_PATH" 2>/dev/null) || return 1
+  [[ -n "$atual" && "${atual,,}" == "${NVR_UUID,,}" ]]
+}

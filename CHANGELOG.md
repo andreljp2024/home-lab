@@ -1,3 +1,9 @@
+## 2026-12-13 — Correções da auditoria de homologação
+
+- Validação de conteúdo dos snapshots LightNVR e UUID real da montagem.
+- Alertas Restic, retomada do AdGuard Home e catálogo de consultas autorizadas da MaIA.
+- Testes isolados de restauração e regressão. Ver VALIDACAO.md.
+
 ## 2026-12-13 — LightNVR 0.51.0 em homologação
 
 - Imagem oficial por digest, validação do Compose no CI e procedimento de recuperação em stacks/lightnvr/README.md. Host ainda não atualizado.

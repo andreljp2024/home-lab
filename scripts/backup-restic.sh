@@ -124,6 +124,7 @@ SNAP_FRESH() {
   [ "$SNAP_SIZE" -ge "$SNAP_MIN_SIZE" ] || return 1
   magic=$(head -c 16 "$SNAP_FILE" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')
   [ "$magic" = "53514c69746520666f726d6174203300" ] || return 1
+  python3 /opt/docker/scripts/validar_lightnvr.py "$SNAP_FILE" >>"$LOG" 2>&1 || return 1
   return 0
 }
 
@@ -163,6 +164,11 @@ LOG_MSG "=== inicio backup-local restic ==="
 PARCIAL=0
 if ! python3 /opt/docker/scripts/verificar-snapshots.py >>"$LOG" 2>&1; then
   PARCIAL=1
+  contador="${STAMP}-parciais"
+  n=$(cat "$contador" 2>/dev/null || echo 0)
+  [[ "$n" =~ ^[0-9]{1,8}$ ]] || n=0
+  printf '%s\n' "$((10#$n + 1))" > "$contador.tmp"
+  mv "$contador.tmp" "$contador"
   LOG_MSG "Snapshots adicionais pendentes. Cópia parcial sem retenção automática."
 fi
 
@@ -203,6 +209,7 @@ LOG_MSG "retencao aplicada (daily=$RET_DAILY weekly=$RET_WEEKLY monthly=$RET_MON
 # --- marca para monitoramento ----------------------------------------------
 printf '%s\n' "$(date +%s)" > "$STAMP"
 chmod 600 "$STAMP"
+rm -f "${STAMP}-parciais"
 
 l=$(restic snapshots --latest 1 --json 2>/dev/null | tr -d '\n')
 LOG_MSG "ultimo snapshot: $l"

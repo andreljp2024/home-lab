@@ -75,3 +75,13 @@ test('consulta local e resposta válida', async () => {
   assert.equal(res.status,200);
   assert.deepEqual(await res.json(),{reply:'OK',toolCallsExecuted:['system.health']});
 });
+test('catálogo reflete a política e mantém consultas restritas', async () => {
+  const url = base + 'ai/maia/tools';
+  assert.equal((await fetch(url)).status, 401);
+  const res = await fetch(url, {headers:{authorization:'Bearer '+token}});
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).tools.map(t => t.name).sort(), ['fail2ban.status','system.health']);
+  for (const nome of ['lightnvr.cameras', 'asterisk.status', 'mikrotik.health']) {
+    assert.equal((await post('ai/maia',{prompt:'teste',toolsRequested:[nome]},token)).status,403);
+  }
+});

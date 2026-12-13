@@ -141,3 +141,9 @@ e verificar o repositório. O ciclo retorna erro, mantém a marca anterior
 e pula a retenção. Falhas persistentes exigem atenção ao espaço livre.
 Após corrigir o snapshot, repita a rotina e confirme o novo horário de sucesso.
 Para rollback, restaure o par de scripts da versão anterior.
+
+O contador backup-restic-last-parciais em data/monitoring/state registra
+falhas na verificação adicional desde o último ciclo completo. O monitor
+emite aviso na primeira e alerta crítico a partir da segunda. O uso do volume
+Restic gera aviso a partir de 80% e alerta crítico a partir de 90%.
+Consulte também [a validação SQLite](../stacks/lightnvr/README.md).

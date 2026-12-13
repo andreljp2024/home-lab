@@ -81,3 +81,10 @@ dig @192.168.18.254 home.home.arpa A +short
 
 Restaure a revisão anterior do projeto, as configurações dinâmicas, monitor,
 menu e /etc/hosts. Mantenha os dois diretórios de dados separados.
+
+### Repetir uma tentativa
+
+Após corrigir a causa da falha e confirmar o Pi-hole ativo, execute novamente
+`bash migrar.sh --conferir`. Um container adguardhome em estado exited só
+é aceito se o ID coincidir com o serviço do próprio projeto Compose. Um
+container ativo ou de outro projeto interrompe a operação antes da troca.

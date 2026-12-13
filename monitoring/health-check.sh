@@ -143,16 +143,12 @@ else cond OK disk_root_inodes "SSD / inodes em ${IU}%"; fi
 {
   echo; echo "## HD NVR ($NVR_PATH)"
 } >> "$TMP"
-if nvr_mounted; then
+if nvr_mounted && nvr_by_uuid; then
   NUSE=$(df -P "$NVR_PATH" | awk 'NR==2{gsub("%","",$5); print $5}')
   src=$(nvr_source); fst=$(nvr_fstype)
   findmnt -no SOURCE,FSTYPE,SIZE,USED,AVAIL,USE% "$NVR_PATH" | sed 's/^/  montado: /' >> "$TMP"
   cond OK nvr_mount "HD NVR montado ($src, $fst)"
-  if ! nvr_by_uuid; then
-    cond WARN nvr_uuid "UUID esperado ($NVR_UUID) nao encontrado em /dev/disk/by-uuid"
-  else
-    cond OK nvr_uuid "UUID do HD NVR presente"
-  fi
+  cond OK nvr_uuid "UUID do volume montado confirmado"
   if [ "$fst" != "$NVR_FSTYPE_EXPECTED" ]; then
     cond WARN nvr_fstype "HD NVR com filesystem '$fst' (esperado $NVR_FSTYPE_EXPECTED)"
   else
@@ -166,8 +162,9 @@ if nvr_mounted; then
   elif [ "$NUSE" -ge "$DISK_WARN" ]; then cond WARN nvr_usage "HD NVR em ${NUSE}% (>= ${DISK_WARN}%)"
   else cond OK nvr_usage "HD NVR em ${NUSE}%"; fi
 else
-  echo "  NAO MONTADO (diretorio pode existir no SSD — LightNVR gravaria no SSD!)" >> "$TMP"
-  cond CRIT nvr_mount "HD NVR NAO esta montado em $NVR_PATH (risco de gravar no SSD)"
+  cond CRIT nvr_uuid "Volume ausente ou UUID incorreto em $NVR_PATH"
+  echo "  Montagem do HD esperado não confirmada" >> "$TMP"
+  cond CRIT nvr_mount "HD NVR esperado não confirmado em $NVR_PATH (risco de gravar no SSD)"
 fi
 
 # ------------------------------------------------- CÂMERAS DO NVR (§23) ---
@@ -178,7 +175,7 @@ CAM_WARN=900    # 15 min sem novo segmento = aviso
 CAM_CRIT=1800   # 30 min = critico (camera provavelmente parada)
 CAM_GRACE=180   # carencia apos (re)inicio do container antes de checar cameras
 CAM_LN_START=$(docker inspect lightnvr --format '{{.State.StartedAt}}' 2>/dev/null)
-if nvr_mounted && [ "$(docker inspect lightnvr --format '{{.State.Status}}' 2>/dev/null)" = "running" ]; then
+if nvr_mounted && nvr_by_uuid && [ "$(docker inspect lightnvr --format '{{.State.Status}}' 2>/dev/null)" = "running" ]; then
   start_epoch=$(date -d "$CAM_LN_START" +%s 2>/dev/null || echo 0)
   uptime_s=$(( $(date +%s) - start_epoch ))
   if [ "${start_epoch:-0}" -eq 0 ] || [ "$uptime_s" -lt "$CAM_GRACE" ]; then
@@ -407,6 +404,28 @@ else
 fi
 
 # ---------------------------------------------------------------- BACKUPS ---
+# Cópias parciais não atualizam a marca do último sucesso.
+parciais=$(cat "$STATE_DIR/state/backup-restic-last-parciais" 2>/dev/null || echo 0)
+if ! [[ "$parciais" =~ ^[0-9]{1,8}$ ]]; then
+  cond WARN restic_parciais "Contador de cópias parciais inválido"
+elif (( 10#$parciais >= 2 )); then
+  cond CRIT restic_parciais "$parciais ciclos parciais sem sucesso completo"
+elif (( 10#$parciais == 1 )); then
+  cond WARN restic_parciais "Backup parcial sem retenção"
+else
+  cond OK restic_parciais "Sem ciclos parciais pendentes"
+fi
+uso_repo=$(df -P /var/backups/restic 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $5}' || true)
+if ! [[ "$uso_repo" =~ ^[0-9]+$ ]]; then
+  cond WARN restic_espaco "Uso do volume Restic indisponível"
+elif (( uso_repo >= DISK_CRIT )); then
+  cond CRIT restic_espaco "Volume Restic em ${uso_repo}%"
+elif (( uso_repo >= DISK_WARN )); then
+  cond WARN restic_espaco "Volume Restic em ${uso_repo}%"
+else
+  cond OK restic_espaco "Volume Restic em ${uso_repo}%"
+fi
+
 # Etapa 31: backup local cifrado (restic) — valida idade do ultimo sucesso.
 # O script backup-restic.sh grava um timestamp epoch em STATE/backup-restic-last.
 # Limite de idade (segundos): WARN 28h, CRIT 52h (timer roda diario ~05:37).
@@ -478,10 +497,12 @@ else
   LN_NEW=$(ls -t /var/backups/lightnvr/lightnvr-*.db 2>/dev/null | head -1)
   LN_SZ=$([ -f "$LN_NEW" ] && stat -c %s "$LN_NEW" 2>/dev/null || echo 0)
   LN_AGE=$(( $(date +%s) - LN_TS ))
-  if [ "$LN_SZ" -lt 1000000 ]; then
+  if [ "$LN_SZ" -lt 1048576 ]; then
     cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db mais recente invalido (${LN_SZ} B < 1 MiB)"
   elif [ "$(head -c 16 "$LN_NEW" 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \n')" != "53514c69746520666f726d6174203300" ]; then
     cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db mais recente invalido (cabecalho nao e SQLite)"
+  elif [ "$LN_AGE" -lt 0 ] || ! python3 /opt/docker/scripts/validar_lightnvr.py "$LN_NEW" >/dev/null 2>&1; then
+    cond CRIT lightnvr_db_snapshot "Snapshot LightNVR com data futura ou conteúdo inválido"
   elif [ "$LN_AGE" -gt 187200 ]; then
     cond CRIT lightnvr_db_snapshot "Snapshot lightnvr.db: ultimo ha $((LN_AGE/3600))h (> 52h)"
   elif [ "$LN_AGE" -gt 100800 ]; then

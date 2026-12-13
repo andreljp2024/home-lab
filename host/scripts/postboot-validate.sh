@@ -67,7 +67,7 @@ fi
 } >> "$OUT"
 
 nvr_mounted && verdict OK "HD do NVR montado" >> "$OUT" || verdict CRIT "HD do NVR NAO montado" >> "$OUT"
-nvr_by_uuid && verdict OK "UUID $NVR_UUID presente" >> "$OUT" || verdict CRIT "by-uuid do NVR ausente" >> "$OUT"
+nvr_by_uuid && verdict OK "UUID $NVR_UUID presente" >> "$OUT" || verdict CRIT "UUID da montagem NVR incorreto ou ausente" >> "$OUT"
 
 SSD_MP4=$(find "$SSD_REC" -type f -name '*.mp4' 2>/dev/null | wc -l)
 if [ "$SSD_MP4" -eq 0 ]; then

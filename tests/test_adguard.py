@@ -114,8 +114,11 @@ class Migracao(unittest.TestCase):
 case "$*" in
   "stop pihole") touch troca ;;
   "start pihole") rm -f troca ;;
+  "inspect -f "*State.Status*) if [[ $FALHA == ativo ]]; then echo running; else echo exited; fi ;;
+  "inspect -f "*Id*) echo local ;;
   "inspect -f "*) echo true ;;
-  "inspect adguardhome") exit 1 ;;
+  "compose ps "*) if [[ $FALHA != externo ]]; then echo local; fi ;;
+  "inspect adguardhome") [[ $FALHA =~ ^(retomar|ativo|externo)$ ]] || exit 1 ;;
   "compose pull adguardhome") if [[ $FALHA == pull ]]; then exit 1; fi ;;
 esac''',
                 'dig': 'if [[ $FALHA == anterior || ( -f troca && $FALHA == dns ) ]]; then exit 1; fi; echo 192.168.18.254',
@@ -155,3 +158,12 @@ esac''',
         self.assertEqual(codigo, 0)
         self.assertIn('stop pihole', chamadas)
         self.assertNotIn('start pihole', chamadas)
+
+    def test_retomada(self):
+        codigo, chamadas = self.simular('retomar')
+        self.assertEqual(codigo, 0)
+        self.assertIn('stop pihole', chamadas)
+        for caso in ('ativo', 'externo'):
+            codigo, chamadas = self.simular(caso)
+            self.assertNotEqual(codigo, 0)
+            self.assertNotIn('stop pihole', chamadas)

@@ -488,3 +488,22 @@ Validar: o `mount` interno passa a mostrar o device atual e surgem `.mp4` novos.
   `size` **ignora** o intervalo, a rotação só ocorre quando o arquivo passa de
   20 MB na execução (~12 MB/dia ⇒ a cada ~1,5–2 dias). teto ≈ 7 × 20 MB.
 - Backup: `/opt/scripts/backup-home-server.sh`.
+
+## Verificação do armazenamento e das cópias
+
+Implante juntos scripts/validar_lightnvr.py, scripts/lightnvr-db-snapshot.sh,
+scripts/backup-restic.sh e monitoring/{lib,health-check}.sh. Sincronize
+host/scripts/lightnvr-storage-guard.sh e postboot-validate.sh com /opt/scripts.
+O teste de escrita e a recuperação automática exigem o UUID da montagem
+esperada. A divergência gera alerta crítico. O monitor não interrompe um
+container já ativo só por divergência de UUID. Confira a montagem antes
+de iniciar ou recriar o serviço.
+
+Antes da ativação, teste uma cópia SQLite autônoma em diretório privado com
+`python3 scripts/validar_lightnvr.py /caminho/snapshot.db`. Não aponte esse
+comando para o banco ativo. A cópia deve conter streams e recordings e ao
+menos uma câmera com nome e URL preenchidos. O script de publicação exige
+também 1 MiB e integridade SQLite. Uma queda na contagem é anotada no log.
+Defina LNS_MIN_STREAMS conforme o inventário confirmado nos serviços de
+snapshot, backup e monitoramento para rejeitar contagens abaixo do mínimo.
+Essa validação não verifica a existência dos vídeos nem a conectividade.

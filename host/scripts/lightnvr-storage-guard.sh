@@ -38,7 +38,11 @@ rootfs_pct_used() {
   df -P "$NVR_PATH" 2>/dev/null | awk 'NR==2 {gsub("%","",$5); print $5}'
 }
 
-if nvr_mounted && nvr_by_uuid; then
+if nvr_mounted; then
+  if ! nvr_by_uuid; then
+    log "CRÍTICO: UUID incorreto ou indisponível. Recuperação automática suspensa."
+    exit 1
+  fi
   log "OK: HD NVR montado ($(nvr_source), $(nvr_fstype))"
   if [ -f "$MARKER" ]; then
     if docker inspect lightnvr >/dev/null 2>&1; then
