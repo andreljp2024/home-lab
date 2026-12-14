@@ -1,3 +1,17 @@
+## [Atenção] — 2026-12-14 — HD do NVR com falha de leitura no self-test longo
+
+- Resultado do self-test **Extended offline** (agendado em 2026-12-13):
+  **"Completed: read failure"**, primeiro erro no LBA `1853901992`
+  (~949 GB absoluto, ≈95% da partição — **na cauda livre**; uso real ~19%).
+  Short test segue OK; health **PASSED**; `Reallocated=0`,
+  `Current_Pending_Sector=3`, `UDMA_CRC=48`, 36 °C, 2992 h.
+- Leitura: o setor ruim está em **área não usada**, então o risco imediato aos
+  dados é baixo, mas o disco (**WDC WD10SPZX**, USB) está **degradando** →
+  **planejar substituição**. Backups já validados (restic 2026-12-14; dump
+  DoorIA 05:33); as gravações do NVR (916 GB) não entram no restic — são
+  transitórias (retenção 30 d). Recomendação: trocar o disco e/ou reduzir a
+  retenção até a troca; manter monitoramento de `pending`/CRC.
+
 ## [Monitor] — 2026-12-13 — SMART do HD do NVR (setores pendentes)
 
 - `WDC WD10SPZX-35Z10T0` (1 TB USB, 22% usado): health **PASSED**, self-test
