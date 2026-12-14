@@ -72,10 +72,29 @@ Este procedimento pressupõe que ainda não existe outra instalação do AirSane
 ## Ativação inicial e aceite
 
 No Debian, como root, execute `bash /opt/docker/stacks/epson/ativar.sh --aplicar`.
-O script exige a rede e o IP previstos, verifica o USB e baixa a imagem antes
-de editar os arquivos. Anote o diretório de backup impresso. O procedimento
-reinicia o CUPS, cria a fila compartilhada, inicia o AirSane e só sobe o painel
-após identificar a L3110. Uma interrupção pode deixar mudanças parciais.
+O instalador exige CUPS e Avahi ativos, AirSane inativo e desabilitado,
+rede proxy conforme o inventário e ausência de uma fila ou container prévio.
+Ele recusa ativações simultâneas. Anote o diretório de backup impresso.
+
+O script verifica USB e configuração, baixa a imagem e salva os arquivos anteriores.
+Depois valida o modelo no AirSane e a descoberta eSCL dentro do Scanservjs.
+Só então reinicia o CUPS e cria a fila. A instalação não envia trabalhos de teste.
+
+### Se a ativação falhar
+
+Em caso de erro ou sinal INT, TERM ou HUP, o instalador tenta restaurar
+a configuração anterior do CUPS se foi alterada, remover apenas o Scanservjs
+iniciado nesta tentativa e desativar o AirSane antes de restaurar seus arquivos.
+Se a desativação falhar, a configuração restritiva fica no lugar para revisão.
+A queda de energia e o encerramento forçado podem impedir essa recuperação.
+
+Confira `systemctl status cups airsaned`, `docker compose ps -a` no diretório
+da stack e `lpstat -p Epson_L3110`. Nenhuma fila é apagada automaticamente.
+Se o lpadmin criou a fila antes de falhar, confirme a origem e verifique os
+trabalhos pendentes com `lpstat -o Epson_L3110` antes de decidir pela reversão.
+Não execute a reversão manual contra uma instalação anterior preservada.
+
+### Teste físico
 
 1. Confira a fila com `lpstat -p Epson_L3110 -a Epson_L3110`. Em outro PC,
    adicione a impressora pelo endereço IPP da tabela. Se a descoberta falhar,

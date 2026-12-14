@@ -1,3 +1,8 @@
+## 2026-12-13 — Recuperação da instalação Epson
+
+- A fila é criada depois de validar o scanner e o painel. O instalador bloqueia tentativas simultâneas e preserva instalações existentes.
+- Reversão automática das etapas iniciadas, com seis testes em ambiente simulado e orientação para recuperar uma fila parcialmente criada.
+
 ## 2026-12-13 — Epson L3110 USB na LAN
 
 - Integração de homologação com CUPS, SANE, Avahi, AirSane e Scanservjs 3.3.0 por digest.
