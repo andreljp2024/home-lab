@@ -49,7 +49,8 @@ docker compose up -d          # sobe tudo
 docker compose ps             # status/health
 docker compose logs -f dooria-app
 
-# rebuild do app após mudar /opt/dooria
+# Confira a árvore antes de reconstruir a aplicação. Interrompa em caso de divergência.
+bash scripts/validar-base.sh --conferir /opt/dooria && \
 docker compose build dooria-app && docker compose up -d dooria-app
 ```
 
@@ -284,7 +285,7 @@ git checkout 68c155a            # pin exato do build
 for p in /opt/docker/stacks/dooria/patches/000*.patch; do
   git apply --check "$p" && git apply "$p"
 done
-cd /opt/docker/stacks/dooria && docker compose build dooria-app && docker compose up -d dooria-app
+cd /opt/docker/stacks/dooria && bash scripts/validar-base.sh --conferir /opt/dooria && docker compose build dooria-app && docker compose up -d dooria-app
 ```
 
 > Para regenerar o patch após novos ajustes (sem depender de lista manual de

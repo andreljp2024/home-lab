@@ -1,22 +1,55 @@
 #!/usr/bin/env bash
-# Reconstrói o contexto em diretório temporário, sem modificar a árvore externa.
+# Reconstrói a revisão em área temporária, sem atualizar o clone nem subir serviços.
 set -euo pipefail
+umask 077
+export GIT_NO_REPLACE_OBJECTS=1 GIT_NO_LAZY_FETCH=1
+pin=68c155a
+modo=base
+if [[ ${1:-} == --conferir ]]; then modo=conferir; shift; fi
+if (( $# > 1 )); then echo "Uso: $0 [--conferir] [clone ou bundle]" >&2; exit 2; fi
 origem=${1:-/opt/dooria}
 patches=$(cd "$(dirname "$0")/../patches" && pwd)
-if ! revisao=$(git -C "$origem" rev-parse --verify '68c155a^{commit}' 2>/dev/null); then
-  echo "Base DoorIA ausente ou sem a revisão 68c155a em $origem." >&2
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+if [[ -f "$origem" ]]; then
+  [[ $modo == base ]] || { echo "--conferir exige um clone local." >&2; exit 2; }
+  pacote=$(realpath -- "$origem")
+  origem="$tmp/base"
+  git init -q "$origem"
+  git -C "$origem" bundle verify "$pacote" >/dev/null
+  git -C "$origem" bundle unbundle "$pacote" >/dev/null
+elif [[ ! -d "$origem" || ! -e "$origem/.git" ]]; then
+  echo "Clone DoorIA ausente em $origem. Informe o clone ou um bundle completo." >&2
+  exit 1
+else
+  origem=$(cd "$origem" && pwd -P)
+fi
+# Resolva pelo identificador do objeto, sem aceitar uma tag homônima.
+revisao=$(git -C "$origem" rev-parse --disambiguate="$pin")
+if [[ ! $revisao =~ ^[0-9a-f]{40}$ || $(git -C "$origem" cat-file -t "$revisao") != commit ]]; then
+  echo "Revisão DoorIA $pin ausente ou ambígua." >&2
   exit 1
 fi
-destino=$(mktemp -d)
-trap 'rm -rf -- "$destino"' EXIT
+destino="$tmp/contexto"
+git init -q "$destino"
 git -C "$origem" archive "$revisao" | tar -x -C "$destino"
 cd "$destino"
-git init -q
-for arquivo in "$patches"/000{1,2}-*.patch; do
+for arquivo in "$patches/0001-homelab-serve-spa-static.patch" "$patches/0002-homelab-local-changes.patch"; do
   git apply --check "$arquivo"
   git apply "$arquivo"
 done
 for arquivo in Dockerfile src/db/init.sql package.json server.ts; do
-  [[ -s "$arquivo" ]] || { echo "Arquivo necessário ausente: $arquivo" >&2; exit 1; }
+  [[ -s "$arquivo" && ! -L "$arquivo" ]] || { echo "Arquivo necessário ausente: $arquivo" >&2; exit 1; }
 done
 echo "Base $revisao e patches compatíveis. Build ainda não executado."
+if [[ $modo == conferir ]]; then
+  [[ $(git -C "$origem" rev-parse HEAD) == "$revisao" ]] || { echo "HEAD diferente da revisão esperada." >&2; exit 1; }
+  find . -name .git -prune -o -type f -print0 > "$tmp/lista"
+  while IFS= read -r -d '' arquivo; do
+    if [[ -L "$origem/$arquivo" || ! -f "$origem/$arquivo" ]] || ! cmp -s "$arquivo" "$origem/$arquivo"; then
+      echo "Arquivo divergente no clone: $arquivo" >&2
+      exit 1
+    fi
+  done < "$tmp/lista"
+  echo "Conteúdo dos arquivos regulares esperados confirmado no clone."
+fi

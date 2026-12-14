@@ -32,14 +32,32 @@ Nenhum volume, serviço do host ou banco de dados foi alterado.
 
 ## Segunda etapa de homologação
 
-Execute `python3 -m unittest discover -s tests` para os sete testes
-adicionais. São usados arquivos sintéticos e comandos Restic simulados.
-O teste de rejeição de base incompatível do DoorIA passou. A reconstrução
-com a revisão externa correta ainda depende do clone original.
+A suíte Python testa o fluxo com um repositório sintético e verifica o formato
+dos patches reais. A compatibilidade com a aplicação exige o commit externo
+`68c155a`. Execute a partir da raiz do Home Lab.
 
-Antes do build, execute `bash stacks/dooria/scripts/validar-base.sh /opt/dooria`.
-A verificação usa a revisão 68c155a e aplica os dois patches em diretório
-temporário. Ela não substitui nem atualiza a árvore usada pelo Compose.
+```bash
+# Reconstrução temporária da revisão e aplicação dos dois patches
+bash stacks/dooria/scripts/validar-base.sh /opt/dooria
+
+# Após aplicar os patches no clone, antes do build
+bash stacks/dooria/scripts/validar-base.sh --conferir /opt/dooria
+```
+
+O segundo comando também exige HEAD na revisão correta e compara o conteúdo
+dos arquivos regulares esperados. Arquivos extras, links e permissões
+precisam de revisão separada. Nenhum comando faz build ou altera o clone.
+
+Para validar offline, em um clone autorizado com HEAD em 68c155a, gere um
+bundle completo em diretório privado. Ele inclui o histórico até HEAD e
+deve permanecer fora do repositório e de qualquer link público.
+
+```bash
+(umask 077 && git -C /opt/dooria bundle create "$HOME/dooria.bundle" HEAD)
+bash stacks/dooria/scripts/validar-base.sh "$HOME/dooria.bundle"
+```
+
+O bundle não inclui mudanças locais. Use `--conferir` somente no clone.
 
 ## Revisão de 13/12/2026 após a atualização do LightNVR
 

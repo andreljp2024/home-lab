@@ -1,3 +1,8 @@
+## 2026-12-13 — Pré-validação do DoorIA
+
+- Validação offline por Git bundle e conferência opcional do clone com patches antes do build.
+- Testes de divergência, pacote inválido e tag com o mesmo nome da revisão.
+
 ## 2026-12-13 — Correções da auditoria
 
 - Backup do Home Assistant com cópia SQLite única e publicação atômica.
