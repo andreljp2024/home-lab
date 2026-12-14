@@ -6,7 +6,13 @@ em porta local temporária e consulta a rota de saúde.
 
 O CI executa `bash tests/validar-compose.sh` com arquivos de ambiente vazios
 e credencial fictícia para validar a configuração das 13 stacks.
-Também executa a suíte Python com o AdGuard Home, o painel em Chromium
+O teste cruza os nomes dos containers com os grupos CRIT e WARN, detecta
+sobreposição de portas publicadas por protocolo e endereço e exige conteúdo
+versionado não vazio nas montagens de stacks, static e configs. Endereços
+coringa são tratados de forma conservadora. O teste não consulta as portas
+ocupadas no Debian, as credenciais reais nem os volumes externos.
+
+O CI também executa a suíte Python com o AdGuard Home, o painel em Chromium
 e restauração em laboratório. A aplicação DoorIA depende da base externa
 68c155a para validar os patches e a imagem.
 

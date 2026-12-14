@@ -1,3 +1,7 @@
+## 2026-12-13 — Validação conjunta das stacks
+
+- Verificação de portas publicadas, nomes duplicados, montagens do repositório e cobertura do monitoramento.
+
 ## 2026-12-13 — Pré-validação do DoorIA
 
 - Validação offline por Git bundle e conferência opcional do clone com patches antes do build.
