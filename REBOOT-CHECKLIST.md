@@ -42,9 +42,10 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 - [ ] `docker ps` — 19/19 `healthy` (aguardar ~2–3 min).
 - [ ] `findmnt /opt/lightnvr-recordings` — HDD remontado por UUID.
 - [ ] `systemctl status homelab-firewall --no-pager` — ativo.
-- [ ] `dig @192.168.18.254 ha.home.arpa +short` — resolver.
+- [ ] `dig @192.168.18.254 ha.home.arpa +short` — esperar `192.168.18.254`.
+- [ ] Se o painel estiver instalado, executar `bash /opt/docker/scripts/verificar-painel.sh --depois`.
 - [ ] `curl -kI https://ha.home.arpa` / `https://nvr.home.arpa` /
-      `https://pihole.home.arpa` / `https://esphome.home.arpa` (401 é OK);
+      `https://adguard.home.arpa` / `https://esphome.home.arpa` (401 é OK);
       `https://portaria.home.arpa` → 200/302 (DoorIA, sem auth);
       `https://mikrodash.home.arpa/healthz` → 200;
       `https://nasnet.home.arpa/health` → 200 (e 3 `nasnet-proxy-*` healthy).

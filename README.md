@@ -1,43 +1,47 @@
-<div align="center">
+# Home Lab • Enlace
 
-# 🏡 Enlace-DoorIA & Home Lab Infrastructure
-### *Plataforma Autônoma de Portaria IP, CFTV e Inteligência Operacional (Local-First)*
+[![Validação da homologação](https://github.com/andreljp2024/home-lab/actions/workflows/gateway.yml/badge.svg?branch=fix%2Fgateway-homologacao)](https://github.com/andreljp2024/home-lab/actions/workflows/gateway.yml)
+[Documentação](README-DOCUMENTATION.md) · [Operação](RUNBOOK.md) · [Validação](VALIDACAO.md) · [Histórico](CHANGELOG.md)
 
-![Status](https://img.shields.io/badge/Status-Homologacao-orange?style=for-the-badge)
-![Debian](https://img.shields.io/badge/OS-Debian%2013%20Trixie-blue?style=for-the-badge)
-![Docker](https://img.shields.io/badge/Containerization-Docker-2496ED?style=for-the-badge)
-![AI Gateway](https://img.shields.io/badge/MaIA_Gateway-Test-orange?style=for-the-badge)
+Infraestrutura residencial em Debian 13 para DNS, automação, câmeras, armazenamento e portaria IP.
+A branch `fix/gateway-homologacao` define **13 stacks Docker Compose e 19 containers**.
+O gateway MaIA e o coletor do Fail2Ban rodam no host, fora dessa contagem.
 
-</div>
+> **Homologação em 13/12/2026.** O CI testa o código e a restauração em laboratório.
+> A migração de DNS, as gravações das câmeras e a aplicação DoorIA completa ainda
+> exigem validação no servidor. Os nomes abaixo são internos à rede local.
 
----
+## Encontre o serviço
 
-## 🔍 Visão Geral do Projeto
+| Área | Acesso previsto | Guia |
+|---|---|---|
+| Homepage e Traefik | `home.home.arpa` e `traefik.homelab.local` | [Serviços](SERVICES.md) |
+| AdGuard Home v1.0.2 | `adguard.home.arpa` e DNS em `192.168.18.254:53` | [Migração do Pi-hole e reversão](stacks/adguardhome/README.md) |
+| LightNVR 0.51.0 | `nvr.home.arpa` | [Armazenamento e câmeras](stacks/lightnvr/README.md) |
+| Home Assistant, ESPHome e Mosquitto | `ha.home.arpa`, `esphome.home.arpa` e MQTT | [Dependências](DEPENDENCIES.md) |
+| Cloudreve | `drive.home.arpa` | [Arquivos e persistência](docs/services/cloudreve/README.md) |
+| MikroDash e Nasnet Panel | `mikrodash.home.arpa` e `nasnet.home.arpa` | [MikroDash](stacks/management/mikrodash/README.md) · [Nasnet](stacks/management/nasnet-panel/README.md) |
+| Uptime Kuma | `uptime.home.arpa` | [Monitoramento](monitoring/README.md) |
+| Fail2Ban | `http://127.0.0.1:3000/fail2ban/` no servidor | [Ativação e túnel SSH](stacks/FAIL2BAN.md) |
+| DoorIA | `portaria.home.arpa` | [Pré-requisitos e patches](stacks/dooria/README.md) |
 
-O **Enlace-DoorIA** é um sistema avançado de controle de acesso, interfonia IP via Asterisk, monitoramento CFTV (go2rtc) e automação residencial, projetado sob a estrita filosofia **Local-First** e governado por um **Policy Engine** para máxima segurança física e digital.
+## Comece pela validação
 
----
+Use um clone de trabalho separado da instalação em produção. Os comandos abaixo
+exigem Git, Node.js 24, Python 3.11 ou superior e Docker Compose com saída JSON.
 
-## 🛠️ Stack Tecnológica & Arquitetura
-
+```bash
+git clone --branch fix/gateway-homologacao --single-branch https://github.com/andreljp2024/home-lab.git
+cd home-lab
+npm ci --ignore-scripts
+npm test
+node -r ts-node/register tests/dev.cjs
+bash tests/validar-compose.sh
 ```
-               [ Debian 13 Host (192.168.18.254) ]
-                              │
-         ┌────────────────────┴────────────────────┐
-         ▼                                         ▼
-  [ Docker Engine ]                        [ Serviços de Borda ]
-   ├── Traefik (TLS / Proxy)                ├── Fail2Ban (Intrusão)
-   ├── AdGuard Home (DNS / AdBlock)              ├── Asterisk 20 (VoIP/SIP)
-   ├── LightNVR (CFTV 13 Câmeras)           └── go2rtc (WebRTC <50ms)
-   └── DoorIA Core (PostgreSQL + Drizzle)
-```
 
-### Principais Módulos:
-1. **MaIA (Módulo de Automação e Inteligência Autônoma):** Gateway com integração opcional ao NineRouter. O servidor da raiz não implementa fallback Gemini.
-2. **Fail2Ban Security Dashboard:** [Painel web de leitura](stacks/FAIL2BAN.md) em `/fail2ban/`, com coleta a cada 30 segundos.
-3. **Policy Engine:** Motor de validação que impede acessos diretos desautorizados a relés, fechaduras e banco de dados.
-
----
+A verificação conjunta compara portas, montagens versionadas e nomes dos containers
+com o monitoramento. Ela usa `git ls-files` e requer um clone Git. Para reproduzir
+os testes de DNS, navegador e restauração, consulte [Validação](VALIDACAO.md).
 
 ## Como executar o gateway independente
 
@@ -77,6 +81,10 @@ Este repositório isolado não contém essa base. Consulte o
 e os patches antes de planejar a implantação. Não substitua a aplicação
 completa pelo gateway da raiz.
 
-Veja [o registro de validação](VALIDACAO.md) e o [histórico](CHANGELOG.md).
+## Antes de implantar
 
-[Configuração e migração do AdGuard Home](stacks/adguardhome/README.md)
+1. Confira o [inventário](INVENTORY.md), a rede Docker `proxy` e os arquivos privados exigidos pelas stacks.
+2. Verifique a [recuperação dos dados](RECOVERY.md) e a montagem do disco em `/opt/lightnvr-recordings`.
+3. Reserve uma janela para a troca do DNS. Mantenha o Compose e os dados anteriores para reversão.
+4. Confira a revisão externa `68c155a` e os patches do DoorIA conforme o [guia de validação](VALIDACAO.md).
+5. Após cada mudança, siga o [runbook](RUNBOOK.md) e registre o resultado no [histórico](CHANGELOG.md).

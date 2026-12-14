@@ -18,9 +18,9 @@ Energia / RouterOS (192.168.18.1)
    |                                                      |
  LightNVR  <-- câmeras LAN                    +-----------+-----------+
                                               |           |           |
-                                            Traefik     Pi-hole    Mosquitto
+                                            Traefik     AdGuard Home    Mosquitto
                                                |                       |
-                                      HA / ESPHome / Pi-hole / NVR   Home Assistant
+                                      HA / ESPHome / AdGuard Home / NVR   Home Assistant
                                                 |
                                    Homepage (painel, docker.sock:ro)
                                                 |
@@ -39,16 +39,16 @@ Energia / RouterOS (192.168.18.1)
 | Serviço | Depende de | É dependência de |
 |---------|-----------|------------------|
 | LightNVR | HDD montado, câmeras LAN, Docker | — (crítico isolado) |
-| Traefik | Docker socket, rede `proxy`, certs | acesso web a HA/ESPHome/Pi-hole/NVR |
-| Pi-hole | Docker, rede `proxy`, upstream | DNS local (LAN) |
+| Traefik | Docker socket, rede `proxy`, certs | acesso web a HA/ESPHome/AdGuard Home/NVR |
+| AdGuard Home | Docker, rede `proxy`, upstream | DNS local (LAN) |
 | Home Assistant | Mosquitto, rede `automation`, Traefik | — |
 | Mosquitto | Docker, rede `automation` | Home Assistant |
 | ESPHome | Docker, rede `proxy`, Traefik | — (sem dispositivo) |
-| Homepage | Docker socket (ro), rede `proxy`, Traefik, Pi-hole (DNS) | — (só o painel; não é dependência de outros) |
-| Uptime Kuma | rede `proxy`, Traefik (acesso), Pi-hole (DNS do nome) | — (só monitora; não é dependência de outros) |
-| MikroDash | rede `proxy`, Traefik, Pi-hole (DNS), SQLite local | — (só gerencia RouterOS; sobe sem eles) |
-| Nasnet Panel | redes `proxy`/`nasnet-routers`, Traefik, Pi-hole (DNS), 3 proxies socat | — (só consulta RouterOS; não é pré-requisito de nada) |
-| DoorIA | Docker, rede `dooria-net` (interna), `proxy` (Traefik), Postgres próprio, Asterisk, go2rtc, Pi-hole (DNS `portaria.home.arpa`) | — (isolado; não é dependência de outros) |
+| Homepage | Docker socket (ro), rede `proxy`, Traefik, AdGuard Home (DNS) | — (só o painel; não é dependência de outros) |
+| Uptime Kuma | rede `proxy`, Traefik (acesso), AdGuard Home (DNS do nome) | — (só monitora; não é dependência de outros) |
+| MikroDash | rede `proxy`, Traefik, AdGuard Home (DNS), SQLite local | — (só gerencia RouterOS; sobe sem eles) |
+| Nasnet Panel | redes `proxy`/`nasnet-routers`, Traefik, AdGuard Home (DNS), 3 proxies socat | — (só consulta RouterOS; não é pré-requisito de nada) |
+| DoorIA | Docker, rede `dooria-net` (interna), `proxy` (Traefik), Postgres próprio, Asterisk, go2rtc, AdGuard Home (DNS `portaria.home.arpa`) | — (isolado; não é dependência de outros) |
 
 ## Regras de ouro
 
@@ -60,7 +60,7 @@ Energia / RouterOS (192.168.18.1)
 4. O stack **DoorIA** é isolado (`dooria-net` própria) e não é pré-requisito
    de nenhum outro serviço. O build do app depende do clone `/opt/dooria`
    (fora do repositório); os containers prontos, não.
-4. Traefik e Pi-hole são "de acesso"; sua queda afeta o acesso, não os
+4. Traefik e AdGuard Home são "de acesso"; sua queda afeta o acesso, não os
    dados.
 
 ## Ordem de inicialização (recuperação/rebuild)
@@ -68,7 +68,7 @@ Energia / RouterOS (192.168.18.1)
 1. Rede/energia (RouterOS).
 2. SO e Docker.
 3. HDD (montagem por UUID).
-4. Mosquitto → Traefik → Pi-hole.
+4. Mosquitto → Traefik → AdGuard Home.
 5. Home Assistant / ESPHome.
 6. Homepage (painel), Uptime Kuma, MikroDash e Nasnet Panel
    (monitoramento/gestão).
@@ -78,8 +78,8 @@ Energia / RouterOS (192.168.18.1)
 
 | Recurso | Uso | Observação |
 |---------|-----|------------|
-| Upstream DNS `94.140.14.14`/`.15` | Pi-hole | Internet opcional |
-| `1.1.1.1`, `8.8.8.8` | Pi-hole | Fallback |
+| Upstream DNS `94.140.14.14`/`94.140.15.15` | AdGuard Home | Internet opcional |
+| `1.1.1.1`, `8.8.8.8` | AdGuard Home | Upstreams adicionais |
 | Câmeras IP (`192.168.18.10/.12/.13/.14/.15/.17/.18/.19/.22/.26`) | LightNVR | Dependências de hardware |
 | Relógio/`America/Fortaleza` | Logs e agendamentos | Host + HA |
 
@@ -87,9 +87,8 @@ Energia / RouterOS (192.168.18.1)
 
 - Sem HDD → LightNVR não grava (guard alerta em 2 min).
 - Sem Docker → tudo para.
-- Sem Pi-hole → DNS da LAN degrada para o secundário `94.140.14.14` (sem
-  nomes locais `.home.arpa`; bloqueio de anúncios desliga). Com os dois up, DNS
-  normal.
+- Sem AdGuard Home → a continuidade depende dos resolvedores configurados nos clientes.
+  Um DNS público não conhece os registros internos de `.home.arpa`.
 - Sem Traefik → web dos serviços internos para.
 - Sem Mosquitto → HA perde MQTT; NVR segue.
 - Sem Homepage → perde apenas o painel; serviços e gravações seguem.

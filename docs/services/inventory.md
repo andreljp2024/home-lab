@@ -1,14 +1,13 @@
 # Inventário de serviços — Home Lab
 
-Inventário consolidado do estado em operação (Etapa 30.1). Atualização manual
-ao mudar qualquer serviço — nunca confiar no "visto por último".
+Configuração da branch de homologação. Confira o estado em execução no [runbook](../../RUNBOOK.md).
 
-## Containers (19/19 `healthy`)
+## Containers (19 previstos em 13 stacks)
 
 | Container | Imagem (fixada) | Rede | Função | URL |
 |---|---|---|---|---|
-| `traefik` | `traefik:v3.7.13` (digest fixado) | `proxy` | proxy reverso + TLS `*.home.arpa` | `https://traefik.home.arpa` (painel, basicAuth) |
-| `pihole` | `pihole/pihole` (digest fixado) | `proxy` | DNS + ad-block | `https://pihole.home.arpa` |
+| `traefik` | `traefik:v3.7.13` (digest fixado) | `proxy` | proxy reverso + TLS `*.home.arpa` | `https://traefik.homelab.local` (painel, basicAuth) |
+| `adguardhome` | `adguard/adguardhome:v1.0.2` (digest fixado) | `proxy` | DNS + ad-block | `https://adguard.home.arpa` |
 | `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.51.0) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
 | `homepage` | `ghcr.io/gethomepage/homepage:v2.4.0` | `proxy` | painel central | `https://home.home.arpa` |
 | `uptime-kuma` | `louislam/uptime-kuma:2.5.5` | `proxy` | monitor de disponibilidade | `https://uptime.home.arpa` |
@@ -21,13 +20,13 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `homeassistant` | `homeassistant/home-assistant:2026.9.4` | `proxy` | automação residencial | `https://ha.home.arpa` |
 | `esphome` | `ghcr.io/esphome/esphome:2026.9.1` | `proxy` | device builder (firmware ESP) | `https://esphome.home.arpa` |
 | `mosquitto` | `eclipse-mosquitto:2.1.2-alpine` | `automation` | broker MQTT (somente interno) | — (sem URL) |
-| `painel-traefik` | `nginx` (digest fixado) | `proxy` | UI de status do Traefik | `https://traefik.home.arpa/status` (via `painel-traefik`) |
+| `painel-traefik` | `nginx` (digest fixado) | `proxy` | UI de status do Traefik | `https://traefik.homelab.local/status` (via `painel-traefik`) |
 | `dooria-postgres` | `postgres:16-alpine` (digest fixado) | `dooria-net` | banco do DoorIA (Drizzle) | — (interno) |
 | `dooria-app` | `dooria-app:homolog` (build local) | `dooria-net` + `proxy` | app/painel do porteiro | `https://portaria.home.arpa` |
 | `dooria-asterisk` | `andrius/asterisk:20-alpine` (digest fixado) | `dooria-net` | SIP/PJSIP (ramais, totem) | IP interno (SIP `5060/udp` na LAN) |
 | `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` (digest fixado) | `dooria-net` | vídeo/WebRTC do interfone | `8555/tcp+udp` (LAN) |
 
-> **Regra:** imagens críticas usam digest fixado (Pi-hole, LightNVR, Traefik,
+> **Regra:** imagens críticas usam digest fixado (AdGuard Home, LightNVR, Traefik,
 > Postgres/Asterisk/go2rtc do DoorIA); as demais usam tag exata. Nada usa
 > `latest` cego.
 >

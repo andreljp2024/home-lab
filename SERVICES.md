@@ -1,8 +1,15 @@
 # Serviços
 
-Detalhamento por serviço. Status conforme `HOME-SERVER.md`.
+Os estados abaixo registram verificações anteriores e mudanças em homologação.
+Consulte o [runbook](RUNBOOK.md) para conferir o host.
+
+O **gateway MaIA** e o **coletor Fail2Ban** são serviços do host.
+O painel local fica em `http://127.0.0.1:3000/fail2ban/` e exige uma conta
+administrativa. Consulte o [guia de acesso e diagnóstico](stacks/FAIL2BAN.md).
+
+
 Legenda: ATIVO · CONFIGURADO · TESTADO · PLANEJADO · PENDENTE ·
-NÃO IMPLEMENTADO.
+NÃO IMPLEMENTADO · HOMOLOGAÇÃO.
 
 ## Índice
 

@@ -3,6 +3,26 @@
 Comandos operacionais do dia a dia. Tudo como `root` (ou console físico).
 Não executar comandos destrutivos sem checklist.
 
+## Conferência da homologação no Debian
+
+Use estes comandos de leitura no servidor com o painel instalado.
+
+```bash
+cd /opt/docker
+docker ps -a --format 'table {{.Names}}\t{{.Status}}'
+findmnt /opt/lightnvr-recordings
+dig @192.168.18.254 home.home.arpa A +short
+dig +tcp @192.168.18.254 drive.home.arpa A +short
+systemctl is-active homelab-gateway.service homelab-fail2ban.timer
+curl -fsS http://127.0.0.1:3000/api/v1/health/ready
+bash scripts/verificar-painel.sh --depois
+```
+
+- Compare os nomes com o [inventário](docs/services/inventory.md). O conjunto completo prevê 19 containers. Investigue ausências, reinícios e serviços em inicialização.
+- Confirme o disco de gravação por UUID no [guia do LightNVR](stacks/lightnvr/README.md). Uma pasta vazia no SSD não comprova a montagem.
+- As duas consultas DNS devem retornar `192.168.18.254`. Se houver divergência durante a troca, consulte a [reversão do DNS](stacks/adguardhome/README.md).
+- A prontidão do gateway confirma que existe uma conta configurada. Confira separadamente a coleta administrativa do [Fail2Ban](stacks/FAIL2BAN.md). Antes da primeira ativação use `--antes` no lugar de `--depois`.
+
 ## Saúde geral
 
 ```bash

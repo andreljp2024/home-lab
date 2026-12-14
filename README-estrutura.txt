@@ -1,19 +1,22 @@
-# Estrutura Docker - Homelab
-Data: 2026-10-02T14:33:12-03:00
-Hostname: homelab
+Home Lab | Estrutura de homologação em 13/12/2026
 
-Diretórios organizados no SSD (/opt/docker):
-- stacks/      : docker-compose.yml por serviço/stack
-- configs/     : arquivos de configuração não sensíveis
-- data/        : volumes/persistência (dados)
-- secrets/     : dados sensíveis (permissões restritas 700)
-- backup-configs/: backups de configs antes de mudanças
-- logs/        : logs customizados
-- scripts/     : scripts utilitários
-- networks/    : definições de rede customizadas
-- certs/       : certificados/TLS
-- templates/   : templates
-- .envs/       : arquivos .env por stack
+Raiz de instalação no Debian — /opt/docker
+  stacks/        13 definições Compose, patches e guias de serviços
+  config/        configurações de aplicações
+  configs/       configuração dinâmica do Traefik
+  static/        páginas locais, incluindo o painel Fail2Ban
+  systemd/       unidades a conferir antes da instalação no host
+  scripts/       diagnósticos, backups e restauração
+  monitoring/    verificações e alertas
+  tests/         testes de laboratório e inventário integrado
+  docs/          rede, serviços e registros históricos
 
-Docker Root Dir: /var/lib/docker (SSD)
-Não conectado: HD externo USB 1TB (reservado p/ LightNVR)
+Dados e pré-requisitos externos ao clone
+  /opt/docker/data/                dados persistentes
+  /opt/docker/secrets/             credenciais privadas
+  /opt/docker/certs/               certificados locais
+  /opt/dooria/                     aplicação externa na revisão 68c155a
+  /opt/lightnvr-recordings/        montagem do disco de gravações
+  /run/homelab-fail2ban/status.json coleta temporária do painel
+
+Consulte README.md, README-DOCUMENTATION.md e REBUILD.md antes de reconstruir.

@@ -16,6 +16,27 @@ O CI também executa a suíte Python com o AdGuard Home, o painel em Chromium
 e restauração em laboratório. A aplicação DoorIA depende da base externa
 68c155a para validar os patches e a imagem.
 
+## Reproduzir a suíte Python
+
+Na raiz do clone, use um ambiente virtual e um binário oficial do AdGuard
+Home v1.0.2 compatível com sua arquitetura. O [workflow](.github/workflows/gateway.yml)
+registra o SHA-256 do pacote Linux amd64 usado pelo CI.
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install bcrypt PyYAML
+export AGH_BIN=/caminho/absoluto/AdGuardHome
+test -x "$AGH_BIN" && python -m unittest discover -s tests
+```
+
+Sem o binário, o teste de DNS real pode ser ignorado. Confira o resumo
+de testes antes de registrar o resultado. As tarefas de restauração
+PostgreSQL e Docker e o navegador usam ambientes separados no CI.
+Execute esses testes em laboratório isolado.
+
+## Backups e limites dos testes
+
 O backup manual do Home Assistant requer Python 3 com sqlite3, GNU tar,
 gzip e espaço para a cópia SQLite, o tar e sua versão compactada.
 Cloudreve e MikroDash exigem ao menos uma tabela de aplicação. Esse teste
@@ -36,7 +57,7 @@ Para desfazer a homologação, encerre o processo local e restaure a cópia
 anterior em diretório separado. Não reative contas de demonstração.
 Nenhum volume, serviço do host ou banco de dados foi alterado.
 
-## Segunda etapa de homologação
+## Validar o DoorIA com o clone ou um Git bundle
 
 A suíte Python testa o fluxo com um repositório sintético e verifica o formato
 dos patches reais. A compatibilidade com a aplicação exige o commit externo

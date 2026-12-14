@@ -1,3 +1,9 @@
+## 2026-12-13 — Documentação de homologação
+
+- README e índice reorganizados por serviço e tarefa, com acesso ao CI e ao painel Fail2Ban.
+- Inventário, dependências, monitoramento e checklist pós-reinício alinhados ao AdGuard Home.
+- Runbook com verificação de DNS, gravações e gateway no Debian. Separação entre testes de laboratório e estado observado no servidor.
+
 ## 2026-12-13 — Validação conjunta das stacks
 
 - Verificação de portas publicadas, nomes duplicados, montagens do repositório e cobertura do monitoramento.

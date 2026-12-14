@@ -1,6 +1,6 @@
 # Inventário
 
-Inventário do Home Server `homelab`. Valores reais; sem credenciais.
+Inventário do Home Server `homelab`. Dados de campo e configuração proposta. Confira o [estado em execução](RUNBOOK.md) antes de alterar o host.
 
 ## Hardware
 

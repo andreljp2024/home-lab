@@ -5,19 +5,26 @@ atualizado ao criar/remover documentos.
 
 ## Por onde começar
 
-1. `README-DOCUMENTATION.md` (este) — mapa geral.
-2. `README.md` — identidade do projeto (Home Lab) + infra.
-3. `HOME-SERVER.md` — documento principal (hardware, rede, serviços,
-   operação, limitações, segurança).
-4. `SERVICES.md` / `INVENTORY.md` — o que existe, de fato.
-5. `RUNBOOK.md` — comandos do dia a dia.
+| Objetivo | Documentos |
+|---|---|
+| Entender o projeto | [README](README.md) · [Arquitetura](ARCHITECTURE.md) · [Topologia](docs/network/current-network.md) |
+| Conferir o ambiente | [Servidor](HOME-SERVER.md) · [Inventário](INVENTORY.md) · [Containers](docs/services/inventory.md) · [Serviços](SERVICES.md) |
+| Validar mudanças | [Testes e DoorIA offline](VALIDACAO.md) · [GitHub Actions](.github/workflows/gateway.yml) · [Histórico](CHANGELOG.md) |
+| Migrar DNS ou atualizar câmeras | [AdGuard Home](stacks/adguardhome/README.md) · [LightNVR](stacks/lightnvr/README.md) |
+| Operar e diagnosticar | [Runbook](RUNBOOK.md) · [Fail2Ban](stacks/FAIL2BAN.md) · [Monitoramento](monitoring/README.md) · [Unidades systemd](systemd/README.md) |
+| Recuperar o servidor | [Backups](backups/README.md) · [Recuperação](RECOVERY.md) · [Reconstrução](REBUILD.md) · [Pós-reinício](REBOOT-CHECKLIST.md) |
+| Planejar a implantação | [Segurança](SECURITY.md) · [DoorIA](stacks/dooria/GO-LIVE.md) · [Roteiro](ROADMAP.md) |
+
+Os relatórios de etapas registram condições observadas na época. Para conferir
+a versão proposta use o Compose da branch. Para confirmar o estado instalado,
+consulte o servidor.
 
 ## Etapa atual e rotas
 
 | Item | Documento |
 |------|-----------|
 | Etapa em curso | `ROADMAP.md` (histórico 02–31 + próximos objetivos) |
-  | Etapa 30 (display/HDMI) | `docs/stages/030-display-hdmi.md` |
+| Etapa 30 (display/HDMI) | `docs/stages/030-display-hdmi.md` |
   | Etapa 31 (backup cifrado) | `docs/stages/031-backup-offsite.md` |
   | Etapa 31.1 (units versionadas + off-site pendente) | `docs/stages/031-backup-offsite.md` §12; `systemd/README.md` |
   | Etapa 31.2 (recomendação de destino + nível de comprovação — BLOQUEADA) | `docs/stages/031-backup-offsite.md` §12.5; `backups/PLANO-EVOLUCAO.md` |
@@ -100,7 +107,7 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
 - **A1** backup off-site (3-2-1 incompleto) — ALTO.
 - **A2** SSH apenas com senha — **RESOLVIDO** (2026-12-10: chave `ed25519` obrigatória para WAN; `PasswordAuthentication yes` em LAN/VPN via `Match Address` blocks).
 - **M1** dashboard Traefik — RESOLVIDO (BasicAuth `traefik-auth`).
-- **M2/cap_drop** — RESOLVIDOS (Pi-hole/LightNVR por digest; `cap_drop: ALL`
+- **M2/cap_drop** — RESOLVIDOS (AdGuard Home/LightNVR por digest; `cap_drop: ALL`
   em todos os containers).
 - Rotação da credencial RTSP (exposta em relatórios da Etapa 11; **re-auditoria
   A1 rev.2 em 2026-10-07** encontrou 12 credenciais ainda vivas em 6 relatórios
@@ -138,9 +145,3 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
 - Toda mudança de infraestrutura: atualizar `CHANGELOG.md` + o doc afetado.
 - Nunca incluir senhas, chaves ou tokens.
 - Manter este índice coerente com os arquivos existentes.
-- Documentos originais (`README.md`, `ARCHITECTURE.md`, `MAINTENANCE.md`)
-  foram preservados; este conjunto os complementa.
-
-[DNS e migração do AdGuard Home](stacks/adguardhome/README.md)
-
-[Monitor web do Fail2Ban](stacks/FAIL2BAN.md)

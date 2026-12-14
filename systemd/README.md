@@ -2,9 +2,12 @@
 
 Representação **declarativa/versionada** das units de backup/snapshot e de
 auditoria pós-reboot no repositório (Etapa 31.1; MikroDash desde ADR-031;
-`audit-pos-reboot` versionada em 2026-12-08). As cópias aqui são
-byte-a-byte idênticas às units instaladas em `/etc/systemd/system/` — **sem
-nenhum secret**.
+`audit-pos-reboot` versionada em 2026-12-08). A instalação no Debian deve ser conferida separadamente.
+
+O [guia do Fail2Ban](../stacks/FAIL2BAN.md) cobre a ativação de
+[homelab-gateway.service](homelab-gateway.service), do
+[coletor](homelab-fail2ban.service) e do [timer](homelab-fail2ban.timer).
+As credenciais ficam fora do Git.
 
 ## Arquivos
 
