@@ -1,3 +1,7 @@
+## 2026-12-13 — Teste integrado do núcleo local
+
+- O CI executa as mesmas funções de inicialização e verificação do instalador em uma VM descartável, separadamente do preparo Debian.
+
 ## 2026-12-13 — Instalação limpa com OpenCode
 
 - Comando de projeto, preparação para Debian 13, credenciais locais, certificados e rede proxy.

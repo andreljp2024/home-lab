@@ -87,3 +87,32 @@ jobs:
           git archive HEAD | docker run --rm -i \
             debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 \
             bash -ec "$(cat tests/debian-limpo.sh)"
+  nucleo-local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Testar os cinco containers em loopback na VM descartável
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-bcrypt python3-yaml dnsutils
+          sudo mkdir /opt/docker
+          git archive HEAD | sudo tar -x -C /opt/docker
+          cd /opt/docker
+          sudo bash -euo pipefail <<'BASH'
+          estado=$(mktemp -d)
+          /usr/bin/python3 -B instalacao/gerar.py
+          docker network create --subnet 172.18.0.0/16 --gateway 172.18.0.1 proxy
+          source instalacao/nucleo.sh
+          registrar() { echo "Concluído $1"; }
+          trap 'docker ps -a --format "{{.Names}} {{.Status}}"' EXIT
+          iniciar_local
+          for tentativa in {1..12}; do
+            if verificar; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+          BASH

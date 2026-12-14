@@ -56,45 +56,12 @@ if [[ $modo == --preparar ]]; then
 fi
 [[ -f $estado/preparado ]] || erro 'Preparação incompleta. Retome --preparar.'
 [[ $(docker network inspect proxy -f '{{(index .IPAM.Config 0).Subnet}} {{(index .IPAM.Config 0).Gateway}}') == '172.18.0.0/16 172.18.0.1' ]] || erro 'Rede proxy divergente.'
-GID_DOCKER=$(stat -c %g /var/run/docker.sock)
-export GID_DOCKER
-registrar() { printf '%s %s %s\n' "$(date -Is)" "$(git rev-parse --short HEAD)" "$1" >> "$estado/historico"; }
-subir() {
-  local base=$1
-  shift
-  docker compose -f "$base" "$@" config --quiet
-  docker compose -f "$base" "$@" up -d --wait --wait-timeout 240
-  registrar "$base"
-}
-verificar() {
-  local nome host
-  for nome in traefik painel-traefik homepage adguardhome uptime-kuma; do
-    [[ $(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$nome") =~ ^(healthy|running)$ ]] || return 1
-  done
-  for host in home.home.arpa traefik.homelab.local; do
-    [[ $(curl --noproxy '*' --max-time 8 -sS --cacert certs/local/home.arpa.crt --resolve "$host:443:127.0.0.1" -o /dev/null -w '%{http_code}' "https://$host/") == 401 ]] || return 1
-  done
-  for nome in +tcp +notcp; do
-    [[ $(dig "$nome" +tries=1 +time=3 +short @127.0.0.1 home.home.arpa A) == 192.168.18.254 ]] || return 1
-  done
-  echo 'Núcleo ativo. HTTPS protegido e DNS local TCP/UDP conferidos.'
-}
-borda() {
-  if [[ $1 == lan ]]; then
-    subir stacks/adguardhome/docker-compose.yml
-  else
-    subir stacks/adguardhome/docker-compose.yml -f instalacao/dns-local.yaml
-  fi
-  subir stacks/traefik/docker-compose.yml -f "instalacao/traefik-$1.yaml"
-}
+source instalacao/nucleo.sh
 case "$modo" in
   --preparar) registrar preparado; echo 'Preparação concluída. Próxima etapa --iniciar.'; exit 0 ;;
   --iniciar)
     [[ ! -e $estado/lan ]] || erro 'LAN já habilitada. Use --verificar ou --local.'
-    subir stacks/traefik/painel/docker-compose.yml
-    subir stacks/management/homepage/compose.yaml -f instalacao/homepage.yaml
-    subir stacks/management/uptime-kuma/compose.yaml
-    borda local ;;
+    iniciar_local ;;
   --lan)
     [[ ${LIBERAR_LAN:-} == 192.168.18.0/24 ]] || erro 'Confira os pré-requisitos de LAN em INSTALACAO.md.'
     verificar || erro 'Núcleo local indisponível.'
