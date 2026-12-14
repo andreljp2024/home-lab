@@ -38,7 +38,7 @@ LOAD_CRIT_FACTOR=200                  # load5 > 2.0 x threads
 TEMP_WARN=85; TEMP_CRIT=95            # temperatura maxima (C)
 CONTAINERS_CRIT="traefik painel-traefik adguardhome lightnvr homeassistant mosquitto esphome homepage uptime-kuma mikrodash nasnet-panel nasnet-proxy-sevila nasnet-proxy-anjo nasnet-proxy-sfo"
 # DoorIA em homologacao (ADR-027): monitorado, mas WARN (nao pagina) ate o go-live.
-CONTAINERS_WARN="dooria-postgres dooria-app dooria-asterisk dooria-go2rtc cloudreve"
+CONTAINERS_WARN="dooria-postgres dooria-app dooria-asterisk dooria-go2rtc cloudreve scanservjs"
 # ---------------------------------------------------------------------------
 
 WORST=0
@@ -324,7 +324,7 @@ for srv in $DNS_SERVERS; do
 done
 if [ "$DNS_CRIT" -eq 1 ]; then cond CRIT dns_adguardhome "DNS do AdGuard Home indisponivel"; else cond OK dns_adguardhome "DNS do AdGuard Home respondendo"; fi
 # Endereços do proxy e do servidor, sem incluir câmeras.
-for nome in {homelab,ha,nvr,adguard,traefik,esphome,home,uptime,mikrodash,nasnet,drive,portaria}.home.arpa {traefik,adguard}.homelab.local; do
+for nome in {homelab,ha,nvr,adguard,traefik,esphome,home,uptime,mikrodash,nasnet,drive,portaria,print,scanner}.home.arpa {traefik,adguard}.homelab.local; do
   if out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$nome" A 2>/dev/null) && [[ "$out" == 192.168.18.254 ]]; then
     cond OK "dns_local_$nome" "$nome aponta para o servidor"
   else
@@ -392,6 +392,20 @@ http_check cloudreve drive.home.arpa / 200302
 http_check home    home.home.arpa    / 200401
 http_check adguardhome  adguard.home.arpa  / 200301302303307
 http_check portaria portaria.home.arpa / 200 WARN
+# A borda HTTP responde 401 sem credenciais. A saúde do backend vem do Docker.
+http_check scanner scanner.home.arpa / 401 WARN
+if LC_ALL=C lpstat -p Epson_L3110 2>/dev/null | grep -q "^printer Epson_L3110 " &&
+   ! LC_ALL=C lpstat -p Epson_L3110 2>/dev/null | grep -q disabled &&
+   LC_ALL=C lpstat -a Epson_L3110 2>/dev/null | grep -q '^Epson_L3110 accepting requests'; then
+  cond OK fila_epson "Fila Epson_L3110 aceita trabalhos"
+else
+  cond WARN fila_epson "Confira a fila Epson_L3110 no CUPS"
+fi
+if curl -fsS --max-time 6 http://127.0.0.1:8090/eSCL/ScannerCapabilities 2>/dev/null | grep -i 'L3110' >/dev/null; then
+  cond OK scanner_epson "AirSane reconhece a L3110"
+else
+  cond WARN scanner_epson "AirSane sem resposta da L3110"
+fi
 if [ "$(docker inspect mosquitto --format '{{.State.Health.Status}}' 2>/dev/null)" = "healthy" ]; then
   echo "  mosquitto healthcheck -> healthy" >> "$TMP"; cond OK service_mqtt "MQTT (mosquitto) healthy"
 else

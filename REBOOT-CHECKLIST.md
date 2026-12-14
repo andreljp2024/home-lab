@@ -12,7 +12,7 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 - [ ] Avisar usuários (HA/LightNVR ficam indisponíveis alguns minutos).
 - [ ] `uptime` — registrar carga atual.
 - [ ] `df -h / /opt/lightnvr-recordings` — confirmar HDD montado.
-- [ ] `docker ps` — confirmar 19/19 containers `healthy` (15 base + 4 DoorIA).
+- [ ] `docker ps` — confirmar 20 containers após ativação da Epson.
 - [ ] `findmnt /opt/lightnvr-recordings` — confirmar HDD por UUID montado.
 - [ ] `tail -n 20 /opt/docker/data/monitoring/logs/alerts.log` — ver pendências.
 - [ ] `systemctl list-timers --all | grep -E 'homelab-health|lightnvr-storage-guard|db-snapshot|backup-restic'`.
@@ -35,11 +35,11 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 - [ ] `uname -r` — deve mostrar o kernel instalado (ex.: `6.12.121`); se ainda
       mostrar o antigo, o boot usou a entrada anterior (conferir GRUB).
 - [ ] Auditoria consolidada: `/opt/docker/scripts/audit-pos-reboot.sh`
-      (espera 19 containers e `rc=0`; ver `/opt/reports/`).
+      (espera 20 containers após ativação da Epson e `rc=0`; ver `/opt/reports/`).
 - [ ] Relatório automático: `postboot-validate.service` roda ~120 s após o
       boot e grava `/opt/reports/postboot-<boot_id>.txt`.
 - [ ] `systemctl --failed` — esperado: vazio (0 failed).
-- [ ] `docker ps` — 19/19 `healthy` (aguardar ~2–3 min).
+- [ ] `docker ps` — 20 previstos com a Epson (aguardar ~2–3 min).
 - [ ] `findmnt /opt/lightnvr-recordings` — HDD remontado por UUID.
 - [ ] `systemctl status homelab-firewall --no-pager` — ativo.
 - [ ] `dig @192.168.18.254 ha.home.arpa +short` — esperar `192.168.18.254`.

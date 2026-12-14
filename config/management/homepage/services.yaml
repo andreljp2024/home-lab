@@ -16,6 +16,18 @@
           url: http://uptime-kuma:3001
           slug: homelab
 
+- Impressão e digitalização:
+    - Epson L3110:
+        icon: mdi-printer
+        href: http://print.home.arpa:631/printers/Epson_L3110
+        description: Fila de impressão da LAN
+    - Scanner Epson:
+        icon: mdi-scanner
+        href: https://scanner.home.arpa/
+        description: Digitalizar e baixar documentos
+        server: homelab
+        container: scanservjs
+
 - Infraestrutura & Rede:
     - Traefik:
         icon: traefik.png

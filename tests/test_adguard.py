@@ -92,6 +92,8 @@ class AdGuard(unittest.TestCase):
                 for tcp in [False, True]:
                     for nome, ip in [('adguard.home.arpa', '192.168.18.254'),
                                      ('cam-12.home.arpa', '192.168.18.12'),
+                                     ('print.home.arpa', '192.168.18.254'),
+                                     ('scanner.home.arpa', '192.168.18.254'),
                                      ('traefik.homelab.local', '192.168.18.254')]:
                         resposta = consulta(porta, nome, tcp)
                         self.assertEqual(resposta[3] & 15, 0, nome)

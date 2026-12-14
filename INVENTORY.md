@@ -45,7 +45,7 @@ Inventário do Home Server `homelab`. Dados de campo e configuração proposta. 
 | Logging | `json-file` (10m × 3) |
 | Redes | `proxy` 172.18.0.0/16; `automation` 172.19.0.0/16; `dooria-net` 172.28.0.0/24 (DoorIA); `nasnet-routers` 172.31.0.0/24 (Nasnet) |
 
-## Containers (19/19)
+## Containers (20 previstos)
 
 | Nome | Imagem | Rede / IP | Portas host | Status |
 |------|--------|-----------|-------------|--------|
@@ -63,6 +63,7 @@ Inventário do Home Server `homelab`. Dados de campo e configuração proposta. 
 | nasnet-proxy-anjo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .12 | — (interna) | ATIVO |
 | nasnet-proxy-sfo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .13 | — (interna) | ATIVO |
 | lightnvr | `ghcr.io/opensensor/lightnvr:0.51.0@sha256:7745513b…` (0.51.0, pinado) | proxy | 8556/tcp+udp (WebRTC) | HOMOLOGAÇÃO |
+| scanservjs | `sbs20/scanservjs:3.3.0` por digest | proxy | via Traefik | HOMOLOGAÇÃO |
 | cloudreve | `cloudreve/cloudreve@sha256:5c6c5baf…` (4.19.1, pinado) | proxy / dinâmico | via Traefik | ATIVO |
 | dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (homolog) |
 | dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (homolog) |
@@ -73,7 +74,7 @@ Inventário do Home Server `homelab`. Dados de campo e configuração proposta. 
 > `stacks/dooria/`, perfil **homologação**). Detalhes em §32 de
 > `HOME-SERVER.md`, ADR-027 e `stacks/dooria/README.md`.
 
-> **Hardening:** todos os 19 usam `no-new-privileges:true` e `cap_drop: ALL`
+> **Hardening:** os 20 usam `no-new-privileges:true` e `cap_drop: ALL`
 > com `cap_add` mínimas por serviço (DoorIA desde 2026-10-09; ver ADR-027 e
 > `SECURITY.md`).
 

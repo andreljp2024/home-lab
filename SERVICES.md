@@ -11,6 +11,10 @@ administrativa. Consulte o [guia de acesso e diagnóstico](stacks/FAIL2BAN.md).
 Legenda: ATIVO · CONFIGURADO · TESTADO · PLANEJADO · PENDENTE ·
 NÃO IMPLEMENTADO · HOMOLOGAÇÃO.
 
+## Epson L3110 USB
+
+[Guia de ativação](stacks/epson/README.md). CUPS, Avahi e AirSane rodam no Debian. Scanservjs usa eSCL e atende pelo Traefik.
+
 ## Índice
 
 | Serviço | Imagem | Status | Acesso | Função |

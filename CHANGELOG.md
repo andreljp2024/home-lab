@@ -1,3 +1,8 @@
+## 2026-12-13 — Epson L3110 USB na LAN
+
+- Integração de homologação com CUPS, SANE, Avahi, AirSane e Scanservjs 3.3.0 por digest.
+- DNS, Homepage, Traefik, monitoramento, testes e procedimento de reversão. Aceite físico pendente.
+
 ## 2026-12-13 — Documentação de homologação
 
 - README e índice reorganizados por serviço e tarefa, com acesso ao CI e ao painel Fail2Ban.

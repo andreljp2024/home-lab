@@ -35,7 +35,7 @@ def registros(linhas):
             chave = f'{nome}.{zona}'
             if locais.setdefault(chave, {IP}) != {IP}:
                 raise ValueError(f'Conflito de endereço em {chave}')
-    for nome in 'homelab ha nvr esphome home uptime portaria mikrodash nasnet drive'.split():
+    for nome in 'homelab ha nvr esphome home uptime portaria mikrodash nasnet drive print scanner'.split():
         locais.setdefault(nome + '.home.arpa', {IP})
     return [{'domain': nome, 'answer': ip, 'enabled': True}
             for nome, ips in sorted(locais.items()) for ip in sorted(ips)]
@@ -80,7 +80,7 @@ def conferir(config, linhas):
     divergentes = [nome for nome, ips in esperados.items() if ativos.get(nome) != ips]
     if divergentes:
         raise ValueError('Revise os registros divergentes: ' + ', '.join(divergentes))
-    for h in 'homelab ha nvr adguard traefik esphome home uptime mikrodash nasnet drive portaria'.split():
+    for h in 'homelab ha nvr adguard traefik esphome home uptime mikrodash nasnet drive portaria print scanner'.split():
         if ativos[h + '.home.arpa'] != {IP}:
             raise ValueError(f'{h}.home.arpa deve apontar apenas para o IPv4 do servidor.')
 

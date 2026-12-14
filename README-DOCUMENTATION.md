@@ -10,6 +10,7 @@ atualizado ao criar/remover documentos.
 | Entender o projeto | [README](README.md) · [Arquitetura](ARCHITECTURE.md) · [Topologia](docs/network/current-network.md) |
 | Conferir o ambiente | [Servidor](HOME-SERVER.md) · [Inventário](INVENTORY.md) · [Containers](docs/services/inventory.md) · [Serviços](SERVICES.md) |
 | Validar mudanças | [Testes e DoorIA offline](VALIDACAO.md) · [GitHub Actions](.github/workflows/gateway.yml) · [Histórico](CHANGELOG.md) |
+| Compartilhar a Epson L3110 | [CUPS, AirSane e Scanservjs](stacks/epson/README.md) |
 | Migrar DNS ou atualizar câmeras | [AdGuard Home](stacks/adguardhome/README.md) · [LightNVR](stacks/lightnvr/README.md) |
 | Operar e diagnosticar | [Runbook](RUNBOOK.md) · [Fail2Ban](stacks/FAIL2BAN.md) · [Monitoramento](monitoring/README.md) · [Unidades systemd](systemd/README.md) |
 | Recuperar o servidor | [Backups](backups/README.md) · [Recuperação](RECOVERY.md) · [Reconstrução](REBUILD.md) · [Pós-reinício](REBOOT-CHECKLIST.md) |

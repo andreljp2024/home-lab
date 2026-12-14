@@ -5,7 +5,7 @@ Com Node 24, rode `npm ci --ignore-scripts`, `npm test` e
 em porta local temporária e consulta a rota de saúde.
 
 O CI executa `bash tests/validar-compose.sh` com arquivos de ambiente vazios
-e credencial fictícia para validar a configuração das 13 stacks.
+e credencial fictícia para validar a configuração das 14 stacks.
 O teste cruza os nomes dos containers com os grupos CRIT e WARN, detecta
 sobreposição de portas publicadas por protocolo e endereço e exige conteúdo
 versionado não vazio nas montagens de stacks, static e configs. Endereços

@@ -62,3 +62,17 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome)"
           test -x "$CHROME_BIN"
           python3 tests/painel-web.py
+  epson:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testar Scanservjs em rede isolada sem impressora
+        run: |
+          set -euo pipefail
+          docker network create --internal proxy
+          sed "s|/opt/docker/stacks/epson|$PWD/stacks/epson|g" stacks/epson/compose.yaml > "$RUNNER_TEMP/epson.yaml"
+          export COMPOSE_FILE="$RUNNER_TEMP/epson.yaml"
+          trap 'docker compose logs --tail 30; docker compose down' EXIT
+          docker compose up -d --wait --wait-timeout 150
+          docker compose exec -T scanservjs sh -ec 'test -w data/output && test -f /etc/sane.d/airscan.conf && command -v scanimage'

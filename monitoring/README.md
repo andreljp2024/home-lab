@@ -6,9 +6,9 @@ nem stack de observabilidade (Prometheus/Grafana/InfluxDB não foram instalados)
 
 ## Como interpretar os avisos
 
-O monitor acompanha 14 containers críticos e outros cinco em nível de aviso
-(Cloudreve e os quatro do DoorIA). Um container em inicialização ou sem
-estado de saúde confirmado gera aviso. Os 14 nomes DNS locais devem resolver
+O monitor acompanha 14 containers críticos e outros seis em nível de aviso
+(Scanservjs, Cloudreve e os quatro do DoorIA). Um container em inicialização ou sem
+estado de saúde confirmado gera aviso. Os 16 nomes DNS locais devem resolver
 para `192.168.18.254`. Falha de transporte HTTP também conta como falha de serviço.
 
 O monitor verifica `homelab-gateway.service`, `homelab-fail2ban.timer` e
@@ -69,7 +69,7 @@ Seções do relatório: `HOST`, `CPU`, `RAM`, `SWAP`, `SSD (/)`,
   desde a última verificação gera aviso).
 - **Rede/DNS**: rota default, gateway, HTTPS externo; DNS do AdGuard Home (`127.0.0.1` e
   `192.168.18.254`), nomes locais `*.home.arpa` (`homelab ha nvr adguard traefik
-  esphome home uptime mikrodash nasnet drive portaria`) e aliases `traefik.homelab.local` /
+  esphome home uptime mikrodash nasnet drive portaria print scanner`) e aliases `traefik.homelab.local` /
   `adguard.homelab.local`.
 - **Serviços**: HTTP via Traefik (Traefik, HA, NVR, ESPHome, Homepage, AdGuard Home,
   Uptime Kuma, Cloudreve, Portaria/DoorIA — este em nível WARN durante a homologação —, MikroDash e

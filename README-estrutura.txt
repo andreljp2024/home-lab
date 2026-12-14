@@ -1,7 +1,7 @@
 Home Lab | Estrutura de homologação em 13/12/2026
 
 Raiz de instalação no Debian — /opt/docker
-  stacks/        13 definições Compose, patches e guias de serviços
+  stacks/        14 definições Compose, patches e guias de serviços
   config/        configurações de aplicações
   configs/       configuração dinâmica do Traefik
   static/        páginas locais, incluindo o painel Fail2Ban

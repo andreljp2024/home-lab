@@ -2,7 +2,7 @@
 
 Configuração da branch de homologação. Confira o estado em execução no [runbook](../../RUNBOOK.md).
 
-## Containers (19 previstos em 13 stacks)
+## Containers (20 previstos em 14 stacks)
 
 | Container | Imagem (fixada) | Rede | Função | URL |
 |---|---|---|---|---|
@@ -11,6 +11,7 @@ Configuração da branch de homologação. Confira o estado em execução no [ru
 | `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.51.0) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
 | `homepage` | `ghcr.io/gethomepage/homepage:v2.4.0` | `proxy` | painel central | `https://home.home.arpa` |
 | `uptime-kuma` | `louislam/uptime-kuma:2.5.5` | `proxy` | monitor de disponibilidade | `https://uptime.home.arpa` |
+| `scanservjs` | `sbs20/scanservjs:3.3.0` por digest | `proxy` | [Epson L3110](../../stacks/epson/README.md) | `https://scanner.home.arpa` |
 | `cloudreve` | `cloudreve/cloudreve:4.19.1` (digest fixado) | `proxy` | armazenamento em nuvem pessoal (SQLite) | `https://drive.home.arpa` |
 | `mikrodash` | `ghcr.io/secops-7/mikrodash:0.8.82` (digest fixado) | `proxy` | gestão/monitoramento de RouterOS 7 | `https://mikrodash.home.arpa` (auth própria) |
 | `nasnet-panel` | `ghcr.io/nasnet-community/nasnet-panel:1.4.1` (digest fixado) | `proxy` + `nasnet-routers` | painel de consulta RouterOS 7 (read-only) | `https://nasnet.home.arpa` (sem login; allowlist) |

@@ -1,0 +1,33 @@
+services:
+  scanservjs:
+    image: sbs20/scanservjs:3.3.0@sha256:7a0c0dfd546f483c2fe8c5ccdcd8fc96301a41fb0d4309747fc8268108defb6a
+    container_name: scanservjs
+    restart: unless-stopped
+    networks: [proxy]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - /opt/docker/stacks/epson/airscan.conf:/etc/sane.d/airscan.conf:ro
+      - /opt/docker/stacks/epson/dll.conf:/etc/sane.d/dll.conf:ro
+    tmpfs:
+      - /var/lib/scanservjs:rw,nosuid,nodev,size=256m,mode=0700
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["mkdir -p data/output data/preview data/temp data/thumbnail && exec node ./server/server.js"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:8080/',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 60s
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.scanner.rule: "Host(`scanner.home.arpa`)"
+      traefik.http.routers.scanner.entrypoints: websecure
+      traefik.http.routers.scanner.tls: "true"
+      traefik.http.routers.scanner.middlewares: "scanner-lan@docker,homepage-auth@file,secure-headers@file,default-headers@file"
+      traefik.http.middlewares.scanner-lan.ipallowlist.sourcerange: "192.168.18.0/24"
+      traefik.http.services.scanner.loadbalancer.server.port: "8080"
+networks:
+  proxy:
+    external: true

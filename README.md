@@ -4,7 +4,7 @@
 [Documentação](README-DOCUMENTATION.md) · [Operação](RUNBOOK.md) · [Validação](VALIDACAO.md) · [Histórico](CHANGELOG.md)
 
 Infraestrutura residencial em Debian 13 para DNS, automação, câmeras, armazenamento e portaria IP.
-A branch `fix/gateway-homologacao` define **13 stacks Docker Compose e 19 containers**.
+A branch `fix/gateway-homologacao` define **14 stacks Docker Compose e 20 containers**.
 O gateway MaIA e o coletor do Fail2Ban rodam no host, fora dessa contagem.
 
 > **Homologação em 13/12/2026.** O CI testa o código e a restauração em laboratório.
@@ -22,6 +22,7 @@ O gateway MaIA e o coletor do Fail2Ban rodam no host, fora dessa contagem.
 | Cloudreve | `drive.home.arpa` | [Arquivos e persistência](docs/services/cloudreve/README.md) |
 | MikroDash e Nasnet Panel | `mikrodash.home.arpa` e `nasnet.home.arpa` | [MikroDash](stacks/management/mikrodash/README.md) · [Nasnet](stacks/management/nasnet-panel/README.md) |
 | Uptime Kuma | `uptime.home.arpa` | [Monitoramento](monitoring/README.md) |
+| Epson L3110 USB | `print.home.arpa:631` e `scanner.home.arpa` | [Impressão IPP e scanner](stacks/epson/README.md) |
 | Fail2Ban | `http://127.0.0.1:3000/fail2ban/` no servidor | [Ativação e túnel SSH](stacks/FAIL2BAN.md) |
 | DoorIA | `portaria.home.arpa` | [Pré-requisitos e patches](stacks/dooria/README.md) |
 

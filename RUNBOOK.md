@@ -18,10 +18,14 @@ curl -fsS http://127.0.0.1:3000/api/v1/health/ready
 bash scripts/verificar-painel.sh --depois
 ```
 
-- Compare os nomes com o [inventário](docs/services/inventory.md). O conjunto completo prevê 19 containers. Investigue ausências, reinícios e serviços em inicialização.
+- Compare os nomes com o [inventário](docs/services/inventory.md). O conjunto completo prevê 20 containers. Investigue ausências, reinícios e serviços em inicialização.
 - Confirme o disco de gravação por UUID no [guia do LightNVR](stacks/lightnvr/README.md). Uma pasta vazia no SSD não comprova a montagem.
 - As duas consultas DNS devem retornar `192.168.18.254`. Se houver divergência durante a troca, consulte a [reversão do DNS](stacks/adguardhome/README.md).
 - A prontidão do gateway confirma que existe uma conta configurada. Confira separadamente a coleta administrativa do [Fail2Ban](stacks/FAIL2BAN.md). Antes da primeira ativação use `--antes` no lugar de `--depois`.
+
+## Epson L3110
+
+Veja [instalação, testes e reversão](stacks/epson/README.md). Confira a fila com `lpstat -p Epson_L3110 -a Epson_L3110` e a identificação do scanner com `bash stacks/epson/fila.sh --verificar`.
 
 ## Saúde geral
 
