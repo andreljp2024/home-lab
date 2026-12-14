@@ -1,5 +1,7 @@
 # Validação da homologação
 
+Para validar a instalação em etapas, siga [Instalação limpa](INSTALACAO.md). Os testes do gerador e dos perfis Compose não comprovam uma implantação física completa.
+
 Com Node 24, rode `npm ci --ignore-scripts`, `npm test` e
 `node -r ts-node/register tests/dev.cjs`. O último inicia o gateway TypeScript
 em porta local temporária e consulta a rota de saúde.

@@ -93,3 +93,4 @@ config/management/homepage/**/*.bak.*
 # Dependências locais do gateway
 node_modules/
 .env
+/configs/traefik/dynamic/instalacao-lan.yml

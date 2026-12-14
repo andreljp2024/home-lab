@@ -76,3 +76,14 @@ jobs:
           trap 'docker compose logs --tail 30; docker compose down' EXIT
           docker compose up -d --wait --wait-timeout 150
           docker compose exec -T scanservjs sh -ec 'test -w data/output && test -f /etc/sane.d/airscan.conf && command -v scanimage'
+  debian-limpo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar um Debian 13 vazio sem montar o socket do host
+        run: |
+          set -eo pipefail
+          git archive HEAD | docker run --rm -i \
+            debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 \
+            bash -ec "$(cat tests/debian-limpo.sh)"

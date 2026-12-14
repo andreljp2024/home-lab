@@ -1,5 +1,14 @@
 # AGENTS.md — Instruções para agentes de IA
 
+## Prioridade em instalação limpa
+
+Quando o operador pedir instalação nova, siga [INSTALACAO.md](INSTALACAO.md)
+e [.opencode/commands/instalar-homelab.md](.opencode/commands/instalar-homelab.md).
+A descrição do servidor antigo abaixo é histórica. Não presuma relatórios,
+hardware, IP, UUID, credenciais ou serviços ativos. O núcleo novo tem cinco
+containers e o inventário completo prevê vinte. Use o orquestrador para
+preservar as portas locais e o grupo real do socket. Nunca revele segredos.
+
 Guia operacional para agentes (opencode ou outro) que trabalham neste
 repositório. Raiz do projeto: **`/opt/docker`**. O sistema é um Home Server
 `homelab` (Debian 13, host físico único) que roda **19 containers Docker**

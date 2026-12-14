@@ -1,5 +1,7 @@
 # Rebuild — Reconstrução do Home Server
 
+Para uma instalação vazia sem dados anteriores, use [Instalação com OpenCode](INSTALACAO.md). Este guia trata da recuperação do ambiente antigo.
+
 Procedimento para reconstruir o servidor do zero (hardware/OS perdidos).
 Complementa `/opt/docker/backups/system/recovery/RECONSTRUCTION.md`
 (detalhamento) e `RECOVERY.md` (recuperação parcial).

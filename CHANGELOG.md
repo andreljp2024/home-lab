@@ -1,3 +1,8 @@
+## 2026-12-13 — Instalação limpa com OpenCode
+
+- Comando de projeto, preparação para Debian 13, credenciais locais, certificados e rede proxy.
+- Núcleo local, abertura separada da LAN, automação e arquivos opcionais. Testes de retomada e das portas publicadas.
+
 ## 2026-12-13 — Recuperação da instalação Epson
 
 - A fila é criada depois de validar o scanner e o painel. O instalador bloqueia tentativas simultâneas e preserva instalações existentes.

@@ -1,0 +1,4 @@
+services:
+  homepage:
+    group_add: !override
+      - "${GID_DOCKER:?informe o grupo do socket Docker}"

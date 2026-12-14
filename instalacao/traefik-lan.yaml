@@ -1,0 +1,7 @@
+services:
+  traefik:
+    ports: !override
+      - "127.0.0.1:443:443"
+      - "192.168.18.254:443:443"
+    volumes:
+      - /opt/docker/data/instalacao/traefik-lan.yml:/etc/traefik/traefik.yml:ro

@@ -1,5 +1,7 @@
 # Índice da Documentação
 
+**Primeira instalação** — [Debian 13 e OpenCode](INSTALACAO.md).
+
 Mapa de toda a documentação do Home Server. Mantenha este índice
 atualizado ao criar/remover documentos.
 

@@ -1,5 +1,7 @@
 # Home Lab • Enlace
 
+**[Instalação limpa com Debian 13 e OpenCode](INSTALACAO.md)** · Comece pelo núcleo local de cinco containers. O comando do projeto é `/instalar-homelab`.
+
 [![Validação da homologação](https://github.com/andreljp2024/home-lab/actions/workflows/gateway.yml/badge.svg?branch=fix%2Fgateway-homologacao)](https://github.com/andreljp2024/home-lab/actions/workflows/gateway.yml)
 [Documentação](README-DOCUMENTATION.md) · [Operação](RUNBOOK.md) · [Validação](VALIDACAO.md) · [Histórico](CHANGELOG.md)
 
