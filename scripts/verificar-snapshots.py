@@ -1,5 +1,7 @@
 """Confere arquivos publicados pelos timers antes da cópia Restic."""
 import re
+import sqlite3
+from contextlib import closing
 import time
 from datetime import datetime
 from pathlib import Path
@@ -38,12 +40,21 @@ def verificar(raiz, estado, banco, agora):
             raise ValueError("formato inesperado")
 
 
+    if ext == "db":
+        uri = arquivo.resolve().as_uri() + "?mode=ro&immutable=1"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                raise ValueError("SQLite inconsistente")
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'").fetchone():
+                raise ValueError("Banco sem tabelas de aplicação")
+
+
 def validar_todos(raiz, estado, agora):
     falhas = []
     for banco in FORMATOS:
         try:
             verificar(raiz, estado, banco, agora)
-        except (OSError, ValueError, OverflowError) as erro:
+        except (sqlite3.Error, OSError, ValueError, OverflowError) as erro:
             falhas.append(f"{banco} — {erro}")
     return falhas
 

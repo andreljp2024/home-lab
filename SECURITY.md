@@ -28,7 +28,7 @@ neste documento.
 
 ## Serviços de borda
 
-- Traefik publica 80/443 e, na LAN, 8082/8083 (acesso por IP); Pi-hole
+- Traefik publica 80/443 e, na LAN, 8082/8083 (acesso por IP); AdGuard Home
   publica 53. DoorIA/LightNVR publicam as portas LAN-only listadas abaixo.
   HA/ESPHome/LightNVR/Homepage/Uptime Kuma/MikroDash/Nasnet são acessados
   via Traefik.
@@ -86,9 +86,7 @@ neste documento.
 - Os **15 containers base** aplicam `no-new-privileges:true` e `cap_drop: ALL`
   (política desde 2026-10-03); nenhum `privileged` nem `host-network`.
   `cap_add` mínimas:
-  Traefik `NET_BIND_SERVICE`; Pi-hole `NET_ADMIN`/`NET_BIND_SERVICE`/
-  `SETFCAP` (+ `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID` para o
-  entrypoint); Home Assistant `NET_RAW` (ping/descoberta).
+  Traefik e AdGuard Home `NET_BIND_SERVICE`, Home Assistant `NET_RAW` (ping/descoberta).
 - **DoorIA (2026-10-09):** os 4 containers `dooria-*` aplicam
   `no-new-privileges:true` **e** `cap_drop: ALL`, com `cap_add` mínima
   testada apenas em `dooria-postgres`

@@ -80,9 +80,9 @@ def conferir(config, linhas):
     divergentes = [nome for nome, ips in esperados.items() if ativos.get(nome) != ips]
     if divergentes:
         raise ValueError('Revise os registros divergentes: ' + ', '.join(divergentes))
-    for h in ('home', 'ha', 'nvr', 'drive'):
-        if IP not in ativos[h + '.home.arpa']:
-            raise ValueError(f'{h}.home.arpa deve incluir o IPv4 do servidor.')
+    for h in 'homelab ha nvr adguard traefik esphome home uptime mikrodash nasnet drive portaria'.split():
+        if ativos[h + '.home.arpa'] != {IP}:
+            raise ValueError(f'{h}.home.arpa deve apontar apenas para o IPv4 do servidor.')
 
 
 def main():

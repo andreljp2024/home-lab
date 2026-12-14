@@ -1,3 +1,5 @@
+import sqlite3
+from contextlib import closing
 import runpy
 import tempfile
 import unittest
@@ -17,11 +19,22 @@ class Snapshots(unittest.TestCase):
         for banco, (ext, assinatura) in modulo['FORMATOS'].items():
             pasta = self.raiz / banco
             pasta.mkdir()
-            (pasta / f'{banco}-{data}.{ext}').write_bytes(assinatura + bytes(4096))
+            arquivo = pasta / f'{banco}-{data}.{ext}'
+            if ext == 'db':
+                with closing(sqlite3.connect(arquivo)) as db:
+                    db.execute('CREATE TABLE dados(id INTEGER)')
+            else:
+                arquivo.write_bytes(assinatura + bytes(4096))
             (self.raiz / f'{banco}-db-snapshot-last').write_text(str(self.agora))
 
     def falhas(self, delta=0):
         return modulo['validar_todos'](self.raiz, self.raiz, self.agora + delta)
+
+    def test_sem_tabelas(self):
+        for nome in ('cloudreve', 'mikrodash'):
+            with closing(sqlite3.connect(next(self.raiz.glob(nome + '/*.db')))) as db:
+                db.execute('DROP TABLE dados')
+        self.assertEqual(len(self.falhas()), 2)
 
     def test_limite(self):
         self.assertEqual(self.falhas(93600), [])

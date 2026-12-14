@@ -1,3 +1,10 @@
+## 2026-12-13 — Correções da auditoria
+
+- Backup do Home Assistant com cópia SQLite única e publicação atômica.
+- Cloudreve e MikroDash recusam bancos sem tabelas antes da publicação e do Restic.
+- Monitoramento de DNS, HTTP, saúde dos containers, gateway e coleta do Fail2Ban.
+- Compilação e desenvolvimento com TypeScript estrito e validação das 13 stacks no CI.
+
 ## 2026-12-13 — Diagnóstico do painel Fail2Ban
 
 - Conferência antes e depois da ativação no Debian, estado sem jails e teste de navegador no CI.

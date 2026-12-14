@@ -14,14 +14,13 @@ desconhecido. Upgrade de distribuição (Debian 13 → 14) **não** faz parte de
 | Docker Compose | v5.7.1 (plugin) | |
 | containerd.io | 2.4.2 | |
 | Traefik | `v3.7.13` (upgrade de 3.6.25 em 2026-10-03) | fixado por digest |
-| Pi-hole | `pihole/pihole@sha256:5b9c8cf5…` | digest fixado (v6.4.3) desde 2026-10-03 |
+| AdGuard Home | `adguard/adguardhome:v1.0.2@sha256:bf07bd1f…` | homologação |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | atual |
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | estável mais recente (2026.10 ainda em beta) |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | release mais recente |
 | LightNVR | `ghcr.io/opensensor/lightnvr:0.51.0@sha256:7745513b…` | oficial 0.51.0 em homologação; fixado por digest |
 
-Regra §12: não adotar `latest` cegamente. Pi-hole e LightNVR passaram a ser
-referenciados por digest (2026-10-03); atualização agora é mudança consciente.
+Regra §12. AdGuard Home e LightNVR usam digest fixado. Cada atualização exige validação.
 
 ## Frequência
 

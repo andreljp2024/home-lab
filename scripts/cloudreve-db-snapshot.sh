@@ -73,6 +73,8 @@ try:
     src.execute("PRAGMA busy_timeout=20000")
     dst = sqlite3.connect(tmp)
     src.backup(dst)
+    if not dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'").fetchone():
+        raise ValueError("Banco sem tabelas de aplicação")
     qc = dst.execute("PRAGMA quick_check").fetchone()[0]
     ic = dst.execute("PRAGMA integrity_check").fetchone()[0]
     if qc != "ok" or ic != "ok":

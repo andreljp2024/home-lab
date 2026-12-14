@@ -1,10 +1,19 @@
-# Validação local de 13/12/2026
+# Validação da homologação
 
-Base cf4f52d. O escopo é o gateway Node da raiz. Node 24, instalação
-isolada com npm ci --ignore-scripts, compilação TypeScript e oito testes HTTP
-com servidor em porta efêmera e provedor simulado. O teste do painel exige
-o ambiente real e foi separado da suíte local. A validação bash -n verifica
-somente sintaxe. O workflow ainda precisa de execução no GitHub.
+Com Node 24, rode `npm ci --ignore-scripts`, `npm test` e
+`node -r ts-node/register tests/dev.cjs`. O último inicia o gateway TypeScript
+em porta local temporária e consulta a rota de saúde.
+
+O CI executa `bash tests/validar-compose.sh` com arquivos de ambiente vazios
+e credencial fictícia para validar a configuração das 13 stacks.
+Também executa a suíte Python com o AdGuard Home, o painel em Chromium
+e restauração em laboratório. A aplicação DoorIA depende da base externa
+68c155a para validar os patches e a imagem.
+
+O backup manual do Home Assistant requer Python 3 com sqlite3, GNU tar,
+gzip e espaço para a cópia SQLite, o tar e sua versão compactada.
+Cloudreve e MikroDash exigem ao menos uma tabela de aplicação. Esse teste
+não confirma se os registros esperados estão presentes.
 
 A política de permissões foi preservada. As consultas de MikroDash,
 LightNVR e Asterisk continuam restritas pela política atual. Não interpretar

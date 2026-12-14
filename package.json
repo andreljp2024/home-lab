@@ -4,9 +4,9 @@
   "description": "MaIA API Gateway",
   "main": "server.js",
   "scripts": {
-    "build": "tsc --target ES2022 --module commonjs --esModuleInterop --noEmitOnError server.ts",
+    "build": "tsc -p tsconfig.json",
     "start": "node server.js",
-    "dev": "ts-node server.ts",
+    "dev": "ts-node --project tsconfig.json server.ts",
     "test": "npm run build && node --test tests/*.test.cjs",
     "test:painel": "node stacks/traefik/painel/test-render.js"
   },
@@ -15,6 +15,7 @@
     "http-proxy-middleware": "^2.0.0"
   },
   "devDependencies": {
+    "@types/express": "^4.17.25",
     "ts-node": "^10.9.1",
     "typescript": "^5.4.5"
   }

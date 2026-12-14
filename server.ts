@@ -69,8 +69,9 @@ async function consultarMaia(prompt: string): Promise<string> {
     }),
   });
   if (!response.ok) throw new Error('Provedor indisponível');
-  const data = await response.json();
-  const texto = data?.choices?.[0]?.message?.content;
+  const data: unknown = await response.json();
+  const texto = data && typeof data === "object" && "choices" in data && Array.isArray(data.choices)
+    ? data.choices[0]?.message?.content : undefined;
   if (typeof texto !== 'string' || !texto.trim()) throw new Error('Resposta inválida');
   return texto.trim();
 }

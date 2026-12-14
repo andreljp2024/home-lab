@@ -267,6 +267,8 @@ check_container() { # SEV NAME
     cond "$sev" "container_$c" "container $c: status=$st restarting=$restarting (parado/reiniciando)"
   elif [ "$health" = "unhealthy" ]; then
     cond "$sev" "container_$c" "container $c: unhealthy"
+  elif [ "$health" != healthy ]; then
+    cond WARN "container_$c" "container $c sem saúde confirmada ($health)"
   else
     prev=$(grep "^$c:" "$RESTART_FILE" 2>/dev/null | cut -d: -f2)
     if [ -n "$prev" ] && [ "$rc" -gt "$prev" ]; then
@@ -321,19 +323,42 @@ for srv in $DNS_SERVERS; do
   fi
 done
 if [ "$DNS_CRIT" -eq 1 ]; then cond CRIT dns_adguardhome "DNS do AdGuard Home indisponivel"; else cond OK dns_adguardhome "DNS do AdGuard Home respondendo"; fi
-# Nomes locais: valida que o AdGuard Home RESPONDE (nao fixa o IP do host, que e
-# fixo em 192.168.18.254, mas mantemos a checagem IP-independente).
-for h in homelab ha nvr adguard traefik esphome home uptime mikrodash nasnet; do
-  out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$h.home.arpa" A 2>/dev/null | head -1)
-  if [ -n "$out" ]; then echo "  $h.home.arpa -> $out" >> "$TMP"
-  else echo "  $h.home.arpa -> FALHOU" >> "$TMP"; cond WARN "dns_local_$h" "DNS local $h.home.arpa nao resolve"; fi
+# Endereços do proxy e do servidor, sem incluir câmeras.
+for nome in {homelab,ha,nvr,adguard,traefik,esphome,home,uptime,mikrodash,nasnet,drive,portaria}.home.arpa {traefik,adguard}.homelab.local; do
+  if out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$nome" A 2>/dev/null) && [[ "$out" == 192.168.18.254 ]]; then
+    cond OK "dns_local_$nome" "$nome aponta para o servidor"
+  else
+    cond WARN "dns_local_$nome" "DNS local $nome divergente ou ausente"
+  fi
 done
-# aliases .homelab.local roteados pelo Traefik
-for h in traefik adguard; do
-  out=$(dig +short +time=3 +tries=1 @127.0.0.1 "$h.homelab.local" A 2>/dev/null | head -1)
-  if [ -n "$out" ]; then echo "  $h.homelab.local -> $out" >> "$TMP"
-  else echo "  $h.homelab.local -> FALHOU" >> "$TMP"; cond WARN "dns_local_alias_$h" "DNS local $h.homelab.local nao resolve"; fi
+
+for unidade in homelab-gateway.service homelab-fail2ban.timer; do
+  if systemctl is-active --quiet "$unidade"; then
+    cond OK "$unidade" "$unidade ativo"
+  else
+    cond WARN "$unidade" "$unidade inativo ou não instalado"
+  fi
 done
+if python3 - /run/homelab-fail2ban/status.json 2>/dev/null <<'PY'
+import json, sys, time
+with open(sys.argv[1]) as arquivo:
+    dados = json.load(arquivo)
+ts = dados["collectedAt"]
+jails = dados["jails"]
+if type(ts) is not int or not 0 <= int(time.time()*1000) - ts <= 90000:
+    sys.exit(1)
+if not isinstance(jails, list) or not jails:
+    sys.exit(1)
+for jail in jails:
+    if not jail["name"] or any(type(jail[k]) is not int or jail[k] < 0
+                               for k in ("failed", "banned", "totalBanned")):
+        sys.exit(1)
+PY
+then
+  cond OK painel_fail2ban "Coleta atual do Fail2Ban"
+else
+  cond WARN painel_fail2ban "Coleta Fail2Ban ausente, vencida, parcial ou sem jails"
+fi
 
 # -------------------------------------------------------------- SERVICOS ---
 {
@@ -343,12 +368,18 @@ http_check() { # nome host path esperado [nivel: CRIT|WARN]
   local nome="$1" host="$2" path="${3:-/}" chk="$4"
   local code
   code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 \
-         --resolve "$host:443:127.0.0.1" "https://$host$path" 2>/dev/null)
+         --resolve "$host:443:127.0.0.1" "https://$host$path" 2>/dev/null) || code=000
   printf '  %-9s %-22s -> %s\n' "$nome" "$host" "${code:-000}" >> "$TMP"
-  case "$chk" in
-    *"$code"*) cond OK "service_$nome" "$nome responde ($code)";;
-    *)         cond "${5:-CRIT}" "service_$nome" "$nome indisponivel (HTTP $code)";;
-  esac
+  if [[ "$code" =~ ^[1-5][0-9]{2}$ ]]; then
+    while (( ${#chk} >= 3 )); do
+      if [[ "${chk:0:3}" == "$code" ]]; then
+        cond OK "service_$nome" "$nome responde ($code)"
+        return
+      fi
+      chk=${chk:3}
+    done
+  fi
+  cond "${5:-CRIT}" "service_$nome" "$nome indisponivel (HTTP ${code:-000})"
 }
 http_check traefik traefik.homelab.local / 401
 http_check ha      ha.home.arpa      / 200302

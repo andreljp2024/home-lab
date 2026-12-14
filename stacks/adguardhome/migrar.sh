@@ -58,8 +58,8 @@ docker stop pihole
 docker compose up -d --wait --wait-timeout 120 adguardhome
 for ip in 127.0.0.1 192.168.18.254; do
   for modo in +tcp +notcp; do
-    for host in adguard home ha nvr drive; do
-      dig +short +tries=1 +time=3 "$modo" "@$ip" "$host.home.arpa" A | grep -Fxq 192.168.18.254
+    for host in {homelab,ha,nvr,adguard,traefik,esphome,home,uptime,mikrodash,nasnet,drive,portaria}.home.arpa {traefik,adguard}.homelab.local; do
+      dig +short +tries=1 +time=3 "$modo" "@$ip" "$host" A | grep -Fxq 192.168.18.254
     done
   done
 done

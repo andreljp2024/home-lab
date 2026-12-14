@@ -11,41 +11,40 @@ set -euo pipefail
 SRC=/opt/docker/config/automation/homeassistant
 DST=/opt/docker/backups/homeassistant
 TS=$(date +%Y%m%d-%H%M%S)
-WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
-
+umask 077
 mkdir -p "$DST"
 chmod 700 "$DST"
-
-# 1. copia consistente do banco, feita de dentro do container parado nao e
-#    necessaria: sqlite le o arquivo enquanto o HA escreve.
-docker run --rm -v "$SRC":/c:ro -v "$WORK":/w homeassistant/home-assistant:2026.9.4 \
-  python3 -c "
+WORK=$(mktemp -d "$DST/.ha-XXXXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+DB=home-assistant_v2.db
+python3 - "$SRC/$DB" "$WORK/$DB" <<'PY'
+from contextlib import closing
+from pathlib import Path
 import sqlite3
-src = sqlite3.connect('file:/c/home-assistant_v2.db?mode=ro', uri=True)
-dst = sqlite3.connect('/w/home-assistant_v2.db')
-src.backup(dst)
-dst.close(); src.close()
-print('banco copiado de forma consistente')
-"
+import sys
 
-# 2. configuracao + banco em um unico tar plano (tar do host; o container
-#    acima e usado apenas para a copia consistente do SQLite)
-tar czf "$DST/ha-config-$TS.tar.gz" \
-  -C "$SRC" . \
-  --exclude='home-assistant.log*' \
-  --exclude='*.db' \
-  --exclude='*.db-wal' \
-  --exclude='*.db-shm' \
-  --exclude='__pycache__' \
-  --exclude='.cache' \
-  --exclude='tts' \
-  --exclude='*.tar.gz' \
-  -C "$WORK" ./home-assistant_v2.db
-chmod 600 "$DST/ha-config-$TS.tar.gz"
+uri = Path(sys.argv[1]).as_uri() + "?mode=ro"
+with closing(sqlite3.connect(uri, uri=True)) as src, closing(sqlite3.connect(sys.argv[2])) as dst:
+    src.backup(dst)
+    dst.execute("PRAGMA journal_mode=DELETE")
+    if dst.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+        raise ValueError("Banco inconsistente")
+    if not dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*'").fetchone():
+        raise ValueError("Banco sem tabelas de aplicação")
+PY
 
-# 3. retencao simples: manter os 5 mais recentes
-ls -1t "$DST"/ha-config-*.tar.gz 2>/dev/null | tail -n +6 | xargs -r rm -f
+# As exclusões só se aplicam à configuração. Anexe a cópia validada separadamente.
+tar -cf "$WORK/config.tar" -C "$SRC" \
+  --exclude='home-assistant.log*' --exclude='*.db' --exclude='*.db-*' \
+  --exclude='__pycache__' --exclude='.cache' --exclude='tts' --exclude='*.tar.gz' .
+tar -rf "$WORK/config.tar" -C "$WORK" "./$DB"
+gzip "$WORK/config.tar"
+tar -tzf "$WORK/config.tar.gz" >/dev/null
+mv "$WORK/config.tar.gz" "$DST/ha-config-$TS.tar.gz"
 
+# Retenção por nome cronológico.
+arquivos=("$DST"/ha-config-*.tar.gz)
+if (( ${#arquivos[@]} > 5 )); then
+  rm -f -- "${arquivos[@]:0:${#arquivos[@]}-5}"
+fi
 echo "backup: $DST/ha-config-$TS.tar.gz"
-du -h "$DST"/ha-config-$TS.tar.gz
