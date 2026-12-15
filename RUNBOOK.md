@@ -96,6 +96,13 @@ systemctl status homelab-health.timer lightnvr-storage-guard.timer
 cat /etc/cron.d/backup-homeassistant /etc/cron.d/backup-mosquitto /etc/cron.d/backup-esphome
 ```
 
+> **Atenção (cron.d):** todo arquivo em `/etc/cron.d/` precisa terminar com
+> **newline**. O cron Debian ignora o arquivo inteiro em silêncio se faltar
+> (já ocorreu com `backup-homeassistant` e `backup-esphome`, parados desde
+> 2026-10-02). Confirme o último byte com
+> `for f in /etc/cron.d/backup-*; do printf '%s ' "$f"; tail -c1 "$f" | od -An -tx1; done`
+> (esperado `0a`) e os logs com `ls -l /var/log/backup-*.log`.
+
 ## Logs do sistema
 
 ```bash

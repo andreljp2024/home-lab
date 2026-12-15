@@ -1,3 +1,19 @@
+## [Corrigido] — 2026-12-15 — Crons de backup de HA e ESPHome ignorados por falta de newline
+
+- `/etc/cron.d/backup-homeassistant` (04:23) e `/etc/cron.d/backup-esphome`
+  (04:33) estavam sem newline final (último byte `0x31`); o cron Debian
+  ignora o arquivo inteiro em silêncio. O cron dedicado do HA não rodava desde
+  2026-10-02 (o HA seguia coberto pelo snapshot consistente às 04:53 dentro do
+  backup do sistema) e o backup dedicado do ESPHome estava parado em
+  2026-10-02 (o ESPHome seguia coberto pelo tar do sistema, 76 itens).
+- Corrigido no host (`printf '\n' >>` nos dois arquivos, backup em
+  `/root/cron-newline-fix-20261215/`), `cron` reiniciado e catch-up manual com
+  os mesmos comandos dos crons: `esphome-20261215-105840.tar.gz` (59 itens,
+  15.786 B, modo 600, `secrets.yaml` incluído) e
+  `ha-config-20261215-105840.tar.gz` (47 itens, 2,1 MB, modo 600, banco
+  consistente), ambos exit 0. Retenção: ESPHome 4, HA 5. Aviso de newline
+  adicionado ao `RUNBOOK.md`.
+
 ## [Corrigido] — 2026-12-15 — Retenção do restic efetiva entre mudanças de paths
 
 - `restic forget` usava o agrupamento padrão (`host,paths`); cada mudança
