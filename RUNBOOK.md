@@ -18,7 +18,7 @@ systemctl is-active homelab-health.timer lightnvr-storage-guard.timer
 ```bash
 docker ps --format '{{.Names}}\t{{.Status}}'
 docker stats --no-stream
-docker logs --tail 50 <container>          # traefik|pihole|homeassistant|mosquitto|esphome|lightnvr
+docker logs --tail 50 <container>          # traefik|adguard|homeassistant|mosquitto|esphome|lightnvr
 docker restart <container>
 docker inspect <container> --format '{{.State.Health.Status}}'
 ```
@@ -54,7 +54,8 @@ mount UUID=204f585b-3f1d-4a77-b7fc-796ca8b1792c /opt/lightnvr-recordings
 ip -br addr show enp6s0
 ping -c2 192.168.18.1
 dig @192.168.18.254 ha.home.arpa +short
-dig @192.168.18.254 pihole.home.arpa +short
+dig @192.168.18.254 adguard.home.arpa +short
+dig @192.168.18.254 pihole.home.arpa +short   # alias legado
 curl -kI https://ha.home.arpa
 curl -kI https://nvr.home.arpa
 curl -kI https://esphome.home.arpa      # 401 esperado (BasicAuth)

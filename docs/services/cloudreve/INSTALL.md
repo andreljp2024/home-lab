@@ -3,9 +3,8 @@
 ## Pré-requisitos
 
 - Docker Engine + Composev2, rede externa `proxy` e Traefik com TLS `*.home.arpa`.
-- DNS local: `drive.home.arpa` → `192.168.18.254` no Pi-hole
-  (`dns.hosts` em `data/pihole/config/pihole.toml`, espelhado em
-  `data/pihole/dnsmasq/99-local.conf`).
+- DNS local: `drive.home.arpa` → `192.168.18.254` no AdGuard Home
+  (rewrite em `data/adguard/conf/AdGuardHome.yaml`, editado pela UI/API).
 - ~58 G livres no SSD (cota inicial sugerida: 10 G).
 - **Não** usar o HD USB de 1 TB (exclusivo do LightNVR).
 
@@ -39,11 +38,11 @@ data/cloudreve/            # runtime, fora do Git (700 root)
    curl -sk -o /dev/null -w '%{http_code}\n' \
      --resolve drive.home.arpa:443:127.0.0.1 https://drive.home.arpa/   # 200
    ```
-5. DNS (feito no Pi-hole):
+5. DNS (feito no AdGuard Home):
    ```
    host-record=drive.home.arpa,192.168.18.254
    ```
-   Após editar `pihole.toml`/`99-local.conf`: `docker restart pihole` e validar
+   Após adicionar o rewrite na UI/API: validar
    `dig +short @192.168.18.254 drive.home.arpa` → `192.168.18.254`.
 
 ## Rollback
@@ -53,7 +52,7 @@ docker compose -f /opt/docker/stacks/cloudreve/compose.yaml down
 ```
 
 - Remove o container; **preserva** `data/cloudreve/` (dados). O DNS pode ser
-  removido do Pi-hole se o serviço não voltar.
+  removido do AdGuard Home se o serviço não voltar.
 - Nada de firewall/portas foi alterado — não há o que reverter além da rota
   Traefik (labels no próprio Compose) e do `host-record`.
 

@@ -22,7 +22,7 @@ câmeras) e automação residencial.
 - Sistema operacional: Debian GNU/Linux 13 (trixie).
 - Hardware: notebook Samsung R430/R480/R440 (ver §2).
 - Arquitetura geral: RouterOS → LAN → Home Server → Docker → containers
-  (§5); portas publicadas no host: 80/443/8082/8083 (Traefik), 53 (Pi-hole),
+  (§5); portas publicadas no host: 80/443/8082/8083 (Traefik), 53 (AdGuard Home),
   5060/udp, 8089/tcp, 8555/8556/tcp+udp e 10000-10100/udp (DoorIA/LightNVR),
   todas LAN-only. Status: **ATIVO / TESTADO**.
 - Filosofia: baixo consumo e baixo overhead. Um host, um hipervisor de
@@ -72,7 +72,7 @@ Não há senhas nem chaves neste documento.
 | Gateway | `192.168.18.1` (RouterOS) |
 | MAC | `e8:11:32:46:f2:c2` |
 | DNS do host | `94.140.14.14`, `94.140.15.15` (AdGuard; gravado pelo `post-up` do ifupdown, pois não há `resolvconf`) |
-| DNS da LAN | Pi-hole em `192.168.18.254` (porta 53) |
+| DNS da LAN | AdGuard Home em `192.168.18.254` (porta 53) |
 | Domínio local | `home.arpa` (também `homelab.local` no Traefik) |
 | VPN | ZeroTier 1.16.2 — `vpn_vps_enlace` (`10.87.66.73/24`) |
 
@@ -86,7 +86,7 @@ avulsa: é gravado pelo `post-up` do ifupdown.
 > DHCP, MAC `e8:11:32:46:f2:c2`, para evitar conflito com o IP fixo.
 > Referências do próprio host a nomes `.home.arpa` continuam em
 > `127.0.0.1` (console e `health-check`), independentes do IP. Os registros
-> do Pi-hole foram atualizados para `.254`.
+> DNS locais foram atualizados para `.254`.
 
 ## 5. Arquitetura
 
@@ -103,7 +103,7 @@ Docker (overlay2)
    |
    +-----------------------------+
    | Traefik    (rede proxy)     |  <-- 80/443 publicados (LAN)
-   | Pi-hole    (rede proxy)     |  <-- 53 publicada (LAN)
+   | AdGuard Home (rede proxy)   |  <-- 53 publicada (LAN)
    | Home Assistant (proxy+automation)
    | Mosquitto  (rede automation)|
    | ESPHome    (rede proxy)     |
@@ -118,7 +118,7 @@ Docker (overlay2)
 ```
 
 - VPN: **ZeroTier 1.16.2** ativo (rede privada `vpn_vps_enlace`, `10.87.66.73/24`; ADR-030), sem exposição WAN.
-- Traefik publica 80/443 (e 8082/8083 para acesso por IP na LAN); Pi-hole
+- Traefik publica 80/443 (e 8082/8083 para acesso por IP na LAN); AdGuard Home
   publica 53. DoorIA/LightNVR publicam portas específicas (5060/udp,
   8089/tcp, 8555/8556 e 10000-10100/udp), todas LAN-only; os demais serviços
   são acessados via Traefik na rede `proxy`. Mosquitto NÃO passa pelo Traefik.
@@ -142,7 +142,8 @@ seguintes (§7–§13) e nas tabelas de `SERVICES.md`/`INVENTORY.md`.
   - `ha.home.arpa` → Home Assistant
   - `esphome.home.arpa` → ESPHome (middleware `esphome-auth`, BasicAuth)
   - `nvr.home.arpa` → LightNVR
-   - `pihole.home.arpa` e `pihole.homelab.local` → Pi-hole
+   - `adguard.home.arpa` → AdGuard Home; `pihole.home.arpa` e
+     `pihole.homelab.local` seguem como aliases
    - `home.home.arpa` → Homepage (middleware `homepage-auth`, BasicAuth)
     - `uptime.home.arpa` → Uptime Kuma (auth própria do Kuma)
     - `mikrodash.home.arpa` → MikroDash (auth própria; sem BasicAuth)
@@ -172,31 +173,35 @@ seguintes (§7–§13) e nas tabelas de `SERVICES.md`/`INVENTORY.md`.
 > Traefik não deve ser exposto diretamente à Internet sem uma decisão
 > arquitetural específica.
 
-## 8. Pi-hole
+## 8. AdGuard Home
 
 - Função: DNS local e bloqueio de anúncios.
-- Status: **ATIVO / TESTADO**.
-- Container: `pihole` — imagem `pihole/pihole@sha256:5b9c8cf5…` (Core
-  v6.4.3, Web v6.6, FTL v6.7.1; digest fixado), 99,1 MB.
-- Rede `proxy`; IP `172.18.0.6`. Publica `53/tcp` e `53/udp` (`0.0.0.0` e
-  `[::]`) e é roteado por `pihole.home.arpa` / `pihole.homelab.local`.
-- Upstream DNS: `94.140.14.14`, `94.140.15.15`, `1.1.1.1`, `8.8.8.8`.
-- `domain = "pi.hole"`; `listeningMode = ALL`; `queryLogging = true`.
-- Registros locais (autoritativo em `pihole.toml` `dns.hosts`; o
-  `dnsmasq/99-local.conf` é apenas espelho e **não é carregado**, pois
-  `misc.etc_dnsmasq_d=false`): `192.168.18.254` para `homelab`, `traefik`,
-  `pihole`, `ha`, `nvr`, `esphome`, `home`, `uptime`, `portaria`, `mikrodash`,
-  `nasnet` (`.home.arpa`) e `traefik.homelab.local` / `pihole.homelab.local`;
-  com `local=/home.arpa/` e `local=/homelab.local/`. Arquivos legados
-  `config/custom.list` e `dnsmasq/hosts.local` (apenas 5 nomes) não são a
-  fonte — não editar.
-- Integração com RouterOS: **DONE (2026-10-06)** — `/ip dns set servers=192.168.18.254,94.140.14.14`
-  e `/ip dhcp-server network set 0 dns-server=192.168.18.254,94.140.14.14`
-  (clientes LAN recebem **primário `192.168.18.254`** [Pi-hole] e **secundário
-  `94.140.14.14`** [AdGuard]; se o Pi-hole parar, o fallback mantém a LAN).
+- Status: **ATIVO / TESTADO** (substituiu o Pi-hole em 2026-12-15).
+- Container: `adguard` — imagem `adguard/adguardhome:v1.0.2` (digest fixado),
+  77,4 MB. O container `pihole` permanece **parado** para rollback.
+- Rede `proxy` (aliases `adguard` e `pihole`). Publica `53/tcp` e `53/udp`
+  (`0.0.0.0` e `[::]`); UI em `adguard.home.arpa` (aliases `pihole.*`).
+- Upstream DNS: `94.140.14.14`, `94.140.15.15`, `1.1.1.1`, `8.8.8.8`;
+  DNSSEC desligado (igual ao Pi-hole); PTR privado via `192.168.18.1`.
+- DHCP desligado; query log/estatísticas ativos. UI/API com BasicAuth própria,
+  usuário `admin`; senha em `/opt/docker/secrets/adguard/admin_pass.txt` (600).
+- Registros locais: 29 rewrites em
+  `data/adguard/conf/AdGuardHome.yaml` — `192.168.18.254` para `homelab`,
+  `traefik`, `pihole`, `adguard`, `ha`, `nvr`, `esphome`, `home`, `uptime`,
+  `portaria`, `mikrodash`, `nasnet` (`.home.arpa`), aliases `.homelab.local`
+  e o IP de cada câmera. Editar pela UI/API; não à mão com o container rodando.
+- Blocklist: StevenBlack; o filtro padrão do AdGuard foi desativado para manter
+  o perfil de bloqueio do Pi-hole.
+- Integração com RouterOS: **inalterada** — `/ip dns` e DHCP seguem com
+  primário `192.168.18.254` e secundário público `94.140.14.14`.
   Pendente: **reservar/excluir `192.168.18.254` do pool DHCP** (manual).
-- Verificar: `dig @192.168.18.254 google.com`. Reiniciar:
-  `docker restart pihole`. Diagnóstico: `docker logs pihole`.
+- Diferença conhecida: o PTR de `192.168.18.254` não é sintetizado pelo
+  AdGuard (o Pi-hole respondia `homelab.home.arpa`); resolução direta é
+  equivalente.
+- Verificar: `dig @192.168.18.254 google.com`; reiniciar:
+  `docker restart adguard`; logs: `docker logs adguard`.
+- Rollback documentado em `stacks/adguard/README.md`; backup da migração em
+  `/root/pihole-adguard-migration-20261215/`.
 - Não há credenciais neste documento.
 
 ## 9. VPN
@@ -509,8 +514,8 @@ Somente o necessário para o Home Server:
 - DHCP: **excluir `.254` do pool** (o host usa IP fixo desde 2026-10-03,
   MAC `e8:11:32:46:f2:c2`). Alternativa equivalente: reservar `.254` para
   esse MAC. **PENDENTE** (execução manual).
-- DNS: deve ser apontado para o Pi-hole (`192.168.18.254`) —
-  **PENDENTE**.
+- DNS: aponta para o AdGuard Home (`192.168.18.254`) — **DONE** (mesma
+  configuração desde 2026-10-06, preservada na migração de 2026-12-15).
 - VPN: **ZeroTier** no host (`10.87.66.73`); o RouterOS já usa as redes `zerotier1/2` (ADR-030).
 - Gestão: **MikroDash** em `https://mikrodash.home.arpa` (ADR-031). Três
   RouterOS 7 gerenciados (leitura + escrita de configuração): `RB-Sevila`
@@ -671,17 +676,17 @@ realizado (validar presencialmente).
   reinicia o Fluxbox, `Ctrl+Alt+Q` encerra a sessão. `Ctrl+Alt+F1..F6`
   continua alternando para os terminais de texto.
 - Menu (botão direito): Homepage, Uptime Kuma, Home Assistant, LightNVR,
-  ESPHome, Pi-hole, Traefik, Terminal, Reiniciar quiosque, Reiniciar
+  ESPHome, AdGuard Home, Traefik, Terminal, Reiniciar quiosque, Reiniciar
   Fluxbox, Encerrar sessão.
 - Homepage: reorganizado como centro de controle (§15/`SERVICES.md`):
   grupos Monitoramento (Uptime Kuma, MikroDash, Nasnet Panel + widget `resources`), Infraestrutura
-  (Home Server, Traefik, Pi-hole), Automação (Home Assistant, ESPHome),
+  (Home Server, Traefik, AdGuard Home), Automação (Home Assistant, ESPHome),
   Câmeras (LightNVR) e Portaria (DoorIA, widget `customapi` apontando para
   `http://dooria-app:3000/api/v1/health`); widgets `resources`
   (CPU/RAM/uptime/disco via `/proc`) e `datetime`.
-- Resolução local: como o host não usa o Pi-hole, o navegador e o quiosque
-  resolvem os nomes `.home.arpa` servidos pelo Traefik por `/etc/hosts`
-  (`127.0.0.1`), incluindo `home`, `ha`, `esphome`, `nvr`, `pihole`, `uptime`,
+- Resolução local: como o host não usa o AdGuard Home local, o navegador e o
+  quiosque resolvem os nomes `.home.arpa` servidos pelo Traefik por `/etc/hosts`
+  (`127.0.0.1`), incluindo `home`, `ha`, `esphome`, `nvr`, `pihole`, `adguard`, `uptime`,
   **`portaria`**, **`mikrodash`**, **`nasnet`** e `traefik.homelab.local`
   (`kiosk.home.arpa` à parte). Serviço novo atrás do Traefik exige a entrada
   aqui, senão o quiosque abre em branco (`2026-10-09`: faltava
@@ -770,8 +775,8 @@ nomes fixos).
   e `LANG`/`LANGUAGE` pt-BR (em `/usr/local/bin/homelab-kiosk`). As UIs que
   seguem o idioma do navegador (Home Assistant, Uptime Kuma, ESPHome,
   LightNVR) abrem em português. A Homepage é fixada em `language: pt-BR`
-  (`config/management/homepage/settings.yaml`). Pi-hole Web e o dashboard do
-  Traefik não têm i18n (permanecem em inglês).
+  (`config/management/homepage/settings.yaml`). O dashboard do Traefik não tem
+  i18n (permanece em inglês); o AdGuard Home tem UI em português.
 - Após rotação (768×1366 em 90°/270°) e em mirror (1280×720), o Chromium
   redimensiona sozinho para o modo primário; não requer configuração
   especial nem desaparece ao ligar o HDMI.
@@ -797,7 +802,7 @@ nomes fixos).
 - Segredos: `/opt/docker/secrets/dooria/app.env` (600, fora do Git). As
   senhas SIP/AMI (`pjsip.conf`/`manager.conf`) são **geradas em runtime** pelo
   entrypoint — nada de segredo versionado. Imagens fixadas por digest.
-- DNS: `portaria.home.arpa` → `192.168.18.254` (Pi-hole, `data/pihole/config`).
+- DNS: `portaria.home.arpa` → `192.168.18.254` (rewrite do AdGuard Home).
 - Topologia SIP: o **Asterisk é o servidor**; o **XPE registra** como ramal
   `100` (`192.168.18.98` → `192.168.18.254:5060`). Ramais de teste 101/102/201.
   `local_net = 192.168.18.0/24` + `172.28.0.0/24`; `external_* =
@@ -922,6 +927,6 @@ nomes fixos).
 
 - **Serviço:** stack `stacks/cloudreve/` com `cloudreve/cloudreve:4.19.1` fixada por digest (`sha256:5c6c5baf…ea2`), **SQLite** (sem Redis), rede `proxy`, **sem portas publicadas**; acesso `https://drive.home.arpa` via Traefik (`websecure`, TLS do CA local, `secure-headers`/`default-headers`, sem `basicAuth`). Hardening `no-new-privileges` + `cap_drop: ALL`; dados em `/opt/docker/data/cloudreve` (700). ADR-033.
 - **Backup:** `scripts/cloudreve-db-snapshot.sh` (SQLite Online Backup API, `quick_check`/`integrity_check`, retenção 7) + units `systemd/cloudreve-db-snapshot.{service,timer}` (diário **05:35**). Restic agora inclui `/var/backups/cloudreve` e exclui o DB ativo; `uploads/` segue no restic.
-- **DNS:** `host-record=drive.home.arpa,192.168.18.254` em `data/pihole/dnsmasq/99-local.conf` e em `dns.hosts` do `pihole.toml` (Pi-hole reiniciado; `dig` validado).
+- **DNS:** rewrite `drive.home.arpa` → `192.168.18.254` no AdGuard Home (`data/adguard/conf/AdGuardHome.yaml`; `dig` validado).
 - **Docs:** `docs/services/cloudreve/{README,INSTALL,OPERATIONS,SECURITY,BACKUP-RESTORE,AUDIT-REPORT}.md`; `docs/README.md`, `README-DOCUMENTATION.md`, `INVENTORY.md`, `docs/services/inventory.md`, `config/management/homepage/services.yaml` (grupo "Arquivos").
 - **Monitoramento:** `health-check.sh` inclui `cloudreve` (WARN) e checagem HTTP de `drive.home.arpa`.

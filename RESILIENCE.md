@@ -23,7 +23,7 @@ redundância que não existe. Legenda: **SPOF** (ponto único de falha),
 | Item | Classificação | Observação |
 |------|---------------|------------|
 | Docker (daemon) | MITIGADO | `restart: unless-stopped`; daemon reinicia em ~8 s; `live-restore` no daemon.json |
-| Pi-hole | PENDENTE | Instância única; DNS local sem 2º resolvedor |
+| AdGuard Home | PENDENTE | Instância única; DNS local sem 2º resolvedor |
 | Traefik (80/443) | MITIGADO | Container `healthy`; reinicia com o daemon; socket read-only |
 | VPN | ACEITÁVEL | ZeroTier 1.16.2 (`10.87.66.73/24`); overlay privado, sem WAN (ADR-030) |
 | Home Assistant | MITIGADO | `.storage` + DB preservados no restart; backup dedicado |
@@ -68,12 +68,12 @@ Prioridade alta:
 1. **A1** — backup off-site cifrado (ex.: `restic`/`borg`/`age`+`rclone`) de `/opt/docker/backups`. **[PENDENTE]**
 2. **A2** — instalar chave SSH e desativar `PasswordAuthentication`. **[host pronto; falta a chave pública do cliente]**
 3. Trocar a senha padrão `admin/admin` do painel do LightNVR. **[FEITO 2026-10-03 — painel trocado; RTSP/câmeras M4 pendente]**
-4. Fixar imagens por digest. **[FEITO 2026-10-03: Pi-hole e LightNVR por digest]**
+4. Fixar imagens por digest. **[FEITO 2026-10-03: LightNVR; 2026-12-15: AdGuard Home]**
 
 Prioridade média:
 5. BasicAuth no dashboard do Traefik (M1) e `cap_drop` nos containers. **[FEITO 2026-10-03]**
 6. Rotação do log do LightNVR (`lightnvr.log` ~16 MB) e dos volumes órfãos.
-7. Considerar um 2º resolvedor DNS (Pi-hole secundário) e nobreak.
+7. Considerar um 2º resolvedor DNS (AdGuard Home secundário) e nobreak.
 
 ## 4. Conclusão
 

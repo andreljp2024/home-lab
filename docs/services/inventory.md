@@ -8,7 +8,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | Container | Imagem (fixada) | Rede | Função | URL |
 |---|---|---|---|---|
 | `traefik` | `traefik:v3.7.13` (digest fixado) | `proxy` | proxy reverso + TLS `*.home.arpa` | `https://traefik.home.arpa` (painel, basicAuth) |
-| `pihole` | `pihole/pihole` (digest fixado) | `proxy` | DNS + ad-block | `https://pihole.home.arpa` |
+| `adguard` | `adguard/adguardhome` (digest fixado) | `proxy` | DNS + ad-block | `https://adguard.home.arpa` |
 | `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.48.2) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
 | `homepage` | `ghcr.io/gethomepage/homepage:v2.4.0` | `proxy` | painel central | `https://home.home.arpa` |
 | `uptime-kuma` | `louislam/uptime-kuma:2.5.5` | `proxy` | monitor de disponibilidade | `https://uptime.home.arpa` |
@@ -27,7 +27,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `dooria-asterisk` | `andrius/asterisk:20-alpine` (digest fixado) | `dooria-net` | SIP/PJSIP (ramais, totem) | IP interno (SIP `5060/udp` na LAN) |
 | `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` (digest fixado) | `dooria-net` | vídeo/WebRTC do interfone | `8555/tcp+udp` (LAN) |
 
-> **Regra:** imagens críticas usam digest fixado (Pi-hole, LightNVR, Traefik,
+> **Regra:** imagens críticas usam digest fixado (AdGuard Home, LightNVR, Traefik,
 > Postgres/Asterisk/go2rtc do DoorIA); as demais usam tag exata. Nada usa
 > `latest` cego.
 >

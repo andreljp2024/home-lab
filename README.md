@@ -36,7 +36,7 @@ Composição real encontrada no ambiente (19 containers Docker, 7 redes):
 Debian 13 (homelab, 192.168.18.254)
   └── Docker
        ├── Traefik        proxy reverso (TLS local, *.home.arpa)
-       ├── Pi-hole        DNS local + ad-block (53/tcp-udp)
+       ├── AdGuard Home   DNS local + ad-block (53/tcp-udp)
        ├── LightNVR       CFTV — 13 câmeras (12 gravando; HD 1 TB externo)
        ├── Home Assistant automação residencial (ha.home.arpa)
        ├── ESPHome        Device Builder (firmware ESP)
@@ -87,7 +87,7 @@ O HD externo de 1 TB é usado **exclusivamente** para gravações do LightNVR.
 Debian 13 (homelab, 192.168.18.254)
   └── Docker
        ├── Traefik        proxy reverso
-       ├── Pi-hole        DNS local + ad-block
+       ├── AdGuard Home   DNS local + ad-block
        ├── LightNVR ────── HD externo 1 TB (gravações)
        └── Home Assistant automação residencial
             └── ESPHome   Device Builder (firmware ESP)
@@ -127,18 +127,19 @@ Docker Root Dir: `/var/lib/docker` (SSD, **não** alterar).
   `traefik.log`), rotacionados por `/etc/logrotate.d/traefik`
   (`size 20M`, mantém 7, `compress`, `copytruncate` — 2026-10-08).
 
-### Pi-hole
-- Hostname: `pihole.home.arpa` (e `pihole.homelab.local`, mantido como alias)
-- Diretório: `/opt/docker/stacks/pihole`
-- Rede: `proxy`
-- Porta DNS: 53/tcp e 53/udp
-- API: Pi-hole v6, em `/api` (não `/admin/api.php`); exige sessão obtida
-  em `POST /api/auth` e o cookie `sid`. A senha sozinha não autentica
-  chamadas de stats — é preciso o cookie de sessão.
-- Senha da API: `/opt/docker/secrets/pihole/webpassword.txt` (600)
-- Registro local de nomes: campo `dns.hosts` na config do Pi-hole.
-  Editar pela API autenticada — **não** escrever em
-  `custom.list`, que o FTL sobrescreve a cada reinício.
+### AdGuard Home
+- Hostname canônico: `adguard.home.arpa`; `pihole.home.arpa` e
+  `pihole.homelab.local` seguem como aliases de compatibilidade.
+- Diretório: `/opt/docker/stacks/adguard` (o stack legado `stacks/pihole`
+  permanece parado para rollback).
+- Rede: `proxy` (alias de rede `pihole` mantido para o Uptime Kuma).
+- Porta DNS: 53/tcp e 53/udp (mesmo IP `192.168.18.254`; RouterOS/DHCP não mudam).
+- UI/API: AdGuard Home v1.0.2 em `/` e `/control/*`, com BasicAuth própria.
+- Usuário `admin`; senha em `/opt/docker/secrets/adguard/admin_pass.txt` (600).
+- DNS local: rewrites em `/opt/docker/data/adguard/conf/AdGuardHome.yaml`
+  (editar pela UI/API, não à mão com o container rodando).
+- Migração Pi-hole → AdGuard concluída em 2026-12-15; ver
+  `stacks/adguard/README.md` e a seção de rollback.
 
 ### LightNVR
 - Hostname: `nvr.home.arpa`
@@ -275,14 +276,15 @@ arquivo pertence ao *último* usuário, não ao `homeassistant`.
 - MAC: `e8:11:32:46:f2:c2`
 - Redes Docker externas: `proxy` (web/Traefik) e `automation` (MQTT)
 
-Nomes locais resolvidos pelo Pi-hole para `192.168.18.254` (campo
-`dns.hosts` em `pihole.toml`): `homelab`, `traefik`, `pihole`, `ha`, `nvr`,
+Nomes locais resolvidos pelo AdGuard Home para `192.168.18.254` (rewrites em
+`AdGuardHome.yaml`): `homelab`, `traefik`, `pihole`, `adguard`, `ha`, `nvr`,
 `esphome`, `home`, `uptime` (`*.home.arpa`) e `traefik.homelab.local` /
-`pihole.homelab.local`.
+`pihole.homelab.local` / `adguard.homelab.local`.
 
-O `/etc/resolv.conf` do host aponta para o AdGuard, **não** para o
-Pi-hole, e a etapa 13 proíbe alterar o DNS global. Logo, no próprio host
-é preciso consultar o Pi-hole explicitamente:
+O `/etc/resolv.conf` do host aponta para o **DNS público do AdGuard**
+(`94.140.14.14`), não para o AdGuard Home local, e a etapa 13 proíbe alterar o
+DNS global. Logo, no próprio host é preciso consultar o AdGuard Home
+explicitamente:
 
 ```bash
 dig @192.168.18.254 ha.home.arpa

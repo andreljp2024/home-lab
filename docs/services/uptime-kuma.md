@@ -19,14 +19,14 @@ Monitor visual da disponibilidade dos serviços do Home Lab.
 ## Endpoints monitorados (padrão da Etapa 28)
 
 - Monitores falam **diretamente** com os containers pelos **nomes** na rede
-  `proxy` (ex.: `http://homepage:3000`, `http://pihole:80`) e DNS pelo
-  container `pihole` (`server: pihole`).
+  `proxy` (ex.: `http://homepage:3000`, `http://adguard:3000`) e DNS pelo
+  container `adguard` (`server: adguard`).
 - **Não** usam `192.168.18.254`: a ponte Docker do host é bloqueada pelo
   firewall (política) e o Traefik usa `sniStrict` (não aceita SNI divergente).
-  Evita dependência circular com o Pi-hole e não exige abertura de firewall.
+  Evita dependência circular com o AdGuard Home e não exige abertura de firewall.
 - O caminho externo (TLS/roteamento via Traefik) é validado à parte pelo
   `health-check.sh` (Etapa 18).
-- **8 monitores** (intervalos 120–180 s, `maxretries` 1): Pi-hole DNS,
+- **8 monitores** (intervalos 120–180 s, `maxretries` 1): AdGuard DNS,
   Traefik, Homepage, Home Assistant, ESPHome, LightNVR, **MikroDash**
   (`http://mikrodash:3081/healthz`, id 14, intervalo 120 s) e **Nasnet Panel**
   (`http://nasnet-panel:8080/health`, id 15, intervalo 120 s). Os monitores

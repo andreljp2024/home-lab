@@ -100,12 +100,12 @@ Em `/opt/reports/` (`etapa-NN-*.txt`). O mais recente resume cada área.
 - **A1** backup off-site (3-2-1 incompleto) — ALTO.
 - **A2** SSH apenas com senha — ALTO.
 - **M1** dashboard Traefik — RESOLVIDO (BasicAuth `traefik-auth`).
-- **M2/cap_drop** — RESOLVIDOS (Pi-hole/LightNVR por digest; `cap_drop: ALL`
+- **M2/cap_drop** — RESOLVIDOS (AdGuard Home/LightNVR por digest; `cap_drop: ALL`
   em todos os containers).
 - Rotação da credencial RTSP (exposta em relatórios da Etapa 11; **re-auditoria
   A1 rev.2 em 2026-10-07** encontrou 12 credenciais ainda vivas em 6 relatórios
   → redigidas, 0 restantes; **rotação pendente — M4**).
-- Reserva DHCP e DNS do RouterOS apontando para o Pi-hole.
+- Reserva DHCP e DNS do RouterOS apontando para o AdGuard Home.
 - **MikroDash** implantado em 2026-11-13; três RBs gerenciados (leitura +
   escrita): `RB-Sevila` (hEX PoE, ativo), `RB-Anjo` e `RB-SFO-Enlace`
   (RB3011UiAS, secundários desde 2026-11-17). Observação de 24 h **OK** com 1

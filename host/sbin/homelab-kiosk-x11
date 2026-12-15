@@ -26,7 +26,7 @@ fi
 # recusa subir ("Server is already active"). Remove apenas se nenhum X :0 roda.
 rm -f /tmp/.X0-lock /tmp/.X11-unix/X0
 
-# O kiosk abre nvr.home.arpa, que e resolvido pelo Pi-hole (container). No boot,
+# O kiosk abre nvr.home.arpa, que e resolvido pelo AdGuard Home (container). No boot,
 # a rede sobe antes do Docker; se o Chromium abrir sem DNS, fica parado numa
 # pagina de erro de DNS. Espera o nome resolver (timeout 120s) antes de subir o X.
 url="${HOMELAB_KIOSK_URL:-https://kiosk.home.arpa/}"

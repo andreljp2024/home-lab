@@ -22,7 +22,7 @@ case "$status" in
 esac
 
 # 2) Containers criticos running + healthy
-for c in traefik pihole lightnvr homeassistant mosquitto esphome; do
+for c in traefik adguard lightnvr homeassistant mosquitto esphome; do
   st=$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null)
   h=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c" 2>/dev/null)
   if [ "$st" = running ] && { [ "$h" = healthy ] || [ "$h" = "-" ]; }; then ok "container $c ($st/${h})"
@@ -36,10 +36,10 @@ recent=$(find /opt/lightnvr-recordings -type f -mmin -15 2>/dev/null | head -1)
                  || warn "nenhum arquivo novo no NVR nos ultimos 15 min (conferir gravacao)"
 
 # 4) DNS interno e servicos via Traefik
-[ -n "$(dig +short +time=2 +tries=1 @192.168.18.126 google.com 2>/dev/null)" ] && ok "DNS interno responde" || fail "DNS interno nao responde"
+[ -n "$(dig +short +time=2 +tries=1 @192.168.18.254 google.com 2>/dev/null)" ] && ok "DNS interno responde" || fail "DNS interno nao responde"
 for pair in "ha ha.home.arpa 302" "nvr nvr.home.arpa 200" "esphome esphome.home.arpa 401"; do
   set -- $pair
-  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 --resolve "$2:443:192.168.18.126" "https://$2/" 2>/dev/null)
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 --resolve "$2:443:127.0.0.1" "https://$2/" 2>/dev/null)
   case "$3" in *"$code"*) ok "$1 responde (HTTP $code)";; *) fail "$1 indisponivel (HTTP $code)";; esac
 done
 [ "$(docker inspect mosquitto -f '{{.State.Health.Status}}' 2>/dev/null)" = healthy ] && ok "MQTT healthy" || fail "MQTT nao healthy"

@@ -8,7 +8,7 @@
     [exec] (Home Assistant) { chromium --new-window https://ha.home.arpa/ }
     [exec] (LightNVR) { chromium --new-window https://nvr.home.arpa/ }
     [exec] (ESPHome) { chromium --new-window https://esphome.home.arpa/ }
-    [exec] (Pi-hole) { chromium --new-window https://pihole.home.arpa/ }
+    [exec] (AdGuard Home) { chromium --new-window https://adguard.home.arpa/ }
     [exec] (Traefik) { chromium --new-window https://traefik.homelab.local/dashboard/ }
 
     [separator]

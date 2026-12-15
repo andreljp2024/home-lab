@@ -103,7 +103,7 @@ Tempo medido na Etapa 24: daemon ativo em ~8 s; nenhum container caiu.
 ## 2. Reiniciar um container
 
 ```bash
-docker restart <container>          # homeassistant|mosquitto|traefik|pihole|esphome|lightnvr
+docker restart <container>          # homeassistant|mosquitto|traefik|adguard|esphome|lightnvr
 docker inspect <container> --format '{{.State.Status}} {{.State.Health.Status}}'
 docker logs <container> --since 2m
 ```
@@ -229,16 +229,16 @@ Executar o script de backup (grava `.sha256` e inventários):
 
 ## 8. Diagnosticar DNS
 
-Pi-hole publica 53/tcp+udp no host. Teste local e via IP do servidor:
+AdGuard Home publica 53/tcp+udp no host. Teste local e via IP do servidor:
 
 ```bash
 dig +short @127.0.0.1 google.com
 dig +short @192.168.18.254 google.com
-for n in pihole.home.arpa traefik.home.arpa nvr.home.arpa ha.home.arpa esphome.home.arpa portaria.home.arpa; do
+for n in adguard.home.arpa pihole.home.arpa traefik.home.arpa nvr.home.arpa ha.home.arpa esphome.home.arpa portaria.home.arpa; do
   dig +short @192.168.18.254 "$n"; done
 ```
 
-Se falhar: `docker ps` (pihole healthy), `docker logs pihole --since 5m`,
+Se falhar: `docker ps` (adguard healthy), `docker logs adguard --since 5m`,
 e conferir se a porta 53 está escutando (`ss -lunp | grep :53`). **Não**
 alterar o DNS global nem o RouterOS para resolver problema local.
 

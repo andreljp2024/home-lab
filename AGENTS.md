@@ -23,9 +23,9 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
   Z-Wave, Matter, OpenThread. Sem VLAN. Exposição à WAN proibida, **exceto**
   o web do DoorIA em `sevilla.ai.slz.br` via `.70` (ADR-034); SIP/RTP/WebRTC
   seguem LAN-only.
-- **NÃO** usar tag `latest` cega nem autoupdate. Pi-hole, LightNVR, Traefik e
-  MikroDash são fixados por **digest**; trocar um digest é decisão consciente e
-  registrada.
+- **NÃO** usar tag `latest` cega nem autoupdate. AdGuard Home, LightNVR, Traefik
+  e MikroDash são fixados por **digest**; trocar um digest é decisão consciente
+  e registrada.
 - **NÃO** alterar LUKS/LVM, o Docker Root Dir (`/var/lib/docker`), o DNS global
   do host, o SSH ou o firewall sem ler o ADR correspondente.
 - **NUNCA** referenciar disco por `/dev/sdX` (a letra troca entre boots) — use
@@ -48,8 +48,9 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 - A sessão SSH atual vem de `192.168.18.106`. Trocar o IP do host (`.254`) ou
   reiniciar a rede **derruba a sessão** — use os scripts com rollback
   (`/usr/local/sbin/net-apply-254.sh` / `net-rollback-254.sh`).
-- O host **não** resolve `*.home.arpa` sem apontar para o Pi-hole (o
-  `/etc/resolv.conf` usa AdGuard): `dig @192.168.18.254 ha.home.arpa`.
+- O host **não** resolve `*.home.arpa` sem apontar para o AdGuard Home (o
+  `/etc/resolv.conf` usa o DNS público do AdGuard; o console usa `/etc/hosts`):
+  `dig @192.168.18.254 ha.home.arpa`.
 - Os containers **não** alcançam as portas publicadas do host (bloqueio da ponte
   Docker). Para testar, use o nome/IP do container na rede `proxy`/`automation`.
 - O firewall é `table ip filter` (não `inet`); `DOCKER-USER` restringe a entrada
@@ -135,8 +136,8 @@ zerotier-cli info; zerotier-cli listnetworks   # VPN overlay (ADR-030)
 - Um stack por pasta em `stacks/<funcao>/<servico>/`; o arquivo pode ser
   `docker-compose.yml`, `compose.yml` ou `compose.yaml`.
 - Nomes de host internos são roteados pelo Traefik (`*.home.arpa`) e resolvidos
-  pelo Pi-hole (`dns.hosts` em `pihole.toml`, espelhado em
-  `data/pihole/dnsmasq/99-local.conf`).
+  pelo AdGuard Home (rewrites em `data/adguard/conf/AdGuardHome.yaml`, editados
+  pela UI/API de `adguard.home.arpa`).
 - Documentação: toda mudança de infra → `CHANGELOG.md` + doc afetado; manter
   `README-DOCUMENTATION.md` (índice) coerente. Nunca incluir segredos.
 - Timers: `homelab-health.timer` (5 min), `lightnvr-storage-guard.timer`,

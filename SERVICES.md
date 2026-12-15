@@ -13,7 +13,7 @@ NÃO IMPLEMENTADO.
 | Uptime Kuma | `louislam/uptime-kuma:2.5.5` | ATIVO/TESTADO | `uptime.home.arpa` | Disponibilidade |
 | MikroDash | `ghcr.io/secops-7/mikrodash:0.8.82` (digest) | ATIVO/TESTADO (RB-Sevila, RB-Anjo, RB-SFO) | `mikrodash.home.arpa` | Gestão RouterOS 7 |
 | Nasnet Panel | `ghcr.io/nasnet-community/nasnet-panel:1.4.1` (digest) | ATIVO/TESTADO (3 RBs read-only) | `nasnet.home.arpa` | Painel RouterOS 7 (consulta) |
-| Pi-hole | `pihole/pihole@sha256:d3413471…` (Core 6.5 / Web 6.6.1 / FTL 6.8) | ATIVO/TESTADO | `pihole.home.arpa` | DNS + bloqueio |
+| AdGuard Home | `adguard/adguardhome@sha256:bf07bd1f…` (v1.0.2) | ATIVO/TESTADO | `adguard.home.arpa` | DNS + bloqueio |
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | ATIVO/TESTADO | `ha.home.arpa` | Automação |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | ATIVO/TESTADO | rede `automation` | Broker MQTT |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | ATIVO (sem dispositivo) | `esphome.home.arpa` | Device builder |
@@ -36,7 +36,7 @@ Portainer, Cockpit (Etapa 16 §30).
 - Config: `stacks/traefik/traefik.yml`; dinâmica em `configs/traefik/dynamic`.
 - Verificação: `curl -kI https://ha.home.arpa` (302/200); dashboard
   `https://traefik.homelab.local`.
-- Problema conhecido: `traefik.home.arpa` resolve no Pi-hole mas o router
+- Problema conhecido: `traefik.home.arpa` resolve no AdGuard Home mas o router
   do dashboard só atende `traefik.homelab.local` (retorna 404). Documentado.
 - Dashboard protegido por BasicAuth (`traefik-auth`; M1 resolvido em 2026-10-03).
 - Logs: `access.log` + `traefik.log` em `/opt/docker/logs/traefik` (montados
@@ -49,7 +49,7 @@ Portainer, Cockpit (Etapa 16 §30).
   **NÃO** substitui os scripts de monitoramento/alertas (Etapas 18/20) nem
   o Uptime Kuma (Etapa 28), conforme §15. Etapa 29: reorganizado em grupos —
   **Monitoramento** (Uptime Kuma, MikroDash, Nasnet Panel e widget `resources`),
-  **Infraestrutura** (Home Server, Traefik, Pi-hole), **Automação** (Home
+  **Infraestrutura** (Home Server, Traefik, AdGuard Home), **Automação** (Home
   Assistant, ESPHome), **Câmeras** (LightNVR) e **Portaria** (DoorIA; widget
   `customapi` em `http://dooria-app:3000/api/v1/health` — homologação);
   widgets `resources`
@@ -67,7 +67,7 @@ Portainer, Cockpit (Etapa 16 §30).
   `HOMEPAGE_ALLOWED_HOSTS` (o Next.js devolve 400 para host nãoallowed).
   `home.home.arpa` segue com BasicAuth para uso manual.
 - Dependências: Docker socket (ro) para status/stats; rede `proxy`;
-  Pi-hole (DNS de `home.home.arpa`); Traefik (acesso). Não é dependência de
+  AdGuard Home (DNS de `home.home.arpa`); Traefik (acesso). Não é dependência de
   nenhum outro serviço.
 - Config: `config/management/homepage/` (`services.yaml`, `settings.yaml`,
   `widgets.yaml`, `docker.yaml`, `bookmarks.yaml`) + customização visual
@@ -127,7 +127,7 @@ Portainer, Cockpit (Etapa 16 §30).
   publicadas**; autenticação própria do Kuma (`admin`; **2FA desativado** em
   2026-10-03 a pedido do operador). Senha em `/root/.kuma-admin-pass` (600) —
   nunca documentada. O segredo TOTP (`/root/.kuma-2fa`) foi removido.
-- Dependências: rede `proxy`; Traefik (acesso); Pi-hole (DNS do nome). Não é
+- Dependências: rede `proxy`; Traefik (acesso); AdGuard Home (DNS do nome). Não é
   dependência de nenhum outro serviço.
 - Config: `stacks/management/uptime-kuma/compose.yaml` e `bootstrap.js`.
   Dados persistentes (SQLite) em `data/management/uptime-kuma/kuma.db`.
@@ -136,7 +136,7 @@ Portainer, Cockpit (Etapa 16 §30).
   em 2026-10-08 estava em **140 MB** por um erro repetido (`SQLITE_CONSTRAINT`
   em `stat_minutely`, já cessado) — truncado.
 - Monitores (8, intervalos 120–180 s, `maxretries` 1):
-  `Pi-hole DNS` (DNS `home.home.arpa` via container `pihole`), `Traefik`
+  `AdGuard DNS` (DNS `home.home.arpa` via container `adguard`), `Traefik`
   (TCP `traefik:443`), `Homepage` (HTTP `homepage:3000`, Host interno),
   `Home Assistant` (`homeassistant:8123`), `ESPHome` (`esphome:6052`),
   `LightNVR` (`lightnvr:8080`), `MikroDash` (`http://mikrodash:3081/healthz`) e
@@ -162,7 +162,7 @@ Portainer, Cockpit (Etapa 16 §30).
 - Acesso: `https://mikrodash.home.arpa` via Traefik, auth própria
   (`authMode=modern`); admin em `secrets/mikrodash/admin.txt` (600). O
   `/data/.secret` cifra credenciais RouterOS — crítico e modo 600.
-- Dependências: rede `proxy`; Traefik; Pi-hole (`/etc/hosts` do kiosk também
+- Dependências: rede `proxy`; Traefik; AdGuard Home (`/etc/hosts` do kiosk também
   recebeu `mikrodash.home.arpa` → `127.0.0.1`). Não é dependência de
   outros serviços.
 - Config: `stacks/management/mikrodash/` (`compose.yaml`, `README.md`); dados
@@ -233,29 +233,35 @@ Portainer, Cockpit (Etapa 16 §30).
 
 - **Serviço:** stack `stacks/cloudreve/` com `cloudreve/cloudreve:4.19.1` fixada por digest (`sha256:5c6c5baf…ea2`), **SQLite** (sem Redis), rede `proxy`, **sem portas publicadas**; acesso `https://drive.home.arpa` via Traefik (`websecure`, TLS do CA local, `secure-headers`/`default-headers`, sem `basicAuth`). Hardening `no-new-privileges` + `cap_drop: ALL`; dados em `/opt/docker/data/cloudreve` (700). ADR-033.
 - **Backup:** `scripts/cloudreve-db-snapshot.sh` (SQLite Online Backup API, `quick_check`/`integrity_check`, retenção 7) + units `systemd/cloudreve-db-snapshot.{service,timer}` (diário **05:35**). Restic agora inclui `/var/backups/cloudreve` e exclui o DB ativo; `uploads/` segue no restic.
-- **DNS:** `host-record=drive.home.arpa,192.168.18.254` em `data/pihole/dnsmasq/99-local.conf` e em `dns.hosts` do `pihole.toml` (Pi-hole reiniciado; `dig` validado).
+- **DNS:** rewrite `drive.home.arpa` → `192.168.18.254` no AdGuard Home (`data/adguard/conf/AdGuardHome.yaml`; `dig` validado).
 - **Docs:** `docs/services/cloudreve/{README,INSTALL,OPERATIONS,SECURITY,BACKUP-RESTORE,AUDIT-REPORT}.md`; `docs/README.md`, `README-DOCUMENTATION.md`, `INVENTORY.md`, `docs/services/inventory.md`, `config/management/homepage/services.yaml` (grupo "Arquivos").
 - **Monitoramento:** `health-check.sh` inclui `cloudreve` (WARN) e checagem HTTP de `drive.home.arpa`.
 
-## Pi-hole
+## AdGuard Home
 
-- Função: DNS da LAN e bloqueio de anúncios.
-- Dependências: nenhuma (roda na rede `proxy`); upstream `94.140.x`/1.1.1.1/8.8.8.8.
-- Registros locais para os nomes `.home.arpa` (inclui `mikrodash` desde
-  2026-11-13 e `nasnet` desde 2026-11-17).
-- **Integração RouterOS**: DONE (2026-10-06) — DNS da LAN aponta **primário
-  `192.168.18.254`** (Pi-hole) e **secundário `94.140.14.14`** (AdGuard), em
-  `/ip dns` e no DHCP network.
-- **SERVFAIL "pontual" (2026-10-06)**: investigação concluída — **não** é bloqueio
-  nem NXDOMAIN real. Quando o host satura CPU (load >8), o FTL expira a resposta
-  UDP dos upstreams (timeout 2 s) e entrega `SERVFAIL` em rajada (ex.: 688 no
-  dia, crescendo 15:33→15:59 com load 7.8→13.2, e 0 após 16:01). Disparadores
-  observados: restart do FTL e pico de CPU do kiosk/Cromio + NVR + go2rtc no
-  i3 M380 (2c/4t). `update.pi-hole.net`/`fetch.traefik.io` retornam NXDOMAIN
-  **legítimo** (não existem; NXDOMAIN até via 1.1.1.1). Bloqueios (158/dia)
-  são ad-block normais (ogads, doubleclick).
-- Imagem fixada por digest (2026-10-03) — atualização consciente.
-- Verificação: `dig @192.168.18.254 google.com`.
+- Função: DNS da LAN e bloqueio de anúncios. Substituiu o Pi-hole em
+  **2026-12-15**, no mesmo IP/porta (`192.168.18.254:53`).
+- Container `adguard` (imagem `adguard/adguardhome:v1.0.2`, digest fixado),
+  rede `proxy`, publica `53/tcp` e `53/udp`; alias de rede `pihole` mantido
+  para o monitor DNS do Uptime Kuma.
+- UI/API: `adguard.home.arpa` (também `pihole.home.arpa`/`pihole.homelab.local`
+  como aliases); BasicAuth própria, usuário `admin`, senha em
+  `/opt/docker/secrets/adguard/admin_pass.txt` (600). API em `/control/*`.
+- Upstreams: `94.140.14.14`, `94.140.15.15`, `1.1.1.1`, `8.8.8.8`;
+  DNSSEC desligado (igual ao Pi-hole); PTR privado via `192.168.18.1`.
+- DHCP desligado (o RouterOS continua servindo DHCP).
+- DNS local: 29 rewrites (`*.home.arpa`, `*.homelab.local`, câmeras), incluindo
+  `adguard`, `adguard.home.arpa` e os aliases `pihole*`.
+- Blocklist: StevenBlack (`90.768` regras no momento da migração); o filtro
+  padrão do AdGuard foi desativado para manter o perfil do Pi-hole.
+- **RouterOS**: inalterado — primário `192.168.18.254`, secundário público
+  `94.140.14.14`; o mesmo IP/porta agora entrega o AdGuard Home.
+- **Rollback**: `docker compose -f /opt/docker/stacks/adguard/docker-compose.yml stop`;
+  restaurar `configs/traefik/dynamic/pihole-redirect.yml` do backup
+  `/root/pihole-adguard-migration-20261215/` e subir o Pi-hole
+  (`docker compose -f /opt/docker/stacks/pihole/docker-compose.yml up -d`).
+- Verificação: `dig @192.168.18.254 google.com` e
+  `dig @192.168.18.254 adguard.home.arpa`.
 
 ## Home Assistant
 
@@ -384,7 +390,7 @@ Portainer, Cockpit (Etapa 16 §30).
   de tela, o blanking do X e o DPMS (`xset s off; xset s noblank; xset dpms 0 0 0;
   xset -dpms`) — o painel não desliga por inatividade.
 - Autostart `~/.fluxbox/startup`; atalhos/menu em `~/.fluxbox/{keys,menu}`.
-- Dependências: Homepage (painel), Traefik/TLS, Pi-hole (DNS de
+- Dependências: Homepage (painel), Traefik/TLS, AdGuard Home (DNS de
   `home.home.arpa`) e `/etc/hosts` do host (`kiosk.home.arpa` → 127.0.0.1),
   servidor X.
 - Verificação: `pgrep -x Xorg/fluxbox/chromium`; janela em fullscreen

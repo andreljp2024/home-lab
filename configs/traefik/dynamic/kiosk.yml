@@ -15,7 +15,7 @@
 #   - kiosk.home.arpa  -> somente 127.0.0.1, sem basicAuth (é o próprio host)
 #   - home.home.arpa  -> inalterado, com basicAuth, como antes (acesso da LAN)
 #
-# O nome é resolvido só em /etc/hosts (loopback) e NÃO no Pi-hole, então nem
+# O nome é resolvido só em /etc/hosts (loopback) e NÃO no AdGuard Home, então nem
 # a LAN consegue digitá-lo. Mesmo que alguém force o Host header, a
 # ipAllowList recusa a conexão vinda de fora do host.
 #

@@ -14,11 +14,12 @@
 #   - Persistência (SQLite) no SSD em /app/data.
 #   - Os monitores falam com os serviços DIRETAMENTE pelos nomes de container na
 #     rede `proxy` (ex.: http://homepage:3000), e com o DNS pelo container
-#     `pihole` (server `pihole`). Não se usa o IP do host (192.168.18.254) porque
+#     `adguard` (server `adguard`; alias `pihole` mantido para compatibilidade).
+#     Não se usa o IP do host (192.168.18.254) porque
 #     o firewall do host bloqueia, por política, o tráfego da ponte Docker
 #     (172.18.0.0/16) às portas publicadas; além disso o Traefik usa `sniStrict`
 #     (não aceita SNI divergente). Assim NÃO há dependência circular com o
-#     Pi-hole (§14) e não foi preciso alterar o firewall. O caminho externo
+#     AdGuard Home (§14) e não foi preciso alterar o firewall. O caminho externo
 #     (TLS/roteamento via Traefik) é validado pelo health-check local (Etapa 18).
 # =========================================================================
 services:

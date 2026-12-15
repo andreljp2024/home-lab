@@ -14,13 +14,13 @@ desconhecido. Upgrade de distribuição (Debian 13 → 14) **não** faz parte de
 | Docker Compose | v5.7.1 (plugin) | |
 | containerd.io | 2.4.2 | |
 | Traefik | `v3.7.13` (upgrade de 3.6.25 em 2026-10-03) | fixado por digest |
-| Pi-hole | `pihole/pihole@sha256:5b9c8cf5…` | digest fixado (v6.4.3) desde 2026-10-03 |
+| AdGuard Home | `adguard/adguardhome@sha256:bf07bd1f…` | digest fixado (v1.0.2) desde 2026-12-15 |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | atual |
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | estável mais recente (2026.10 ainda em beta) |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | release mais recente |
 | LightNVR | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` | oficial 0.48.2 (upgrade de `caubequay00` 0.34.5 em 2026-10-03); fixado por digest |
 
-Regra §12: não adotar `latest` cegamente. Pi-hole e LightNVR passaram a ser
+Regra §12: não adotar `latest` cegamente. AdGuard Home e LightNVR passaram a ser
 referenciados por digest (2026-10-03); atualização agora é mudança consciente.
 
 ## Frequência
@@ -63,7 +63,7 @@ incompatibilidade ou necessidade operacional.
 - **APT:** somente `apt upgrade` após análise. Nunca `apt full-upgrade` sem justificativa;
   nunca `apt autoremove` automático. Observar serviços reiniciados e mudança de kernel.
 - **Docker:** avaliar changelog/compatibilidade; uma mudança relevante por vez.
-- **Containers:** analisar cada stack (ordem sugerida: Traefik → Pi-hole → Mosquitto →
+- **Containers:** analisar cada stack (ordem sugerida: Traefik → AdGuard Home → Mosquitto →
   Home Assistant → ESPHome → LightNVR), conforme criticidade/dependência.
   Cada stack: `docker compose config` antes de subir.
 - LightNVR: não alterar simultaneamente nº de câmeras, retenção, resolução, FPS, codec.

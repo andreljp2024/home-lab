@@ -18,7 +18,7 @@ Estratégia inicial, simples e testada (Etapa 17). O objetivo é permitir
 | Mosquitto         | config (`mosquitto.conf`, `acl`, `passwd`) + persistência |
 | ESPHome           | YAMLs, `secrets.yaml`, histórico `.git` |
 | Traefik           | compose, configuração estática/dinâmica, certs locais |
-| Pi-hole           | `pihole.toml`, `dnsmasq.d`, registros locais |
+| AdGuard Home      | `AdGuardHome.yaml`, rewrites e filtros (`work/` excluído) |
 | LightNVR          | configuração e metadados (SEM gravações) |
 | MikroDash         | config + snapshot consistente do SQLite (`/var/backups/mikrodash`; o banco ativo/`-wal`/`-shm` é excluído) + `/data/.secret` |
 | Nasnet Panel      | config/compose + README; o SQLite por RB é **cache regenerável** e o banco ativo/`-wal`/`-shm` é excluído |

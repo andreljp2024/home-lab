@@ -6,7 +6,8 @@
 #   - repositório restic cifrado em /var/backups/restic (fora do git);
 #   - protege os dados criticos do Home Lab (categoria B) que NAO estao
 #     no GitHub (secrets, .envs, certs, snapshots por servico, banco do
-#     LightNVR, config do Pi-hole, cron/systemd, scripts, relatorios);
+#     LightNVR, config do AdGuard Home (e Pi-hole para rollback), cron/systemd,
+#     scripts, relatorios);
 #   - dados reproduziveis pelo Git (composes, docs, maioria de config/)
 #     NAO sao duplicados aqui sem justificativa;
 #   - gravações do NVR e logs/gravidade regeneraveis sao EXCLUIDOS;

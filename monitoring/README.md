@@ -51,17 +51,17 @@ Seções do relatório: `HOST`, `CPU`, `RAM`, `SWAP`, `SSD (/)`,
 - **Temperaturas**: lidas diretamente de `/sys/class/hwmon` (coretemp/acpitz) — não
   requer `lm-sensors` instalado.
 - **Docker**: daemon ativo; e para cada container crítico (`traefik
-  painel-traefik pihole lightnvr homeassistant mosquitto esphome homepage
+  painel-traefik adguard lightnvr homeassistant mosquitto esphome homepage
   uptime-kuma mikrodash nasnet-panel nasnet-proxy-sevila nasnet-proxy-anjo
   nasnet-proxy-sfo`): status, healthcheck e contagem de restarts (aumento
   desde a última verificação gera aviso).
-- **Rede/DNS**: rota default, gateway, HTTPS externo; DNS do Pi-hole (`127.0.0.1` e
-  `192.168.18.254`), nomes locais `*.home.arpa` (`homelab ha nvr pihole traefik
-  esphome home uptime mikrodash nasnet`) e aliases `traefik.homelab.local` /
-  `pihole.homelab.local`.
-- **Serviços**: HTTP via Traefik (Traefik, HA, NVR, ESPHome, Homepage, Pi-hole,
-  Portaria/DoorIA — este em nível WARN durante a homologação —, MikroDash e
-  Nasnet Panel) e
+- **Rede/DNS**: rota default, gateway, HTTPS externo; DNS do AdGuard Home
+  (`127.0.0.1` e `192.168.18.254`), nomes locais `*.home.arpa` (`homelab ha nvr
+  pihole adguard traefik esphome home uptime mikrodash nasnet`) e aliases
+  `traefik.homelab.local` / `pihole.homelab.local` / `adguard.homelab.local`.
+- **Serviços**: HTTP via Traefik (Traefik, HA, NVR, ESPHome, Homepage,
+  AdGuard Home, Portaria/DoorIA — este em nível WARN durante a homologação —,
+  MikroDash e Nasnet Panel) e
   healthcheck do MQTT; unidade systemd em falha.
 - **Snapshots**: LightNVR 05:29 e MikroDash 05:31 (SQLite), DoorIA 05:33
   (`pg_dump -Fc`); o check valida stamp, arquivo mais recente, tamanho, cabeçalho
@@ -191,7 +191,7 @@ Reutiliza a Etapa 18: o `health-check.sh` passa a emitir condicoes estruturadas
 | `network_default_route` | CRIT | sem rota default | 15 min | local |
 | `network_gateway` | WARN | sem resposta | 15 min | local |
 | `network_external` | WARN | sem HTTPS externo | 15 min | local |
-| `dns_pihole` | CRIT | DNS interno falha | 15 min | local |
+| `dns_adguard` | CRIT | DNS interno falha | 15 min | local |
 | `dns_local_<nome>` | WARN | home.arpa nao resolve | 15 min | local |
 | `dns_local_alias_<nome>` | WARN | homelab.local nao resolve | 15 min | local |
 | `service_<nome>` | CRIT/WARN | HTTP fora do esperado (Portaria/DoorIA em WARN na homologação) | 15 min | local |
@@ -243,7 +243,7 @@ a ação de enforcement fica isolada no guard.
   `/opt/docker/secrets/alerting/notify.env` (600). Veja `notify.env.example`.
 - Nenhum segredo e gravado em estado/log/relatorio. O notifier nunca imprime tokens.
 - Para independencia (evitar dependencia circular com o Home Assistant), alertas de
-  Docker/Pi-hole/LightNVR/armazenamento usam o canal local/externo, nao o HA.
+  Docker/AdGuard Home/LightNVR/armazenamento usam o canal local/externo, nao o HA.
 
 ## Como testar
 

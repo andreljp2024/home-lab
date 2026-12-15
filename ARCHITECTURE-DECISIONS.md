@@ -1018,11 +1018,38 @@ Descartada · Adiada.
   remover `certificatesResolvers` e o `certResolver` do router, restaurando o
   cert autoassinado (backup em `/root/traefik-acme-20261210-003616/`).
 
+## ADR-035 — Migração do Pi-hole para o AdGuard Home
+
+- **Contexto (2026-12-15):** o Pi-hole v6 (Core 6.5/Web 6.6.1/FTL 6.8)
+  atendia DNS/ad-block em `192.168.18.254:53`, com 29 registros locais,
+  blocklist StevenBlack e upstreams `94.140.14.14`, `94.140.15.15`,
+  `1.1.1.1`, `8.8.8.8`. A migração foi solicitada mantendo IP, porta,
+  nomes e perfil de bloqueio.
+- **Decisão:** substituir o Pi-hole pelo **AdGuard Home v1.0.2** (imagem
+  fixada por digest) no mesmo IP/porta; UI/API em `adguard.home.arpa`
+  (BasicAuth própria), alias de rede `pihole` e aliases web
+  `pihole.home.arpa`/`pihole.homelab.local`. RouterOS, DHCP e firewall
+  permanecem inalterados. Pi-hole parado e dados preservados para rollback.
+- **Alternativas:** (a) manter Pi-hole — rejeitado pelo pedido de migração;
+  (b) IP/porta novos — rejeitado (exigiria mudar RouterOS/DHCP e quebraria
+  clientes); (c) rodar ambos na 53 — inviável.
+- **Consequências:** 29 rewrites recriados; StevenBlack com 90.768 regras;
+  filtro padrão do AdGuard e AdAway desativados; DNSSEC desligado (mesmo
+  perfil); DHCP continua no RouterOS; health-check, scripts pre/post e
+  Uptime Kuma passam a usar `adguard`; `/etc/hosts` do host ganhou
+  `adguard.home.arpa`. PTR de `.254` deixa de ser sintetizado (cosmético).
+- **Validação:** 19/19 containers healthy; DNS externo/local/bloqueio e TCP
+  em `.254`; UI `adguard`/`pihole` 302 e API autenticada 200. `health-check`
+  segue CRIT por load de CPU e WARN por SMART do HD do NVR (não regressão).
+- **Rollback:** parar `adguard`, restaurar
+  `configs/traefik/dynamic/pihole-redirect.yml` a partir de
+  `/root/pihole-adguard-migration-20261215/` e subir `stacks/pihole`.
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).
 - **A2** — SSH apenas com senha; host preparado (`~/.ssh`), falta a chave
   pública do cliente para então desativar a senha.
 - **M1** — RESOLVIDO: dashboard do Traefik com BasicAuth (`traefik-auth`).
-- **M2/cap_drop** — RESOLVIDOS: imagens do Pi-hole/LightNVR por digest e
+- **M2/cap_drop** — RESOLVIDOS: imagens do AdGuard Home/LightNVR por digest e
   `cap_drop: ALL` em todos os containers (2026-10-03).

@@ -123,13 +123,13 @@ function baseMonitor(type, name, extra) {
 }
 
 const MONITORS = [
-    baseMonitor("dns", "Pi-hole DNS", {
+    baseMonitor("dns", "AdGuard DNS", {
         hostname: "home.home.arpa",
         port: 53,
         dns_resolve_type: "A",
-        dns_resolve_server: "pihole",
+        dns_resolve_server: "adguard",
         interval: 120,
-        description: "Resolucao DNS local (Pi-hole)",
+        description: "Resolucao DNS local (AdGuard Home)",
     }),
     baseMonitor("port", "Traefik", {
         hostname: "traefik",

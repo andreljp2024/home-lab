@@ -57,7 +57,9 @@ RESTIC_SOURCES=(
 #   kuma error.log               - 146 MiB+, log regeneravel
 #   *.bak-* / *.backups          - copias internas do propio lightnvr.db (160MiB)
 #   *.tmp                        - artefatos temporarios de snapshot
-#   gravity*/pihole-FTL*         - dbs regeneraveis pelo Pi-hole
+#   gravity*/pihole-FTL*         - dbs regeneraveis pelo Pi-hole (legado/rollback)
+#   adguard/work/                - querylog/stats/cache do AdGuard (regeneraveis);
+#                                  conf/AdGuardHome.yaml e a fonte
 #   www do lightnvr              - interface web, reproduzida pela imagem
 #   *.log                        - logs (descartaveis)
 #   .git, __pycache__, *.pyc    - repos internos / artefatos Python
@@ -81,6 +83,7 @@ RESTIC_EXCLUDES=(
   '/opt/docker/data/management/nasnet-panel/*.db-wal'
   '/opt/docker/data/management/nasnet-panel/*.db-shm'
   '/opt/docker/data/management/uptime-kuma/error.log'
+  '/opt/docker/data/adguard/work/'
   '*.bak-*'
   '*.backups'
   '*.tmp'

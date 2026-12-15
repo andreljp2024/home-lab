@@ -55,7 +55,7 @@ allowlist de origem).
   `HOMEPAGE_ALLOWED_HOSTS` inclui o IP com e sem porta (o Homepage valida o
   Host com a porta: `192.168.18.254:8082`).
 - Alternativa (com DNS): apontar o Wi-Fi do celular para `192.168.18.254`
-  (Pi-hole) e usar `https://home.home.arpa`; definitivo via encaminhamento
+  (AdGuard Home) e usar `https://home.home.arpa`; definitivo via encaminhamento
   condicional `home.arpa → .254` no RouterOS (manual).
 - `kiosk.home.arpa` no celular dá 403 de propósito (só o próprio host).
 
@@ -64,7 +64,7 @@ allowlist de origem).
 | Grupo | Serviços |
 |---|---|
 | Monitoramento | Uptime Kuma |
-| Infraestrutura | Home Server, Traefik, Pi-hole |
+| Infraestrutura | Home Server, Traefik, AdGuard Home |
 | Automação | Home Assistant, ESPHome |
 | Câmeras | LightNVR |
 | Portaria | DoorIA (homologação) |

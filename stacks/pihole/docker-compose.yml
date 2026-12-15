@@ -1,3 +1,5 @@
+# LEGADO/ROLLBACK (2026-12-15): substituido por ../adguard/docker-compose.yml.
+# Mantido parado; NAO subir junto com o AdGuard (ambos publicam 53/tcp+udp).
 services:
   pihole:
     # Fixado por digest (pendencia M2 da Etapa 26) - evita adotar ":latest"

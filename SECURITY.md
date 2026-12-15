@@ -28,7 +28,7 @@ neste documento.
 
 ## Serviços de borda
 
-- Traefik publica 80/443 e, na LAN, 8082/8083 (acesso por IP); Pi-hole
+- Traefik publica 80/443 e, na LAN, 8082/8083 (acesso por IP); AdGuard Home
   publica 53. DoorIA/LightNVR publicam as portas LAN-only listadas abaixo.
   HA/ESPHome/LightNVR/Homepage/Uptime Kuma/MikroDash/Nasnet são acessados
   via Traefik.
@@ -86,9 +86,9 @@ neste documento.
 - Os **15 containers base** aplicam `no-new-privileges:true` e `cap_drop: ALL`
   (política desde 2026-10-03); nenhum `privileged` nem `host-network`.
   `cap_add` mínimas:
-  Traefik `NET_BIND_SERVICE`; Pi-hole `NET_ADMIN`/`NET_BIND_SERVICE`/
-  `SETFCAP` (+ `CHOWN`/`DAC_OVERRIDE`/`FOWNER`/`SETGID`/`SETUID` para o
-  entrypoint); Home Assistant `NET_RAW` (ping/descoberta).
+  Traefik `NET_BIND_SERVICE`; AdGuard Home apenas `NET_BIND_SERVICE`
+  (imagem v1.0.2, `no-new-privileges`); Home Assistant `NET_RAW`
+  (ping/descoberta).
 - **DoorIA (2026-10-09):** os 4 containers `dooria-*` aplicam
   `no-new-privileges:true` **e** `cap_drop: ALL`, com `cap_add` mínima
   testada apenas em `dooria-postgres`
@@ -127,9 +127,10 @@ neste documento.
   Homepage (não montar em outros; o Uptime Kuma **não** recebe o socket —
   §9).
 - Grupo `docker` equivale a root — não conceder a usuários comuns.
-- Imagens `:latest` do Pi-hole e do LightNVR **fixadas por digest**
-  (2026-10-03), MikroDash por digest (2026-11-13) e Nasnet Panel/socat por
-  digest (2026-11-17) — atualização passa a ser decisão consciente.
+- Imagens do AdGuard Home e do LightNVR **fixadas por digest**
+  (AdGuard em 2026-12-15), MikroDash por digest (2026-11-13) e Nasnet
+  Panel/socat por digest (2026-11-17) — atualização passa a ser decisão
+  consciente.
 - Backup geral do Home Server **agendado** (`/etc/cron.d/backup-home-server`,
   04:53, retenção 2).
 - MikroDash: snapshot online 05:31 em `/var/backups/mikrodash` (600,
@@ -230,7 +231,7 @@ Resultado real da varredura de `.md` e relatórios `.txt`:
 | A1 | Backup off-site ausente (3-2-1) | Alto | PENDENTE |
 | A2 | SSH apenas com senha | Alto | Host preparado; falta a chave pública do cliente |
 | M1 | Dashboard Traefik sem auth | Médio | RESOLVIDO (BasicAuth `traefik-auth`) |
-| M2 | Tags `:latest` sem digest | Médio | RESOLVIDO (Pi-hole/LightNVR por digest) |
+| M2 | Tags `:latest` sem digest | Médio | RESOLVIDO (AdGuard Home/LightNVR por digest) |
 | — | `cap_drop` ausente nos containers | Médio | RESOLVIDO (`cap_drop: ALL` em todos) |
 | — | Credencial RTSP exposta em relatórios | Médio | Re-auditoria A1 rev.2 (2026-10-07): 12 vivas → 0 redigidas; **rotação pendente (M4)** |
 | — | Credencial do Homepage salva no perfil do quiosque | Baixo | Aceito (console físico; sem senha em scripts) |

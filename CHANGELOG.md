@@ -1,3 +1,52 @@
+## [Alterado] — 2026-12-15 — DNS: Pi-hole substituído pelo AdGuard Home
+
+- **Solicitação:** migrar do Pi-hole para o AdGuard Home mantendo o mesmo IP
+  (`192.168.18.254`), porta 53/tcp+udp, nomes locais e perfil de bloqueio, com
+  rollback disponível. Backup completo em
+  `/root/pihole-adguard-migration-20261215/` (700).
+- **Novo stack:** `stacks/adguard/docker-compose.yml`, imagem
+  `adguard/adguardhome:v1.0.2` fixada por digest
+  (`bf07bd1f…d152`); container `adguard`, rede `proxy` (aliases `adguard` e
+  `pihole`), `no-new-privileges`, `cap_drop: ALL` e só `NET_BIND_SERVICE`.
+- **Configuração:** upstreams `94.140.14.14`, `94.140.15.15`, `1.1.1.1`,
+  `8.8.8.8`; DNSSEC desligado; PTR privado via `192.168.18.1`; DHCP desligado;
+  29 rewrites (`*.home.arpa`, `*.homelab.local`, câmeras e aliases `pihole*`);
+  StevenBlack com **90.768 regras**; filtro padrão do AdGuard e AdAway
+  desativados para preservar o comportamento anterior. Senha web mantida,
+  em `secrets/adguard/admin_pass.txt` (600).
+- **Corte:** Pi-hole parado (dados/compose preservados), staging removido e
+  AdGuard publicado na 53. RouterOS/DHCP/firewall não foram alterados.
+  Traefik agora roteia `adguard.home.arpa`, `adguard.homelab.local`,
+  `pihole.home.arpa` e `pihole.homelab.local` para `adguard:3000`;
+  `pihole-redirect.yml` foi removido (backup acima). Homepage, menu do
+  Fluxbox e `/etc/hosts` do host atualizados para `adguard.home.arpa`.
+- **Automação:** `monitoring/health-check.sh` usa `adguard`, `dns_adguard` e
+  hosts/aliases novos; `host/scripts/{pre,post}-maintenance-check.sh` passaram
+  a `.254`/`adguard`; restic mantém `data/adguard/conf` e exclui `work/`;
+  Uptime Kuma id `8` renomeado para `AdGuard DNS` com `dns_resolve_server=adguard`
+  (DB antigo em `uptime-kuma-kuma.db.before`).
+- **Validação:** 19/19 containers healthy; `dig @192.168.18.254` para
+  `google.com`, `adguard.home.arpa`, `pihole.home.arpa` e domínio bloqueado;
+  TCP 53; UI `adguard`/`pihole` 302 para login; API autenticada 200.
+  `health-check` segue CRIT por load5 alto (migração/opencode) e WARN por
+  `SMART HD NVR Pending=3` — nenhum é regressão do DNS.
+- **Diferenças conhecidas:** PTR de `192.168.18.254` não é sintetizado pelo
+  AdGuard (Pi-hole respondia `homelab.home.arpa`); primeira consulta a
+  `adguard.home.arpa` via gateway `192.168.18.1` pode falhar até expirar o
+  cache do RouterOS. Reserva/exclusão do `.254` no DHCP segue manual.
+- **Rollback:** `docker compose -f stacks/adguard/docker-compose.yml stop`;
+  restaurar `pihole-redirect.yml` do backup e
+  `docker compose -f stacks/pihole/docker-compose.yml up -d`; reverter
+  health/scripts/Uptime Kuma para `pihole`. Detalhes em
+  `stacks/adguard/README.md`.
+- **Docs:** `README.md`, `SERVICES.md`, `HOME-SERVER.md`, `ARCHITECTURE.md`,
+  `DEPENDENCIES.md`, `INVENTORY.md`, `RUNBOOK.md`, `SECURITY.md`, `REBUILD.md`,
+  `RECOVERY.md`, `MAINTENANCE.md`, `RESILIENCE.md`, `AGENTS.md`,
+  `README-DOCUMENTATION.md`, `monitoring/README.md`, `docs/network/current-network.md`,
+  `docs/services/{homepage,uptime-kuma,inventory}.md`, Cloudreve
+  (`INSTALL`/`OPERATIONS`), `backups/README.md`, ADR-035 e
+  `stacks/adguard/README.md`.
+
 ## [Corrigido] — 2026-12-15 — Permissões dos segredos de MikroDash e DoorIA
 
 - `secrets/mikrodash/sevilla_user.txt`, `sevilla_pass.txt` e `RB-SFO-Enlace.txt`

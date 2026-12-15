@@ -52,7 +52,7 @@ docker compose -f /opt/docker/stacks/cloudreve/compose.yaml up -d
 
 | Sintoma | Verificação |
 |---|---|
-| `drive.home.arpa` não resolve | `dig @192.168.18.254 drive.home.arpa`; conferir `pihole.toml` + restart do Pi-hole |
+| `drive.home.arpa` não resolve | `dig @192.168.18.254 drive.home.arpa`; conferir o rewrite no AdGuard Home |
 | HTTPS 502/503 no Traefik | `docker logs cloudreve`; healthcheck; rede `proxy` |
 | Login não persiste / erro de DB | `data/cloudreve/cloudreve.db` presente e legível; espaço em `/` |
 | Upload falha | cota do usuário; espaço no SSD; `uploads/` gravável |
