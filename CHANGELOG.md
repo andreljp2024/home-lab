@@ -1,3 +1,8 @@
+## 2026-12-15 — Retenção do restic por host entre mudanças de paths
+
+- `restic forget` passa a usar `--group-by host`: o agrupamento padrão (`host,paths`) criava um grupo novo a cada mudança histórica do conjunto de paths, então snapshots antigos nunca expiravam. Em produção isso acumulou 35 snapshots / 14 GB; com a correção a retenção 7d/4w/3m passou a valer para o host (11 snapshots / 7,3 GB, `restic check` OK).
+- Comandos de diagnóstico não devem fechar o pipe antes do fim de um `restic` (ex.: `grep -mN`), pois o SIGPIPE deixa lock obsoleto no repositório.
+
 ## 2026-12-13 — Teste integrado do núcleo local
 
 - O CI executa as mesmas funções de inicialização e verificação do instalador em uma VM descartável, separadamente do preparo Debian.

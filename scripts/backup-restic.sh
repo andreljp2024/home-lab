@@ -198,7 +198,10 @@ if [ "$PARCIAL" -ne 0 ]; then
 fi
 
 # --- retencao ---------------------------------------------------------------
+# Agrupa por host: o padrao (host,paths) cria um grupo novo a cada mudanca
+# historica de paths, entao snapshots antigos nunca expiram.
 if ! restic forget \
+    --group-by host \
     --keep-daily "$RET_DAILY" --keep-weekly "$RET_WEEKLY" --keep-monthly "$RET_MONTHLY" \
     --prune >>"$LOG" 2>&1; then
   ERRO "restic forget/prune falhou (ver $LOG)."

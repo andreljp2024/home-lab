@@ -89,7 +89,7 @@ serviços, sem exposição à WAN.
    backup-restic.sh
         │
         ├─ restic backup /opt/docker /opt/scripts /opt/reports /etc/cron.d + units systemd  (exclusões §2)
-        ├─ restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
+        ├─ restic forget --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
         ├─ restic check (integridade a cada execução)
         └─ grava timestamp em data/monitoring/state/backup-restic-last
                      ▼
