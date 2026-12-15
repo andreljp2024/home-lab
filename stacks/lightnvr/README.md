@@ -87,6 +87,16 @@ Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
   `recv=0` e nenhum `.mp4`; foi marcada `enabled=0`, `streaming_enabled=0`,
   `record=0` para remover o tile preto e o loop de recuperação. Reabilitar só
   após probe RTSP `200 OK`.
+- **`cam-17` — fallback UDP real (2026-12-15):** o `go2rtc_source_override`
+  fixava `#transport=tcp` (todas as 13 câmeras têm override com TCP embutido;
+  mudar só a coluna `protocol` não alterava o `go2rtc.yaml`). Em TCP:
+  8/29 segmentos vazios de 48 B (**28%**) em 25 min. Alterado apenas na
+  `cam-17` o override para `#transport=udp` e `protocol=1`, com
+  `docker restart lightnvr`: **29/29 segmentos válidos em 15,2 min (0% falha)**
+  (1,4–2,7 MB; `ffprobe` H.264 1920x1080, 30,13 s); outras 12 câmeras
+  126/126 válidos. Rollback: trocar `udp`→`tcp` no override e `protocol=0`,
+  restaurar o DB de `/root/cam17-udp-test-20261215/` (700) se preciso, e
+  reiniciar o container.
 - **`cam-99` recuperada (2026-11-03):** estava offline desde 2026-11-01 e sem
   segmentos novos; voltou à LAN e o `docker restart lightnvr` reiniciou o
   `MP4Writer`. Validado com frame JPEG `200` e segmentos de 30 s.

@@ -1,3 +1,20 @@
+## [Corrigido] — 2026-12-15 — cam-17: transporte UDP real elimina segmentos vazios
+
+- A `cam-17` falhava ~28% (8/29 segmentos de 48 B em 25 min). `protocol` estava
+  em `0` (TCP), mas todas as 13 câmeras têm `go2rtc_source_override` com
+  `#transport=tcp` embutido (confirmado no `go2rtc.yaml` gerado), então o teste
+  anterior que mudou só `protocol` não trocou o transporte real.
+- Alterado **somente** na `cam-17` `go2rtc_source_override` para
+  `#transport=udp` (e `protocol=1`); backup consistente do DB e do
+  `go2rtc.yaml` anterior em `/root/cam17-udp-test-20261215/` (700, 600);
+  `docker restart lightnvr` (healthy; 19/19 containers).
+- Resultado: **29/29 segmentos válidos em 15,2 min (0% falha; antes 28%)**,
+  1,4–2,7 MB (mediana 2,2 MB), `ffprobe` H.264 1920x1080 / 30,13 s; outras 12
+  câmeras 126/126 válidos; 0 erros de `cam-17` no `lightnvr.log`. Rollback:
+  trocar `udp`→`tcp` no override, `protocol=0` e reiniciar o container.
+- Nota: o `go2rtc.log` (3,7 MB) acumula vários dias porque o `logrotate` só
+  gira acima de 20 MB; não havia flood atual (0 linhas/10 s).
+
 ## [Melhoria] — 2026-12-15 — LightNVR em log WARN (fim do flood de INFO)
 
 - `lightnvr.ini` estava em `log_level = 2` (INFO), gerando 346 mil linhas
