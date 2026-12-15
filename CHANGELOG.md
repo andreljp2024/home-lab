@@ -1,3 +1,18 @@
+## [Melhoria] — 2026-12-15 — LightNVR em log WARN (fim do flood de INFO)
+
+- `lightnvr.ini` estava em `log_level = 2` (INFO), gerando 346 mil linhas
+  `[INFO]` em 11 h (~97% do log; 272 mil de `MP4Writer`), ~100 MB/dia em
+  `lightnvr.log` e ~33 mil linhas/h no stdout (json-file 3×10 MB girava em
+  ~1 h). Alterado para `log_level = 1` (WARN); backup do ini anterior em
+  `/root/lightnvr-log-level-20261215/`. `docker restart lightnvr` (healthy em
+  10 s, API `/api/health` ok, HTTPS 200; 19/19 containers healthy, failed 0).
+- Validação pós-mudança (~5 min): **0 `[INFO]`** no arquivo e no stdout;
+  ~70 linhas (67 WARN + 3 ERROR) preservando `cam-17` e HTTP lento; gravação
+  retomou (56 MP4 recentes em 15 câmeras); projeção ~4 MB/dia (~25× menor).
+- Ruído do Pi-hole investigado sem alteração: 25 timeouts UDP/24 h no minuto
+  `:00` são PTR reversos de IPs da LAN (`192.168.18.102/.105/.108`, cliente
+  `127.0.0.1`/FTL); resolução normal, mudar DNS exigiria ADR.
+
 ## [Corrigido] — 2026-12-15 — Crons de backup de HA e ESPHome ignorados por falta de newline
 
 - `/etc/cron.d/backup-homeassistant` (04:23) e `/etc/cron.d/backup-esphome`

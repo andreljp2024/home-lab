@@ -461,7 +461,11 @@ Validar: o `mount` interno passa a mostrar o device atual e surgem `.mp4` novos.
 - Revisar `UDMA_CRC` e `Load_Cycle` periodicamente.
 - Logs internos (`.../var-log/lightnvr.log`, `go2rtc.log`) rotacionados por
   `/etc/logrotate.d/lightnvr` (diário, `size 20M`, mantém 7, `copytruncate`).
-  Verificado 2026-10-05: o `logrotate.service` roda diario às 00:20; como o
-  `size` **ignora** o intervalo, a rotação só ocorre quando o arquivo passa de
-  20 MB na execução (~12 MB/dia ⇒ a cada ~1,5–2 dias). teto ≈ 7 × 20 MB.
+  Verificado 2026-10-05: o `logrotate.service` roda diariamente às 00:20; como
+  o `size` **ignora** o intervalo, a rotação só ocorre na execução quando o
+  arquivo passa de 20 MB. Em 2026-12-15 o `log_level` foi reduzido de `2`
+  (INFO; ~100 MB/dia, ~97% `[INFO]`/`MP4Writer`) para `1` (WARN): o arquivo
+  caiu para ~4 MB/dia e o stdout de ~33 mil para ~0,8 mil linhas/h, mantendo
+  WARN/ERROR de gravação e `cam-17`. Backup do ini anterior em
+  `/root/lightnvr-log-level-20261215/`.
 - Backup: `/opt/scripts/backup-home-server.sh`.
