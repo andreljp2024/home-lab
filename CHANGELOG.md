@@ -1,3 +1,14 @@
+## [Corrigido] — 2026-12-15 — Redirect da raiz do alias pihole.homelab.local
+
+- `configs/traefik/dynamic/pihole-redirect.yml` redirecionava `/` → `/admin/`
+  apenas para `pihole.home.arpa`; o alias legado `pihole.homelab.local` (regra
+  `Host` no compose do Pi-hole) caía no 404 do webroot v6. Regra e `redirectRegex`
+  ampliadas para os dois hosts, com replacement canônico
+  `https://pihole.home.arpa/admin/`.
+- Validado após hot reload (sem erro no Traefik): ambos retornam 301 para
+  `/admin/`, `/admin/` segue 302 → `/admin/login`; `home`/`esphome` (arquivos
+  dinâmicos) 401 e `nvr` 200; 19/19 containers healthy.
+
 ## [Corrigido] — 2026-12-15 — cam-17: transporte UDP real elimina segmentos vazios
 
 - A `cam-17` falhava ~28% (8/29 segmentos de 48 B em 25 min). `protocol` estava
