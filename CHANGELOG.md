@@ -1,3 +1,7 @@
+## 2026-12-15 — Corrigido estado documental do SSH (A2)
+
+- `AGENTS.md` e `README-DOCUMENTATION.md` indicavam A2 concluído/resolvido, mas `PasswordAuthentication yes` segue ativo em LAN/VPN, `/home/andreljp/.ssh/authorized_keys` está vazio e `/root/.ssh/id_ed25519_admin` (privada) está no host. Corrigido para pendente, alinhado a `SECURITY.md`, `RESILIENCE.md` e ADR-020.
+
 ## 2026-12-15 — Retenção do restic por host entre mudanças de paths
 
 - `restic forget` passa a usar `--group-by host`: o agrupamento padrão (`host,paths`) criava um grupo novo a cada mudança histórica do conjunto de paths, então snapshots antigos nunca expiravam. Em produção isso acumulou 35 snapshots / 14 GB; com a correção a retenção 7d/4w/3m passou a valer para o host (11 snapshots / 7,3 GB, `restic check` OK).
