@@ -1,3 +1,15 @@
+## [Corrigido] — 2026-12-15 — Permissões dos segredos de MikroDash e DoorIA
+
+- `secrets/mikrodash/sevilla_user.txt`, `sevilla_pass.txt` e `RB-SFO-Enlace.txt`
+  estavam `664`; como são cópias de consulta no host (o container não os monta),
+  foram fechados para `600 root:root`.
+- `secrets/dooria/go2rtc.yaml` estava `644`; é montado em `dooria-go2rtc`
+  (uid/gid `65534`), então foi ajustado para `640 root:65534` — fecha leitura por
+  outros sem quebrar o container. Validado `test -r` como `65534`, health
+  `healthy`, `/health/ready` = ready e rotas `mikrodash`/`portaria` 200.
+- `secrets/mosquitto/healthcheck_pass.txt` permanece `640 root:1883` por ser
+  lido pelo Mosquitto (uid 1883).
+
 ## [Corrigido] — 2026-12-15 — Redirect da raiz do alias pihole.homelab.local
 
 - `configs/traefik/dynamic/pihole-redirect.yml` redirecionava `/` → `/admin/`
