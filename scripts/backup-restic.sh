@@ -173,7 +173,11 @@ fi
 LOG_MSG "backup concluido."
 
 # --- retencao ---------------------------------------------------------------
+# --group-by host: aplica a retencao ignorando mudancas historicas do conjunto
+# de paths (o default "host,paths" cria um grupo novo a cada mudanca e grupos
+# antigos nunca expiram).
 if ! restic forget \
+    --group-by host \
     --keep-daily "$RET_DAILY" --keep-weekly "$RET_WEEKLY" --keep-monthly "$RET_MONTHLY" \
     --prune >>"$LOG" 2>&1; then
   ERRO "restic forget/prune falhou (ver $LOG)."

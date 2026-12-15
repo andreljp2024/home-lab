@@ -1,3 +1,20 @@
+## [Corrigido] — 2026-12-15 — Retenção do restic efetiva entre mudanças de paths
+
+- `restic forget` usava o agrupamento padrão (`host,paths`); cada mudança
+  histórica do conjunto de paths (novos diretórios de backup) criava um grupo
+  novo que nunca expirava: **35 snapshots / 14 GB**. Adicionado `--group-by host`
+  em `scripts/backup-restic.sh` para a retenção 7d/4w/3m valer para todo o host.
+- Um lock obsoleto (criado 2026-12-14 21:04 por um `restic` interrompido por
+  SIGPIPE em comando de diagnóstico) fez o `backup-restic.service` de
+  2026-12-15 05:42 falhar após o snapshot: prune não rodou, marcador não
+  atualizou e o health-check acusou "restic há 28h" + 1 unidade failed. Lock
+  removido com `restic unlock` e serviço reexecutado: retenção aplicada,
+  `restic check` OK, marcador atualizado.
+- Pós-correção: **35 → 11 snapshots**, repo **14 GB → 7,3 GB** (prune removeu 405
+  arquivos / 5,87 GiB), integridade OK, 19/19 containers healthy, failed units 0.
+  Lição: não fechar o pipe de comandos `restic` antes do fim (ex. `grep -mN` ou
+  `python3 - <<heredoc`) para não deixar lock.
+
 ## [Atenção] — 2026-12-14 — HD do NVR com falha de leitura no self-test longo
 
 - Resultado do self-test **Extended offline** (agendado em 2026-12-13):
