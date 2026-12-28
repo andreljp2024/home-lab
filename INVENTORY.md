@@ -35,7 +35,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 
 | Item | Valor |
 |------|-------|
-| Engine | 29.9.3 |
+| Engine | 29.10.2 |
 | Compose | v5.7.1 |
 | Buildx | v0.39.0 |
 | containerd | 2.4.2 |

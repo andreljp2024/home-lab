@@ -1190,3 +1190,20 @@ Descartada · Adiada.
 - Permanece pendente, antes de revogar `PermitRootLogin yes`: separar/rotacionar
   as senhas de `root` e `andreljp` (hoje compartilhadas) e confirmar com o
   administrador a janela de desativação da senha de root.
+
+### Encerramento da exceção (2026-12-28, mesmo dia)
+- Confirmado via `grep -rlF '<credencial-redigida>'` que **nenhum** arquivo/script/automação
+  dependia da senha compartilhada.
+- Chave Ed25519 instalada em `/root/.ssh/authorized_keys` (2 chaves, 600) e em
+  `/home/andreljp/.ssh/authorized_keys` (1 chave, 600); a chave privada foi
+  gerada fora do host e **não** reside no `homelab`.
+- Senhas de `root` e `andreljp` rotacionadas e separadas via `chpasswd`;
+  `chage -M 90 -W 14` aplicado a ambas (expiração em 2027-03-28).
+- `PermitRootLogin` revertido para `prohibit-password` com `sshd -t` e
+  `systemctl reload ssh`; `sshd -T` → `permitrootlogin without-password`.
+- Validação pós-mudança: root por chave → `uid=0`; root por senha →
+  `Permission denied`; `andreljp` por chave → `uid=1000`;
+  `andreljp` + `su -` com a nova senha de root → `uid=0`.
+- **Resultado:** login SSH direto como root permanece disponível (por chave),
+  sem credencial compartilhada e sem senha de root na rede. Critérios de
+  revogação da ADR-037 integralmente satisfeitos.

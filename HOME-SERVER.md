@@ -462,7 +462,7 @@ UUID do HDD: `204f585b-3f1d-4a77-b7fc-796ca8b1792c` (montado por UUID,
 
 ## 16. Docker
 
-- Engine 29.9.3; Compose v5.7.1; Buildx v0.39.0; containerd 2.4.2.
+- Engine 29.10.2; Compose v5.8.1; Buildx v0.39.1; containerd 2.4.3.
 - Docker Root Dir: `/var/lib/docker`; storage driver `overlay2`; cgroup v2;
   logging driver `json-file` (rotação 10m × 3 via `daemon.json`).
 - Redes: `proxy` (`172.18.0.0/16`), `automation` (`172.19.0.0/16`) +
