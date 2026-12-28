@@ -1181,3 +1181,12 @@ Descartada · Adiada.
   Até lá, tratar a credencial compartilhada como segredo de máximo risco.
 - **Alternativas rejeitadas:** `AllowUsers root` sem senha (bloqueia o acesso
   solicitado); abrir porta alternativa (aumenta superfície sem benefício).
+
+### Atualização 2026-12-28 (progresso da revogação)
+- Chave Ed25519 provisionada para `andreljp` em `/home/andreljp/.ssh/authorized_keys`
+  (600, 700 no diretório), gerada localmente fora do host; login por chave
+  validado com `BatchMode=yes` (`KEY_AUTH_OK`). Chave privada **não** reside no
+  `homelab`.
+- Permanece pendente, antes de revogar `PermitRootLogin yes`: separar/rotacionar
+  as senhas de `root` e `andreljp` (hoje compartilhadas) e confirmar com o
+  administrador a janela de desativação da senha de root.
