@@ -65,7 +65,7 @@ atualizado ao criar/remover documentos.
 | `stacks/management/mikrodash/README.md` | MikroDash — gestão de RouterOS 7, segurança, DNS, backup e rollback (ADR-031) |
 | `stacks/management/nasnet-panel/README.md` | Nasnet Panel — consulta RouterOS 7 read-only, proxies TLS, segurança e rollback (ADR-032) |
 | `stacks/management/mikrodash/ROUTEROS-FIRST-RB.md` | MikroDash — passo a passo do primeiro RB (cadastro, RBAC, snapshot, observação de 24 h) |
-| `stacks/dooria/README.md` | DoorIA — porteiro/interfone IP (SIP/Asterisk, go2rtc; homologação) |
+| `stacks/dooria/README.md` | DoorIA — porteiro/interfone IP (SIP/Asterisk, go2rtc; produção web com hardware simulado) |
 | `stacks/dooria/GO-LIVE.md` | DoorIA — runbook de go-live (SIP do XPE, `CONDO_*`, produção, aceitação) |
 | `stacks/dooria/FIELD-CHECKLIST.md` | DoorIA — roteiro de validação em campo (totem XPE, áudio, DTMF) |
 | `stacks/dooria/scripts/` | DoorIA — `smoke-test.sh` (17 checagens), `preflight.sh` (prontidão de go-live), `db-snapshot.sh` (pg_dump -Fc), `restore-test.sh` (restaura o dump num Postgres descartável) e `regen-patches.sh` (regenera os patches locais) |

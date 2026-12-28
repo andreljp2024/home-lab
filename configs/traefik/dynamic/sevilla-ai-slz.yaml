@@ -4,9 +4,12 @@
 #   definido no traefik.yml). A validacao usa a porta 443, ja exposta via
 #   RB-SFO *17 -> 192.168.18.254. O certificado fica em acme.json (600),
 #   fora deste arquivo. NAO registrar certFile/keyFile fixos aqui.
-# - Backend: dooria-app:3000 na rede proxy. Reusa os middlewares oficiais
-#   definidos no tls.yml (secure-headers/default-headers). NAO redefinir
-#   middlewares aqui.
+# - Backend: reusa o servico `dooria@docker`, que resolve o container na rede
+#   `proxy` (172.18.0.13). Nao usar URL `http://dooria-app:3000` aqui: o DNS
+#   pode escolher a rede dooria-net e o SNAT faz o app ver 172.18.0.1 em vez
+#   do Traefik (172.18.0.10), quebrando a cadeia confiavel de X-Forwarded-For.
+# - Reusa os middlewares oficiais definidos no tls.yml (secure-headers/
+#   default-headers). NAO redefinir middlewares aqui.
 # - Uma unica regra Host() cobre raiz, assets, favicon e API.
 
 http:
@@ -14,14 +17,8 @@ http:
     to-dooria-sevilla:
       rule: "Host(`sevilla.ai.slz.br`)"
       entryPoints: [websecure]
-      service: dooria-sevilla
+      service: dooria@docker
       priority: 100
       tls:
         certResolver: letsencrypt
       middlewares: [secure-headers@file, default-headers@file]
-
-  services:
-    dooria-sevilla:
-      loadBalancer:
-        servers:
-          - url: "http://dooria-app:3000"

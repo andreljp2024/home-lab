@@ -47,7 +47,7 @@ Debian 13 (homelab, 192.168.18.254)
        ├── Nasnet Panel   consulta RouterOS 7 read-only (nasnet.home.arpa)
        ├── Cloudreve      armazenamento em nuvem pessoal (drive.home.arpa)
        ├── painel-traefik UI de status do Traefik (nginx)
-       └── DoorIA (homologação) — porteiro/interfone IP (4 containers:
+       └── DoorIA (produção web; hardware simulado) — porteiro/interfone IP (4 containers:
                     dooria-postgres, dooria-app, dooria-asterisk, dooria-go2rtc)
 ```
 
@@ -63,8 +63,9 @@ dos bancos (LightNVR, MikroDash, DoorIA, Cloudreve) estão ativos; o destino
 **off-site continua bloqueado (A1)** por falta de credenciais/destino reais. A
 gestão de RouterOS 7 roda em dois painéis (MikroDash e Nasnet Panel,
 ADR-031/032), o **Cloudreve** (`drive.home.arpa`, ADR-033) foi implantado em
-2026-12-08 com SQLite e backup consistente, e o **DoorIA** segue em homologação
-(SIP do XPE pendente para go-live). O reboot para o kernel `6.12.121` foi
+2026-12-08 com SQLite e backup consistente, e o **DoorIA** opera em **produção
+web** (`NODE_ENV=production`/`DEPLOY_TARGET=production`) com hardware simulado;
+SIP/relés do XPE seguem pendentes para o go-live físico. O reboot para o kernel `6.12.121` foi
 **concluído** (kernel em uso: `6.12.121`).
 
 ## Próximos objetivos

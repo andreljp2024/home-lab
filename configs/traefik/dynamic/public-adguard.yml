@@ -1,0 +1,23 @@
+# Acesso ao AdGuard Home por subcaminho no mesmo hostname do Homepage.
+#
+# O frontend do AdGuard Home usa URLs relativas para assets e API
+# (control/...), mas a raiz responde 302 para /login.html absoluto e alguns
+# links usam caminhos na raiz. O nginx do painel-traefik (porta interna 8081)
+# remove o prefixo /adguard e reescreve Location/links para o subcaminho.
+# Todas as rotas passam por homepage-auth@file e ficam restritas à porta LAN
+# 8082 / túnel Cloudflare; não abrem portas novas.
+
+http:
+  routers:
+    adguard-path-public:
+      rule: 'Host(`192.168.18.254`) && (Path(`/adguard`) || PathPrefix(`/adguard/`))'
+      entryPoints: [homelan]
+      service: adguard-path-svc@file
+      priority: 320
+      middlewares: [lan-plain-headers@file, homepage-auth@file]
+
+  services:
+    adguard-path-svc:
+      loadBalancer:
+        servers:
+          - url: "http://painel-traefik:8081"

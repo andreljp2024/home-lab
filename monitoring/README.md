@@ -178,7 +178,7 @@ Reutiliza a Etapa 18: o `health-check.sh` passa a emitir condicoes estruturadas
 | `swap_usage` | WARN | >= 25% | 15 min | local |
 | `disk_root_usage` | WARN/CRIT | >= 80% / >= 90% | 15 min | local |
 | `disk_root_inodes` | WARN/CRIT | >= 80% / >= 90% | 15 min | local |
-| `nvr_mount` | **CRIT** | HD NVR nao montado | 15 min | local |
+| `nvr_mount` | WARN/**CRIT** | HD ausente em monitor-only confirmado / sem monitor-only | 15 min | local |
 | `nvr_uuid` | WARN | UUID ausente | 15 min | local |
 | `nvr_fstype` | WARN | != ext4 | 15 min | local |
 | `nvr_write` | **CRIT** | sem escrita | 15 min | local |
@@ -204,18 +204,27 @@ Reutiliza a Etapa 18: o `health-check.sh` passa a emitir condicoes estruturadas
 | `system_reboot` | WARNING | novo boot_id | 15 min | local |
 
 O alerta **mais importante** e o `nvr_mount`: usa `mountpoint` (nao `test -d`), pois
-o diretorio existe no SSD mesmo com o HD desmontado — nesse caso o LightNVR gravaria
-no SSD. Nada e automaticamente desmontado/formatado/apagado.
+o diretorio existe no SSD mesmo com o HD desmontado. Com o estado monitor-only
+confirmado (`record=0` em todos os streams + arquivo de estado do guard), o
+alerta fica **WARN**; sem essa confirmacao, fica **CRIT** (risco de gravacao no
+SSD). Nada e automaticamente desmontado/formatado/apagado.
 
 ## Guard de armazenamento (Etapa 23, §7)
 
-O `nvr_mount` detecta, mas nao impede a gravacao no SSD. O guard **age**: a cada
-2 min (e 2 min apos o boot), `lightnvr-storage-guard.sh` verifica que o HD esta
-realmente montado (`mountpoint` + UUID). Se nao estiver, **para o container
-`lightnvr`** para evitar encher o SSD. Quando o HD volta, o guard reinicia o
-container que ele mesmo parou (via marcador `lightnvr-guard.stopped`), sem
-interferir em paradas manuais. Registro em
+O guard **age** a cada 2 min (e 2 min apos o boot): `lightnvr-storage-guard.sh`
+verifica que o HD esta realmente montado (`mountpoint` + UUID). Se nao estiver,
+corrige o ownership do mountpoint no SSD para `10001:10001`, salva as flags
+`record` em `/opt/docker/data/monitoring/lightnvr-record-state.txt`, zera
+`record` no banco (modo monitor-only, sem gravar no SSD) e mantem o container
+`lightnvr` rodando para live view/API. Quando o HD volta, restaura as flags e
+reinicia o container. O antigo marcador `lightnvr-guard.stopped` (parada de
+emergencia) e removido automaticamente se existir. Registro em
 `/opt/docker/data/monitoring/logs/lightnvr-guard.log`.
+
+Os scripts `postboot-validate.sh` e `audit-pos-reboot.sh` reconhecem o modo
+monitor-only confirmado (`record=0` + arquivo de estado): nao falham por o HD
+estar ausente e ignoram a checagem de frescor de gravacao; sem essa confirmacao,
+continuam acusando falha de armazenamento.
 
 **Bind obsoleto (2026-10-14):** o guard tambem cobre o caso em que o HD esta
 montado no *host*, mas o **namespace de mount do container** ficou preso a um

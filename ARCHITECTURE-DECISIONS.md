@@ -591,6 +591,11 @@ Descartada · Adiada.
 
 ## ADR-027 — DoorIA (porteiro/interfone) isolado, em bridge e em homologação
 
+> **Estado em 2026-12-26:** o runtime está em produção web
+> (`NODE_ENV=production`, `DEPLOY_TARGET=production`,
+> `HARDWARE_MODE=simulated`), com painel público via ADR-034 e
+> SIP/RTP/WSS/go2rtc LAN-only; o go-live físico permanece pendente.
+
 - Contexto: o **interfone Intelbras XPE-3115-IP** (§10 de `HOME-SERVER.md`)
   precisa ser operado como **porteiro SIP** (chamada ao totem, campainha,
   DTMF de abertura). O upstream `sevillacond/DoorIA` (Node/Express + React +
@@ -640,6 +645,10 @@ Descartada · Adiada.
   `/opt/reports/dooria-0{1,2}-*.md`.
 
 ## ADR-028 — Exposição e firewall do DoorIA em produção (LAN-only, sem WAN)
+
+> **Estado em 2026-12-26:** o painel web é exceção pública via Traefik/443
+> (`https://sevilla.ai.slz.br`, ADR-034); SIP/RTP/WSS/go2rtc continuam
+> LAN-only conforme esta decisão.
 
 - Contexto: ao promover o DoorIA (ADR-027) de homologação para produção
   (`NODE_ENV=production`, `HARDWARE_MODE=real`) é preciso definir a
@@ -1018,6 +1027,11 @@ Descartada · Adiada.
   remover `certificatesResolvers` e o `certResolver` do router, restaurando o
   cert autoassinado (backup em `/root/traefik-acme-20261210-003616/`).
 
+- **Nota (2026-12-23):** o ADR-036 autorizou o Cloudflare Tunnel
+  exclusivamente para `home.ai.slz.br` (Homepage/LightNVR/AdGuard); a exposição
+  direta do DoorIA em `sevilla.ai.slz.br` e o escopo SIP/RTP/WebRTC deste ADR
+  permanecem inalterados.
+
 ## ADR-035 — Migração do Pi-hole para o AdGuard Home
 
 - **Contexto (2026-12-15):** o Pi-hole v6 (Core 6.5/Web 6.6.1/FTL 6.8)
@@ -1045,6 +1059,97 @@ Descartada · Adiada.
   `configs/traefik/dynamic/pihole-redirect.yml` a partir de
   `/root/pihole-adguard-migration-20261215/` e subir `stacks/pihole`.
 
+## ADR-036 — Acesso remoto autenticado via Cloudflare Tunnel (`home.ai.slz.br`)
+
+- **Contexto (2026-12-23):** o proprietário requisitou acessar o dashboard e
+  sistemas selecionados do homelab fora da LAN por
+  `https://home.ai.slz.br/`, incluindo LightNVR e AdGuard Home em subcaminho.
+  O ADR-028/ADR-034 e a regra de ouro original só admitiam WAN para o web do
+  DoorIA via `.70`; o ADR-034 rejeitava tunnel Cloudflare naquele escopo. O
+  tunnel foi implantado como autorização explícita posterior do proprietário e
+  precisava deste ADR para não contradizer a política documentada.
+- **Decisão (2026-12-23):** autorizar **exclusivamente** o Cloudflare Tunnel
+  de saída para `home.ai.slz.br`:
+  1. `cloudflared` **2026.12.2** (`/usr/bin/cloudflared`), unidade
+     `cloudflared.service` enabled/active com
+     `--no-autoupdate tunnel run --token-file /etc/cloudflared/token`; token
+     `0600 root:root`.
+  2. Public Hostname remoto `home.ai.slz.br` →
+     `http://localhost:8082`, com
+     `originRequest.httpHostHeader: 192.168.18.254`; WARP routing desabilitado.
+     A configuração do túnel é remota (painel Cloudflare); não há sessão/API
+     Cloudflare local para criar outros hostnames.
+  3. Entrypoint Traefik `homelan:8082`; somente rotas atrás de
+     `homepage-auth@file` (Homepage `/`, LightNVR `/nvr/`, AdGuard
+     `/adguard/`). O Homepage é o gateway; NVR e AdGuard usam strip/reescrita
+     de prefixo sem publicar novas portas. O Nginx do `painel-traefik` remove
+     o header `Authorization` do Homepage antes do AdGuard, que mantém login
+     próprio por cookie de sessão. Para o WebSocket público do NVR
+     (`/go2rtc/api/ws`), cujo `Origin` público precisa casar com o `Host`, o
+     nginx interno `:8082` restaura `Host: home.ai.slz.br`, mantém o cookie
+     `session` e também remove o `Authorization` do Homepage.
+  4. Nenhuma porta publicada, regra `DOCKER-USER`, NAT/port-forward ou rota do
+     host foi adicionada; o túnel é outbound. `sevilla.ai.slz.br` continua no
+     caminho direto `.70` do ADR-034, sem alteração; `nvr.ai.slz.br` não é
+     usado (aponta para o NOC).
+  5. Permanecem **LAN-only**: SIP/RTP/WebRTC e fechaduras do DoorIA;
+     administração de Traefik, MikroDash, Nasnet, Home Assistant, ESPHome,
+     Cloudreve e demais serviços. Qualquer novo hostname público exige novo
+     ADR e autenticação na borda (no mínimo `homepage-auth@file`).
+- **Alternativas:** (a) VPN ZeroTier já suportada — atende ao acesso técnico,
+  mas não entrega a URL HTTPS pública solicitada; (b) DNAT/direto na 443 como
+  o DoorIA — exigiria nova regra no firewall/roteador e ampliaria a superfície,
+  evitado; (c) VPN no dispositivo/navegador — mesma limitação de UX.
+  **Escolhido:** Cloudflare Tunnel de saída com autenticação na borda.
+- **Consequências/riscos:** a Cloudflare termina TLS e atua como intermediária
+  confiável; credenciais BasicAuth do Homepage e tráfego administrativo passam
+  pelo edge. Não há Cloudflare Access/2FA nesta rodada; a proteção é o BasicAuth
+  do Homepage somado aos logins próprios de AdGuard/NVR. O header
+  `Authorization` do Homepage não é repassado ao AdGuard nem ao handshake
+  WebSocket do NVR; AdGuard e NVR usam cookie de sessão próprio. O token do
+  túnel permite alterar hostnames/configuração e deve permanecer `0600`;
+  rotação exige atualizar `/etc/cloudflared/token` e reiniciar o serviço. O
+  túnel não dá acesso à LAN além do entrypoint `homelan` e das rotas
+  autenticadas.
+- **Validação (2026-12-23):** `cloudflared` active/enabled, versão 2026.12.2,
+  token `0600`; `https://home.ai.slz.br/` sem auth `401` e com auth `200`;
+  NVR `/nvr/` e AdGuard `/adguard/` atrás de `homepage-auth@file`;
+  `/adguard` → `308 /adguard/` e `/adguard/` sem sessão AdGuard →
+  `302 /adguard/login.html`; containers healthy. **Atualização
+  (2026-12-24):** o Nginx passou a remover o header `Authorization` herdado do
+  Homepage antes do AdGuard (o envio da credencial errada ao AdGuard causava
+  falhas e rate-limit); a senha `admin` foi rotacionada com segredo `0600`.
+  Validados: login público `200`, `/adguard/` e `/adguard/control/status` com
+  cookie `200`, sem cookie `401`, e BasicAuth direta na LAN `200`. Também em
+  2026-12-24 a senha administrativa do LightNVR foi rotacionada no DB,
+  sincronizada com o segredo e o seed do INI; o WebSocket público passou a
+  retornar `101` e entregar MSE real (`avc1.4D0029`, frames binários) com o
+  nginx interno `:8082`; sem auth/sessão `401`, chave/versão inválida `400` e
+  `Origin` cruzado `403`. Sessões de teste foram revogadas; permaneceu apenas
+  a sessão pré-existente. Também em 2026-12-24: `public-http-to-https`
+  (`public-https-redirect.yml`) passou a redirecionar `CF-Visitor` HTTP para
+  `https://home.ai.slz.br/...` com `308`, preservando path/query, e
+  `lan-plain-headers` envia HSTS de 1 ano nas respostas HTTPS públicas, sem
+  afetar a LAN direta; validados `/` e `/nvr/?x=1&y=2` com `Location` correta,
+  LAN direta `200` sem redirect e HSTS em `/`, `/nvr/` e `/adguard/`.
+  Ainda em 2026-12-24, `nvr-locales-public` foi ampliada para
+  `^/locales/[^/]+\.(json|png)$` após os 18 PNGs de bandeiras do login
+  (`/locales/<idioma>.png`) retornarem `404`; todos passaram a `200 image/png`,
+  sem auth `401`, mantendo JSON e LAN direta. Para impedir a injeção do beacon
+  Cloudflare Web Analytics em HTML público sem API/token Cloudflare, as rotas
+  HTML de Homepage/NVR e o Nginx do AdGuard enviam
+  `Cache-Control: private, no-store, no-transform`; assets preservam cache.
+  Validado em Chromium headless: login NVR completo, zero requisições ao beacon
+  e somente sessão `id=28` após logout.
+- **Rollback:** `systemctl disable --now cloudflared`; remover
+  `/etc/cloudflared/token`, `/etc/systemd/system/cloudflared.service` e
+  `/usr/bin/cloudflared`; apagar o Public Hostname `home.ai.slz.br` no painel
+  Cloudflare; opcionalmente remover as rotas públicas NVR/AdGuard e os links
+  públicos do Homepage. Para reverter só o redirecionamento HTTPS/HSTS, remover
+  `configs/traefik/dynamic/public-https-redirect.yml` e restaurar `homelan.yml`
+  do backup `/root/backups/home-https-redirect-20261224-004657`. Nenhum
+  firewall/porta do host precisa ser revertido.
+
 ## Pendências estruturais herdadas
 
 - **A1** — backup off-site ausente (3-2-1 incompleto).
@@ -1053,3 +1158,26 @@ Descartada · Adiada.
 - **M1** — RESOLVIDO: dashboard do Traefik com BasicAuth (`traefik-auth`).
 - **M2/cap_drop** — RESOLVIDOS: imagens do AdGuard Home/LightNVR por digest e
   `cap_drop: ALL` em todos os containers (2026-10-03).
+
+## ADR-037 — Exceção temporária: `PermitRootLogin yes` (2026-12-28)
+- **Contexto:** acesso administrativo via `andreljp` + `su -` exigia duas
+  etapas; foi solicitado acesso SSH direto como `root` por senha ao host
+  `homelab` (`192.168.18.254`). A Auditoria 2026-12-28 (F-01) registrou que
+  a senha é compartilhada entre `root`, `andreljp` e `su`, e que
+  `/home/andreljp/.ssh/authorized_keys` está vazio.
+- **Decisão:** alterar `/etc/ssh/sshd_config.d/99-hardening.conf` de
+  `PermitRootLogin no` para `PermitRootLogin yes`, mantendo
+  `PasswordAuthentication yes`, `MaxAuthTries 4`, `LoginGraceTime 30` e
+  `fail2ban` `sshd`. Backup do arquivo anterior preservado em
+  `/root/backups/auditoria-20261228-*/sshd/`; validado com `sshd -t`,
+  `systemctl reload ssh` e login root direto.
+- **Consequências:** revoga a intenção documentada na Etapa 16 e eleva a
+  exposição de root na LAN/ZeroTier; o comentário do próprio arquivo e o
+  `docs/network/current-network.md` passam a declarar a exceção.
+- **Critério de revogação (obrigatório):** (1) provisionar chave Ed25519 em
+  `/home/andreljp/.ssh/authorized_keys` e validar login sem senha;
+  (2) separar/rotacionar as senhas de `root` e `andreljp`; (3) voltar
+  `PermitRootLogin prohibit-password` e, depois, `PasswordAuthentication no`.
+  Até lá, tratar a credencial compartilhada como segredo de máximo risco.
+- **Alternativas rejeitadas:** `AllowUsers root` sem senha (bloqueia o acesso
+  solicitado); abrir porta alternativa (aumenta superfície sem benefício).

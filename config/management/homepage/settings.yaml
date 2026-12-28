@@ -27,7 +27,7 @@ layout:
   - Armazenamento & Mídia:
       style: row
       columns: 2
-      icon: mdi-hard-disk
+      icon: mdi-harddisk
   - Automação Residencial:
       style: row
       columns: 2

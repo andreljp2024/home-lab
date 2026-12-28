@@ -18,7 +18,7 @@ NÃO IMPLEMENTADO.
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | ATIVO/TESTADO | rede `automation` | Broker MQTT |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | ATIVO (sem dispositivo) | `esphome.home.arpa` | Device builder |
 | LightNVR | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2) | ATIVO/TESTADO | `nvr.home.arpa` | CFTV/gravação |
-| DoorIA | `dooria-app:homolog` + Asterisk/go2rtc/Postgres | ATIVO (HOMOLOGAÇÃO) | `portaria.home.arpa` | Porteiro/interfone IP |
+| DoorIA | `dooria-app:homolog` + Asterisk/go2rtc/Postgres | ATIVO (produção web; hardware simulado) | `portaria.home.arpa`, `sevilla.ai.slz.br` | Porteiro/interfone IP |
 | ZeroTier | `zerotier-one` 1.16.2 (apt) | ATIVO/TESTADO | `10.87.66.73` (`vpn_vps_enlace`) | VPN overlay (ADR-030) |
 | WireGuard/Tailscale | — | NÃO IMPLEMENTADO | — | VPN alternativas |
 | Zigbee2MQTT/Z-Wave/Matter | — | NÃO IMPLEMENTADO | — | Rádio/automação |
@@ -51,7 +51,7 @@ Portainer, Cockpit (Etapa 16 §30).
   **Monitoramento** (Uptime Kuma, MikroDash, Nasnet Panel e widget `resources`),
   **Infraestrutura** (Home Server, Traefik, AdGuard Home), **Automação** (Home
   Assistant, ESPHome), **Câmeras** (LightNVR) e **Portaria** (DoorIA; widget
-  `customapi` em `http://dooria-app:3000/api/v1/health` — homologação);
+  `customapi` em `http://dooria-app:3000/api/v1/health` — produção web);
   widgets `resources`
   (CPU/RAM/uptime/disco do host lidos de `/proc`) e `datetime`. Status dos
   containers vem da integração Docker; widget Kuma
@@ -116,7 +116,7 @@ Portainer, Cockpit (Etapa 16 §30).
   pela aplicação; mitigado com `:ro`, `cap_drop: ALL`, LAN + BasicAuth.
 - Verificação: `401` sem credencial e `200` com credencial;
   `/api/docker/statuses?server=homelab` (status dos containers em execução —
-  19 com o stack DoorIA em homologação, o MikroDash, o Nasnet Panel e o Cloudreve).
+  19 com o stack DoorIA em produção web, o MikroDash, o Nasnet Panel e o Cloudreve).
 
 ## Uptime Kuma
 
@@ -321,17 +321,19 @@ Portainer, Cockpit (Etapa 16 §30).
   conhecido (sem VA-API no Ironlake). Detalhes em ADR-029,
   `stacks/lightnvr/README.md` e `CHANGELOG.md`.
 
-## DoorIA (porteiro/interfone) — HOMOLOGAÇÃO
+## DoorIA (porteiro/interfone) — PRODUÇÃO WEB (hardware simulado)
 
 - Função: porteiro eletrônico IP que opera o **interfone Intelbras
   XPE-3115-IP** (ver §10 de `HOME-SERVER.md`) com política de acesso, painel
   web e roteamento de chamadas SIP. Reúne 4 containers: `dooria-postgres`
   (Drizzle/PostgreSQL 16), `dooria-app` (Node/Express + React), `dooria-asterisk`
   (SIP/PJSIP) e `dooria-go2rtc` (vídeo/WebRTC).
-- Status: **ATIVO/CONFIGURADO, TESTADO (software)** — stack em homologação
-  (`NODE_ENV=development`, `HARDWARE_MODE=simulated`). Issues de 2026-10-09.
-- Acesso: painel **só via Traefik** em `https://portaria.home.arpa` (TLS
-  interno); app sem `ports`, sem `network_mode: host`.
+- Status: **ATIVO/CONFIGURADO, TESTADO (software)** — perfil produção web
+  (`NODE_ENV=production`, `DEPLOY_TARGET=production`,
+  `HARDWARE_MODE=simulated`) desde 2026-12-26; go-live físico pendente. Issues de 2026-10-09.
+- Acesso: painel público em `https://sevilla.ai.slz.br` e na LAN em
+  `https://portaria.home.arpa` / `http://192.168.18.254:8083`; app sem `ports`,
+  sem `network_mode: host`; SIP/RTP/WSS/go2rtc seguem LAN-only.
 - Dependências: `dooria-net` interna; `proxy` (Traefik) só para o app. Não é
   dependência de nenhum outro serviço.
 - Config: `stacks/dooria/` (`docker-compose.yml`, `config/asterisk/*`,

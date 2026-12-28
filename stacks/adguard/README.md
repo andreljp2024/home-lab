@@ -20,7 +20,18 @@ mesmo `192.168.18.254:53` (tcp+udp). O RouterOS/DHCP não foi alterado.
 - Aliases legados: `pihole.home.arpa` / `pihole.homelab.local` apontam para o
   AdGuard (sem redirect para `/admin/`).
 - Usuário `admin`; senha em `/opt/docker/secrets/adguard/admin_pass.txt`
-  (600). A API fica em `/control/*` e usa a mesma BasicAuth.
+  (`600`; hash `bcrypt` no `AdGuardHome.yaml`; última rotação em 2026-12-26,
+  backup em `/root/backups/password-reset-20261226-134020`). No acesso direto pela LAN,
+  `POST /control/login` cria sessão por cookie e `/control/*` também aceita o
+  BasicAuth do AdGuard.
+- No caminho público `https://home.ai.slz.br/adguard/`, a borda exige o
+  BasicAuth do Homepage e o Nginx remove esse header `Authorization` antes do
+  AdGuard; o AdGuard então exige seu próprio login em `/adguard/login.html` e
+  usa cookie de sessão. Nunca repassar a credencial do Homepage ao AdGuard
+  (isso conta falhas de auth e bloqueia o login).
+- Rotação da senha: parar `adguard`, gerar novo hash `bcrypt`, atualizar o
+  YAML e regravar o segredo como `600`, depois iniciar; validar login público
+  e BasicAuth direta. Backup/validação no `CHANGELOG.md` (2026-12-24).
 - O host resolve esses nomes por `/etc/hosts`; clientes da LAN usam o próprio
   AdGuard em `192.168.18.254`.
 

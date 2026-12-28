@@ -3,7 +3,7 @@
 Guia operacional para agentes (opencode ou outro) que trabalham neste
 repositório. Raiz do projeto: **`/opt/docker`**. O sistema é um Home Server
 `homelab` (Debian 13, host físico único) que roda **19 containers Docker**
-(15 base + 4 do stack **DoorIA** em homologação, `stacks/dooria/`).
+(15 base + 4 do stack **DoorIA** em produção web com hardware simulado, `stacks/dooria/`).
 O **MikroDash** (`stacks/management/mikrodash/`) é o serviço de gestão de
 RouterOS 7, implantado em 2026-11-13; três RBs gerenciados (leitura e escrita
 de configuração; `RB-Sevila` ativo, `RB-Anjo` e `RB-SFO-Enlace` secundários)
@@ -21,8 +21,10 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 - **NÃO** instalar: Grafana, Prometheus, Zabbix, Loki, Elasticsearch/OpenSearch,
   Portainer, Cockpit, Node-RED, Frigate, ZoneMinder, Shinobi; nem Zigbee2MQTT,
   Z-Wave, Matter, OpenThread. Sem VLAN. Exposição à WAN proibida, **exceto**
-  o web do DoorIA em `sevilla.ai.slz.br` via `.70` (ADR-034); SIP/RTP/WebRTC
-  seguem LAN-only.
+  o web do DoorIA em `sevilla.ai.slz.br` via `.70` (ADR-034) e o Cloudflare
+  Tunnel de saída para `home.ai.slz.br` (Homepage/LightNVR/AdGuard atrás de
+  `homepage-auth@file`, ADR-036); SIP/RTP/WebRTC, fechaduras e administração
+  sensível seguem LAN-only.
 - **NÃO** usar tag `latest` cega nem autoupdate. AdGuard Home, LightNVR, Traefik
   e MikroDash são fixados por **digest**; trocar um digest é decisão consciente
   e registrada.
@@ -60,8 +62,10 @@ Antes de agir: leia o doc do serviço/etapa relevante (`README-DOCUMENTATION.md`
 - O stack **DoorIA** (`stacks/dooria/`) foi criado na branch
   **`feat/dooria-integration`** (não em `main`) em 2026-10-09; o build context
   é o clone pinado `/opt/dooria` (fora do repositório) e os segredos ficam em
-  `secrets/dooria/app.env` (600). Perfil **homologação** — não ligar
-  `NODE_ENV=production` sem `CONDO_*` reais. Testar com
+  `secrets/dooria/app.env` (600). Perfil **produção web** desde 2026-12-26
+  (`NODE_ENV=production`, `DEPLOY_TARGET=production`, `HARDWARE_MODE=simulated`);
+  painel público em `https://sevilla.ai.slz.br` (ADR-034), SIP/RTP/WSS/go2rtc
+  LAN-only. Não reverter para development com o painel exposto na WAN. Testar com
   `docker exec dooria-app wget -qO- http://127.0.0.1:3000/api/v1/health/ready`.
 
 ## Fluxo seguro de mudança
@@ -166,14 +170,17 @@ zerotier-cli info; zerotier-cli listnetworks   # VPN overlay (ADR-030)
   destino autorizado.
 - **A2** SSH por chave pública (hoje só senha).
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
-- **A3** acesso remoto externo (WAN) — **parcialmente autorizado**: o web do
-  DoorIA em `sevilla.ai.slz.br` via `200.80.127.70` foi liberado pelo
+- **A3** acesso remoto externo (WAN) — **parcialmente autorizado**: (1) o web
+  do DoorIA em `sevilla.ai.slz.br` via `200.80.127.70` foi liberado pelo
   **ADR-034** (RB-SFO `*17` → `192.168.18.254:443` + firewall só
-  `10.0.18.1→tcp/443`). O restante segue **LAN-only**: SIP/RTP/WebRTC,
-  fechaduras, CFTV e demais UIs **não** vão para a WAN (ADR-028 mantido nesses
-  pontos). Tunnel Cloudflare para `home.ai.slz.br` continua **rejeitado** por
-  risco crítico de segurança física. Caminho suportado para o resto: **VPN
-  (Etapa 08)**. Documentado em `CHANGELOG.md` (2026-10-27 e 2026-12-10).
+  `10.0.18.1→tcp/443`); (2) o **ADR-036** autoriza o Cloudflare Tunnel de
+  saída para `home.ai.slz.br` (Homepage/LightNVR/AdGuard, entrypoint `homelan`
+  com `httpHostHeader: 192.168.18.254`, tudo atrás de `homepage-auth@file`),
+  sem porta publicada ou regra extra de firewall. O restante segue
+  **LAN-only**: SIP/RTP/WebRTC, fechaduras, administração de Traefik/MikroDash/
+  Nasnet/HA/ESPHome/Cloudreve e demais UIs **não** vão para a WAN (ADR-028
+  mantido nesses pontos). Caminho suportado para o resto: **VPN (Etapa 08)**.
+  Documentado em `CHANGELOG.md` (2026-10-27, 2026-12-10 e 2026-12-23).
 - **Nasnet Panel — implantado (2026-11-17, ADR-032):** stack
   `stacks/management/nasnet-panel/`, `https://nasnet.home.arpa`, sem portas
   publicadas e sem WAN. **Sem login próprio**: o navegador envia as

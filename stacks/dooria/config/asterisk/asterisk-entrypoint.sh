@@ -91,7 +91,6 @@ bind=0.0.0.0:8089
  allow=h264
  dtmf_mode=rfc4733
  direct_media=no
- video_tier=narrow
  acl=acl-dooria-lan
 
 ; Totem XPE: o endpoint recebe o MESMO nome do ramal SIP (XPE_SIP_USERNAME=100)
@@ -131,7 +130,7 @@ $(for u in 101 102 201; do
     201) p="$SIP_PASS_201";;
   esac
   # Adicionando suporte a video (h264) para todos os endpoints de moradores
-  printf '[%s](endpoint-template)\naors=%s\nauth=auth-%s\nvideo_tier=narrow\n\n[%s]\ntype=aor\nmax_contacts=3\nqualify_frequency=30\n\n[auth-%s]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=%s\n\n' "$u" "$u" "$u" "$u" "$u" "$u" "$p"
+  printf '[%s](endpoint-template)\naors=%s\nauth=auth-%s\n\n[%s]\ntype=aor\nmax_contacts=3\nqualify_frequency=30\n\n[auth-%s]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=%s\n\n' "$u" "$u" "$u" "$u" "$u" "$u" "$p"
 done)
 EOF
 chmod 640 /etc/asterisk/manager.conf /etc/asterisk/pjsip.conf /etc/asterisk/acl.conf 2>/dev/null || true

@@ -31,6 +31,8 @@ entryPoints:
   # configs/traefik/dynamic/homelan.yml.
   homelandooria:
     address: ":8083"
+  homelannvr:
+    address: ":8084"
 
   # DoorIA por IP na LAN (sem DNS): http://192.168.18.254:8083.
   # Mesmo racional do homelan (:8082) — porta dedicada porque a SPA do DoorIA

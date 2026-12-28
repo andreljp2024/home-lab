@@ -1,0 +1,11 @@
+# Impede a Cloudflare de injetar o beacon de Web Analytics em HTML público.
+# A documentação da Cloudflare condiciona a injeção à ausência de
+# Cache-Control: no-transform; no-store/private evitam cache de HTML autenticado.
+# Aplicado só em rotas que servem HTML (Homepage raiz e páginas do LightNVR),
+# não em assets/API.
+http:
+  middlewares:
+    public-html-no-transform:
+      headers:
+        customResponseHeaders:
+          Cache-Control: "private, no-store, no-transform"

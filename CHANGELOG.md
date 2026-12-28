@@ -1,3 +1,800 @@
+## [Segurança] — 2026-12-27 — Auditoria DoorIA (revisão 4): IP real atrás do Traefik, limites de MaIA/pânico e teste SIP LAN-only
+
+- **Cadeia de IP confiável corrigida:** a rota pública `sevilla.ai.slz.br`
+  usava serviço file `http://dooria-app:3000`; o DNS escolhia a rede
+  `dooria-net` e o SNAT fazia o app ver `172.18.0.1` em vez do Traefik
+  (`172.18.0.10`), ignorando o `X-Forwarded-For` legítimo e colapsando IP real
+  de auditoria/rate-limit no IP do gateway. A rota agora reusa o serviço
+  `dooria@docker` (rede `proxy`, backend `172.18.0.13`), e
+  `isTrustedProxyPeer` passou a confiar somente em loopback e no
+  `TRUSTED_PROXIES` explícito, sem sub-redes Docker inteiras. Validado:
+  `X-Forwarded-For: 127.0.0.1` forjado em `/api/v1/log-error` e em
+  `/api/v1/calls/xpe/start` continua tratado como cliente `172.18.0.1` (não
+  spoofa `127.0.0.1`/XPE) e a rota pública aparece no access log do Traefik com
+  backend `172.18.0.13:3000`.
+- **Abuso/custo:** `POST /ai/maia` agora limita a 10 chamadas/minuto por
+  usuário autenticado (`429` na 11ª; validado com o motor offline) e
+  `POST /panic/trigger` a 5/minuto por usuário, ambos com mapa limitado e
+  limpeza periódica. `POST /xpe/test-sip` só aceita IP literal em faixa
+  privada RFC1918/ULA (`isAllowedCameraTargetIp`); IP público como `8.8.8.8`
+  retorna `400` antes de abrir o socket UDP, fechando SSRF/scan UDP.
+- **Validação:** `tsc --noEmit` e `node --check` OK; imagem
+  `dooria-app:homolog` = `sha256:a27becdac71020815515d0770bec16e147cb4f8f8f86a2ecf6e66d3e11d82565`;
+  4 containers `healthy`; readiness `ready=true`/`productionConfig=valid`;
+  `smoke-test.sh` **29 OK, 0 FAIL, 1 SKIP** (nova guarda de XFF forjado na rota
+  pública); `preflight.sh` **24 OK, 0 WARN, 0 FAIL**; `/xpe/test-sip` público
+  `400`; `/ai/maia` 10×`200` e depois `429`; logs recentes sem erros/segredos.
+  Backup/config anterior em
+  `/root/backups/dooria-public-router-ipfix-20261227/sevilla-ai-slz.yaml.bak`;
+  rollback de bundle/imagem em
+  `/root/backups/dooria-proxy-ip-ai-hardening-20261227-125642` e imagem
+  `dooria-app:homolog-pre-proxy-hardening-20261227-125642`; nada commitado.
+- **Pendências mantidas:** `GET /units` com PII de moradores, janela DNS
+  rebinding/TOCTOU do `PushService`, CSP `ws:`/`wss:` amplo, rotação do IAP
+  compartilhado e de `XPE_RTSP_PASSWORD`/`XPE_SIP_SECRET` (decisão do usuário)
+  e `npm test` pré-existente apontando para `src/tests/regression.ts` ausente.
+
+## [Segurança] — 2026-12-27 — Auditoria DoorIA (revisão 3): bundle/source map público, PIN de encomenda, sessão e auditoria
+
+- **Exposição pública corrigida:** `GET /server.cjs` (382 KB) e
+  `GET /server.cjs.map` (700 KB) retornavam **HTTP 200** tanto em
+  `sevilla.ai.slz.br` quanto na LAN, entregando o bundle do backend e o source
+  map com o código-fonte. Varredura dos valores atuais de 9 chaves sensíveis
+  no bundle/map: **0 ocorrências** (sem segredo, mas código-fonte exposto).
+  Corrigido com middleware antes de `express.static` que decodifica o caminho
+  e responde `404` para `server.cjs/.js/.mjs`, `package*.json`, `.env*`,
+  `.map`, `.ts`/`.tsx`; `Dockerfile` remove `dist/server.cjs.map` da imagem;
+  `.dockerignore` exclui `.env` e o map. Validado em público e LAN, inclusive
+  variantes codificadas (`/%73erver.cjs`, `/server%2ecjs`): **404**. SPA e
+  assets continuam **200**.
+- **Encomendas:** `POST /packages/:id/pickup` passou a exigir `pickupCode`
+  (string até 16 chars) e comparar com o código persistido em tempo constante
+  (SHA-256 + `timingSafeEqual`); ausente/inválido retorna `400`/`403` e registra
+  `ENCOMENDA_RETIRADA_NEGADA` sem logar o código. PIN gerado com
+  `crypto.randomInt(1000, 10000)` substitui `Math.random`; evento
+  `PACKAGE_RECEIVED` deixou de carregar o PIN e passou a incluir `packageId`.
+- **Sessão:** `GET /auth/me` reutiliza o token Bearer já validado (sem emitir
+  novo token a cada chamada); `AuthService` limpa `activeSessions` e
+  `revokedSessions` expirados a cada 10 min (timer `unref`). Validado: `/auth/me`
+  devolve exatamente o token do login em chamadas sucessivas; sem auth → `401`.
+- **Privacidade/auditoria:** conflito de reserva deixou de revelar unidade e
+  horários de terceiros (`Conflito de horário! Este espaço já está reservado
+  nesse período.`); `POST /vehicles/lpr-simulate` e `/lpr-simulate` registram
+  ator, papel, IP e `requestedByUserId` reais em vez de `Sistema LPR (Simulado)`
+  /`sistema`.
+- **Validação:** `tsc --noEmit` e `node --check` OK; imagem
+  `dooria-app:homolog` = `sha256:371e90d06c010f91eed053b9c53660aab048c1e9caebeaf7b166f07c32db805c`
+  sem `server.cjs.map`; 4 containers `healthy`; readiness `ready=true` com
+  `postgresql/asterisk/ami/configuration=ok`; `smoke-test.sh` **28 OK, 0 FAIL,
+  1 SKIP** (`alpine:3.20` ausente; inclui as 2 guardas novas de exposição);
+  `preflight.sh` **24 OK, 0 WARN, 0 FAIL**; logs recentes sem erros/segredos.
+  Rollback em `/root/backups/dooria-pickup-static-hardening-20261227-154633` e
+  imagem `dooria-app:homolog-pre-pickup-static-20261227-154633`; nada commitado.
+- **Pendência pré-existente:** `npm test` aponta para `src/tests/regression.ts`,
+  arquivo ausente no checkout atual; a validação desta rodada usou
+  `tsc`, `node --check`, smoke, preflight e testes HTTP diretos. Rotação do IAP
+  compartilhado e de `XPE_RTSP_PASSWORD`/`XPE_SIP_SECRET` continua pendente de
+  decisão do usuário.
+
+## [Segurança] — 2026-12-27 — Auditoria DoorIA (revisão 2): RBAC financeiro, erros de relé, auditoria WebRTC e anti-flood
+
+- **Financeiro/RBAC:** `GET /api/v1/finance/bills` e
+  `GET /api/v1/finance/agreements` agora aceitam apenas papéis de gestão
+  (`super_admin`, `sindico`, `admin_sistema`, `admin_condominio`) ou
+  `morador` limitado à própria unidade; outros perfis autenticados recebem
+  `403`.
+- **Erros:** o catch de `POST /api/v1/finance/bills/:id/pay` ainda devolvia
+  `err.message` bruto na revisão anterior; agora preserva somente mensagem de
+  negócio `Segurança Bancária:` e delega o restante a `handleDbError`. Os
+  catches de `POST /api/v1/xpe/test-relay` e `POST /api/v1/xpe/trigger-relay`
+  devolvem mensagem genérica sem detalhes internos (log do servidor registra
+  apenas o nome do erro).
+- **Privacidade/WebRTC:** `GET /api/v1/cameras/:id/webrtc` passou a registrar
+  auditoria `SOLICITACAO_WEBRTC_CAMERA` (permitido/negado, usuário, câmera e
+  IP), equivalente ao `/stream`. O evento `PUSH_SUBSCRIPTION_REGISTERED` deixou
+  de persistir a URL completa do endpoint de push (capacidade/token), mantendo
+  apenas `userId`.
+- **Anti-flood:** o rate limit de 1 s de `POST /api/v1/calls/xpe/start` e
+  `POST /api/v1/calls/qr/start` foi movido para depois das guardas de
+  produção/auth; requisições públicas negadas não consomem mais o limitador
+  global.
+- **Validação:** `tsc --noEmit` e `node --check` OK; bundle reconstruído;
+  imagem `dooria-app:homolog` = `sha256:d8142b13…`; 4 containers `healthy`;
+  `smoke-test.sh` **26 OK, 0 FAIL, 1 SKIP** (`alpine:3.20` ausente);
+  `preflight.sh` **24 OK, 0 WARN, 0 FAIL**; logs recentes sem erros/segredos.
+  Rollback de código/imagem em `/root/backups/dooria-finance-rbac-20261227-123536`
+  e `dooria-app:homolog-pre-finance-rbac-20261227-123536`; nada commitado.
+- **Revisado sem alteração (baixo risco):** `GET /auth/me` continua emitindo
+  novo token deslizante (24 h) a cada chamada; `GET /iot/devices` expõe apenas
+  metadados sem credenciais/IP; endpoints de descoberta seguem restritos a
+  `super_admin`/`admin_sistema`. Rotação do IAP compartilhado e de
+  `XPE_RTSP_PASSWORD`/`XPE_SIP_SECRET` continua **pendente de decisão do
+  usuário**.
+
+## [Segurança] — 2026-12-27 — Auditoria DoorIA: RBAC/IDOR, vazamento de erros, segredos em scripts, permissões e PJSIP
+
+- **RBAC/IDOR:** `POST /finance/bills/:id/pay` restrito a `morador` (com
+  `unitNumber` igual ao da fatura) e papéis de gestão; encomendas/visitantes/
+  reservas de morador exigem `unitId`/`unitNumber`; `PolicyEngine.ABRIR_PORTAO`
+  por morador exige chamada ativa na própria unidade (`DENY_CALL_TARGET_UNKNOWN`
+  / `DENY_CROSS_UNIT_CALL`), com 7 cenários unitários OK.
+- **Erros/WebRTC:** `/health/ready` não devolve `err.message` do PostgreSQL;
+  `/cameras/:id/webrtc` consome a resposta do go2rtc e só registra status no
+  servidor; pagamentos preservam apenas a mensagem de negócio
+  `Segurança Bancária:`; falhas de banco usam `handleDbError`.
+- **Segredos/permissões:** `regen-patches.sh` (duas cópias) não contém mais
+  literais atuais de `XPE_RTSP_PASSWORD`/`XPE_SIP_SECRET` nem token legado;
+  guarda lê chaves sensíveis do `app.env` em runtime e desquota aspas simples/
+  duplas. `/opt/docker/backup-configs` e `/root/backups` ficaram `700` (arquivos
+  `600`, scripts `700`); varredura dos valores atuais retornou 0 ocorrências
+  fora de segredos/dados.
+- **Smoke/PJSIP:** `smoke-test.sh` passou a desquota corretamente a senha do
+  `app.env` (aspas simples causavam 401) e cria JSON temporário `600`; resultado
+  **26 OK, 0 FAIL, 1 SKIP** (`alpine:3.20` ausente). No Asterisk 20,
+  `video_tier=narrow` era rejeitado no template/endpoints `101`/`102`/`201`
+  (`Could not find option suitable ... named 'video_tier'`); removido de
+  `asterisk-entrypoint.sh`, mantendo `h264`. Após restart, `pjsip show
+  endpoints` lista `100/101/102/201`, todos com ACL `acl-dooria-lan`, e o XPE
+  `100` registra `Avail`.
+- **Deploy/validação:** `tsc --noEmit` OK; bundle `dist/server.cjs` gerado
+  (esbuild 0.25.12, `node --check` OK); nova imagem `dooria-app:homolog`
+  implantada; 4 containers `healthy`; `preflight.sh` **24 OK, 0 WARN, 0 FAIL**.
+  Rollback em `/root/backups/dooria-rbac-audit-20261227-001205` e imagem
+  `dooria-app:homolog-pre-rbac-audit-20261227-001205`; backup do entrypoint em
+  `/root/backups/dooria-pjsip-videotier-20261227-001900`; nada commitado.
+- **Pendente (decisão do usuário):** rotação do IAP do admin compartilhado com
+  AdGuard/LightNVR/Mibo/Homepage Traefik e das credenciais anteriormente
+  expostas; não alterar sem atualizar hash do DB, `app.env` e smoke-test.
+
+## [Corrigido] — 2026-12-26 — Retenção do snapshot do DoorIA apagava o dump recém-gerado (backup diário ausente)
+
+- **Diagnóstico:** `db-snapshot.sh` expirava os "mais antigos" com
+  `ls | sort | head -n -3`; nomes `dooria-pre-*` ordenam depois de
+  `dooria-YYYY...`, então o dump novo era o 4º e era apagado na mesma execução.
+  Os dumps diários não estavam sendo preservados; só restavam os backups
+  manuais, e o `backup-restic` de 05:38 não recebia o snapshot diário novo.
+- **Correção:** retenção agora filtra `dooria-YYYYMMDD-HHMMSS.dump`, ordena por
+  mtime e mantém os 3 mais recentes, preservando `dooria-pre-*`; permissões dos
+  dumps manuais ajustadas para `600` (diretório continua `700`).
+- **Validação:** teste em diretório temporário com 4 gerações reteve 3 e
+  preservou `dooria-pre-*`; snapshot real `dooria-20261226-154823.dump`
+  (`600`, ~120 KB) permaneceu; `restore-test.sh` OK (Fase 1 `247 colunas` e
+  21 relações, Fase 2 round-trip exato); `backup-restic` manual OK com os dumps
+  `154413`/`154823` no snapshot mais recente. README/HOME-SERVER/INVENTORY/
+  docs atualizados; nada commitado.
+
+## [Segurança] — 2026-12-26 — Auditoria DoorIA: conta de teste desabilitada, IP real atrás do Traefik e perfil documentado
+
+- **Morador:** a conta ativa `morador` ainda validava a senha padrão histórica
+  documentada em README/CHANGELOG; não havia login de morador desde 2026-12-13
+  (27 sucessos, nenhum via proxy/WAN após a exposição de 2026-12-10).
+  Desabilitada (`active=false`, `updated_at` 2026-12-26) com backup prévio em
+  `/root/backups/dooria-audit-20261226-1546/dooria-before-morador-disable.dump`
+  (`700`/`600`); `AuthService` revalida `system_users.active` em toda requisição,
+  então tokens existentes também deixam de valer. Senha padrão removida de
+  README/CHANGELOG; literal permanece apenas em fixture do patch upstream.
+- **Proxy/IP:** `TRUST_PROXY=true` + `TRUSTED_PROXIES=172.18.0.10` adicionados
+  em `secrets/dooria/app.env` (backup
+  `/root/backups/dooria-trust-proxy-20261226-1548`), `dooria-app` recriado.
+  Teste público com e sem `X-Forwarded-For`/`X-Real-IP` forjados gravou o IP
+  real do cliente (`172.18.0.1`) em `audit_logs`; rate limit volta a ser por
+  cliente. Se o IP do Traefik mudar, o fallback seguro volta a registrar o IP
+  do proxy; SIP/RTP/WSS/go2rtc seguem LAN-only.
+- **Docs:** perfil atual corrigido de "homologação" para **produção web**
+  (`NODE_ENV=production`, `DEPLOY_TARGET=production`,
+  `HARDWARE_MODE=simulated`) em README, GO-LIVE, FIELD-CHECKLIST,
+  HOME-SERVER §32, INVENTORY, docs/services, AGENTS, SERVICES,
+  README-DOCUMENTATION e notas de estado em ADR-027/028/SECURITY.
+  4 containers `healthy`; `/health/ready` `ready=true`/`productionConfig=valid`;
+  nada commitado; segredos não foram impressos.
+
+## [Corrigido] — 2026-12-26 — Rota go2rtc da `cam-99` corrigida (fim dos `STUCK` no monitor-only)
+
+- **Diagnóstico:** a `cam-99` permanece em monitor-only por CPU
+  (`enabled=1`, `streaming_enabled=0`, `record=0`), mas o
+  `streams.go2rtc_source_override` ainda apontava para
+  `rtsp://<user>:<senha>@192.168.18.99:554/#transport=tcp#timeout=30`, sem o
+  caminho `/cam/realmonitor?channel=1&subtype=0`; `streams.url` já estava
+  correto. O `go2rtc.yaml` gerado usava o override inválido e o watchdog
+  registrava `Stream cam-99: appears STUCK` (28 ocorrências em 30 min).
+- **Correção:** backup em `/root/backups/lightnvr-cam99-override-20261226-152745`
+  (`700`/`600`: `cam-99-row-before.json` e `go2rtc.yaml`); apenas
+  `go2rtc_source_override` atualizado para
+  `…:554/cam/realmonitor?channel=1&subtype=0#transport=tcp#timeout=30`,
+  preservando credencial, URL base e flags; LightNVR reiniciado e
+  `go2rtc.yaml` regenerado.
+- **Validação:** frame JPEG da `cam-99` `200` (~102 KB), `0` novos `STUCK` da
+  `cam-99` após o restart, `quick_check=ok`, `foreign_key_check` vazio, 11
+  streams ativos (`cam-99` Stopped por design, `cam-16` desabilitada), 2 sessões
+  preservadas, DB `600` `10001:10001`, container healthy. README atualizado;
+  nada commitado.
+
+## [Segurança] — 2026-12-26 — Redigidas credenciais em URLs no histórico do CHANGELOG
+
+- 4 URLs de entradas históricas deste changelog tinham `userinfo` (usuário/senha)
+  embutido; o trecho foi substituído por `<redacted>@`, sem alterar os
+  arquivos/backups de configuração reais (fora do Git). Verificação posterior
+  não encontrou mais URLs com credenciais neste arquivo.
+
+## [Corrigido] — 2026-12-26 — `cam-108` (Mibo) remapeada de `192.168.18.108` para `192.168.18.119`
+
+- **Diagnóstico:** a câmera Intelbras Mibo `iM3B-C` (MAC
+  `54:BA:D9:29:85:A4`, hostname `iM3B-C-9845`) estava inalcançável em
+  `192.168.18.108` (ARP `INCOMPLETE`, ping/TCP 554 falhando). Varredura ARP/TCP
+  na LAN encontrou o mesmo MAC em `192.168.18.119`, com RTSP respondendo `401`
+  sem credencial e stream principal/substreams validados por `ffprobe`
+  (1080p20 e 640x48015, H.264). Consulta read-only ao `RB-Sevila` mostrou lease
+  DHCP dinâmico `bound` em `.119` (pool `.100`–`.200`, `dhcp-lan`, lease 12 h),
+  sem reserva estática para o MAC.
+- **Correção:** backup em `/root/backups/lightnvr-cam108-ip-20261226-145926`
+  (`700`/`600`) da linha do LightNVR e dos arquivos do DoorIA. No SQLite do
+  LightNVR, `url`, `sub_stream_url` e `go2rtc_source_override` de `cam-108`
+  atualizados para `.119`; `override.yaml` preservado; LightNVR reiniciado e
+  `go2rtc.yaml` regenerado com `.119`. No DoorIA, `app.env` (e symlink `.env`)
+  e `go2rtc.yaml` atualizados para `.119`, preservando permissões; `dooria-app`
+  e `dooria-go2rtc` recriados.
+- **Validação:** LightNVR healthy e `cam-108` em `Running` (11 streams ativos;
+  `cam-99` permanece parada por ser monitor-only); frame JPEG `200` (~80 KB);
+  sem novos `STUCK` da `cam-108` após o restart; 2 sessões existentes
+  preservadas. DoorIA: ambos containers healthy, `camera_gourmet` presente no
+  go2rtc interno e frame JPEG real (~80 KB); `GO2RTC_CAMERA_GOURMET_URL` do
+  app/container aponta para `.119`.
+- **Reserva DHCP estática:** via terminal do MikroDash no `RB-Sevila`
+  (RouterOS 7.24.5, comando auditado), o lease dinâmico da câmera foi convertido
+  com `make-static` e recebeu `comment="cam-108 Mibo"`; snapshots em
+  `/root/backups/lightnvr-cam108-ip-20261226-145926/routeros-dhcp-{before,after}.json`.
+  Verificação read-only posterior: `dynamic=false`, `address=192.168.18.119`,
+  `server=dhcp-lan`, `status=bound`; leases do `dhcp-lan` 12 (5 estáticos, 7
+  dinâmicos), câmera fixada em `.119`.
+- **Documentação:** atualizados `stacks/lightnvr/README.md`,
+  `stacks/dooria/README.md`, `docs/network/current-network.md`,
+  `docs/services/inventory.md`, `INVENTORY.md` e `HOME-SERVER.md`. Nada
+  commitado.
+
+## [Corrigido] — 2026-12-26 — Removida observação órfã de câmera no SQLite do LightNVR
+
+- **Diagnóstico:** `PRAGMA foreign_key_check` no DB pós-upgrade 0.52.0 apontou
+  1 linha órfã em `camera_observations` (`rowid=2`, `camera_uuid`
+  `4e1cf3a9-2da1-4791-ba90-cd9a3112b8a9`, última mídia em 2026-10-29), sem
+  stream correspondente; o mesmo órfão existia no backup pré-upgrade.
+- **Correção:** backup da linha em
+  `/root/backups/lightnvr-orphan-observation-20261226-141011` (`700`/`600`) e
+  `DELETE` transacional da única linha órfã; nenhuma configuração de câmera foi
+  tocada. Resultado: `camera_observations` 13 → 12 linhas, streams 13, 12
+  habilitados, `PRAGMA quick_check=ok` e `PRAGMA foreign_key_check` vazio.
+- **Validação:** container `lightnvr` healthy; API/login permanecem
+  funcionais. Documentação atualizada em `stacks/lightnvr/README.md`; nada
+  commitado.
+
+## [Atualizado] — 2026-12-26 — LightNVR 0.48.2 → 0.52.0
+
+- **Solicitação:** atualizar e validar o LightNVR para a release `v0.52.0`.
+- **Imagem:** `ghcr.io/opensensor/lightnvr@sha256:427a7d21…` (**0.52.0**, build
+  2026-12-25, commit `81a8f0a`; manifest amd64 `3cd7b89b…`), substituindo
+  `67c5e589…` (0.48.2). Runtime confirmado com FFmpeg `9.1-3+b1` e go2rtc
+  `1.11.0+dev`.
+- **Backup/rollback:** `/root/backups/lightnvr-upgrade-v0.52.0-20261226-134905`
+  (`700`/`600`) com compose, `etc-lightnvr`, DB consistente
+  `lightnvr-pre-upgrade.db` (1,3 GB, `quick_check=ok`), digest/versão anteriores
+  e baselines (`96` migrações, `13` streams/`12` habilitados/`12` gravações,
+  `1` usuário). Rollback: parar o container, restaurar compose/config/DB
+  (remover `-wal`/`-shm`), owner `10001:10001` e subir com `67c5e589…`.
+- **Upgrade:** container parado com `docker stop -t 60` (exit `0`), digest
+  atualizado no Compose e recriado via `docker compose up -d`. Migrações
+  `0097`–`0103` aplicadas (`103` no total, `max=0103`); streams, gravações e
+  usuário preservados. `go2rtc` regenerado, `override.yaml` mantido idêntico e
+  permissões `600`/`10001:10001`.
+- **Validação:** `LightNVR v0.52.0`; `/api/health` `200` e container healthy;
+  `PRAGMA quick_check=ok`; login/verify/logout públicos do NVR
+  `200/200/200`; `/api/streams` `200` (13 streams), sem sessão `401`;
+  `/go2rtc/api/streams` `200` com sessão; porta 1984 não exposta no host e
+  apenas `8556/8555` publicada. Chromium público abriu
+  `/nvr/?cols=4&rows=4` com 10/10 vídeos em `readyState=4` após aquecimento
+  (~18 s), sem erros HTTP/rede/console; as páginas `recordings.html`,
+  `streams.html`, `timeline.html`, `plates.html`, `investigation.html`,
+  `hls.html`, `settings.html`, `system.html`, `users.html` e `api-docs.html`
+  carregaram sem erros HTTP/console.
+- **Observações:** órfão de FK em `camera_observations` (`camera_uuid`
+  `4e1cf3a9…`) já existia no backup; `cam-108` sem rota e `cam-98`/`cam-99`
+  com `STUCK` já apareciam antes do upgrade; nenhuma configuração de câmera foi
+  alterada. A API de recordings retorna vazio tanto antes quanto depois (sem
+  arquivos de mídia no diretório montado); a reprodução de gravações não foi
+  validada nesta rodada.
+- **Documentação:** `stacks/lightnvr/README.md` (seção Upgrade 0.52.0),
+  `docs/services/inventory.md` e este changelog. Nada commitado.
+
+## [Alterado] — 2026-12-26 — Redefinição das senhas administrativas (Homepage, LightNVR, AdGuard e DoorIA)
+
+- **Escopo definido pelo usuário:** somente Homepage (BasicAuth), administrador
+  do LightNVR, administrador web do AdGuard Home e super_admin do DoorIA.
+  Não foram alterados PostgreSQL, SIP/XPE, SESSION_SECRET, câmeras, MQTT,
+  Pi-hole, MikroDash/RouterOS, Nasnet, Mibo nem ESPHome. Senha não registrada
+  em documentação/logs.
+- **Homepage:** o valor solicitado já era o vigente no BasicAuth; hash `bcrypt`
+  cost 12 regenerado em `configs/traefik/dynamic/homepage-auth.htpasswd` e
+  segredo sincronizado em `secrets/traefik/homepage_pass.txt` (`600`).
+- **LightNVR:** novo hash `PBKDF2-HMAC-SHA256` (10.000 iterações, salt 16 B,
+  hash 32 B) para `admin` na tabela `users`, sessões existentes limpas (já
+  estavam vazias), seed `[admin] password` do INI e segredo
+  `secrets/lightnvr/admin_pass.txt` alinhados.
+- **AdGuard Home:** container parado, hash `bcrypt` cost 12 substituído em
+  `data/adguard/conf/AdGuardHome.yaml`, segredo
+  `secrets/adguard/admin_pass.txt` sincronizado e container iniciado
+  `healthy`; sem edição pela UI/API para evitar sobrescrita.
+- **DoorIA:** hash `scrypt` (N=16384, r=8, p=1, salt hex usado como string,
+  conforme `AuthService`) do usuário `usr-superadmin` atualizado em
+  `system_users`; `INITIAL_ADMIN_PASSWORD` regravado com aspas simples em
+  `secrets/dooria/app.env` para o `$` literal no Compose; `dooria-app`
+  recriado (invalida sessões em memória) e `healthy`. Apenas o super_admin
+  foi alterado; o usuário morador permaneceu intacto.
+- **Validado:** Homepage público `200`; login/verify/logout público do
+  LightNVR `200/200/200` e zero sessões restantes; login/status público do
+  AdGuard `200/200` com cookie `agh_session` `Secure`; login/logout interno do
+  DoorIA `200/200` como `super_admin`; hashes antigos não validam e os novos
+  validam offline; containers `homepage`, `traefik`, `painel-traefik`,
+  `lightnvr`, `adguard`, `dooria-app` e `dooria-postgres` healthy.
+- **Segurança:** a mesma senha foi aplicada aos quatro serviços conforme
+  solicitação explícita; isso reduz o isolamento entre credenciais e é
+  recomendável migrar futuramente para senhas únicas e fortes por serviço.
+- **Backup:** `/root/backups/password-reset-20261226-134020` (`700`/`600`;
+  arquivos anteriores, linhas de hash/salt do LightNVR e DoorIA, INI, YAML e
+  `app.env`).
+
+## [Corrigido] — 2026-12-26 — BasicAuth também descartado no Homepage da LAN (`home.home.arpa`)
+
+- **Diagnóstico:** a rota Docker `homepage` (label `Host(home.home.arpa)`)
+  autenticava com `homepage-auth@file`, mas ainda encaminhava o `Authorization`
+  ao backend do Homepage; as rotas públicas/IP já haviam sido corrigidas.
+- **Correção:** label
+  `traefik.http.routers.homepage.middlewares` passou a incluir
+  `strip-homepage-auth@file` após `homepage-auth@file`; container recriado via
+  `docker compose ... up -d homepage`.
+- **Validado:** `https://home.home.arpa/` e `https://home.ai.slz.br/` com auth
+  retornam `200 text/html`; Homepage `healthy`; HSTS e
+  `Cache-Control: private, no-store, no-transform` no público mantidos.
+- **Backup:** `/root/backups/homepage-lan-strip-auth-20261226-125900/compose.yaml`
+  (`700`/`600`).
+
+## [Corrigido] — 2026-12-26 — BasicAuth do Homepage removido antes do backend Homepage e fallback NVR
+
+- **Diagnóstico:** as rotas do Homepage e o fallback `nvr-public` passavam o
+  header `Authorization` do BasicAuth já validado pelo Traefik ao backend; o
+  app Homepage não precisa dessa credencial e o NVR tem sessão própria.
+- **Correção:** middleware `strip-homepage-auth` (`customRequestHeaders:
+  Authorization: ""`) em `homelan.yml`, aplicado depois de `homepage-auth@file`
+  em `homepage-html-public`, `homepage-lan-ip` e `nvr-public`.
+- **Validado:** Chromium em `/` autenticou e renderizou `Homepage` com os
+  cartões Home Server/AdGuard/LightNVR, zero erros HTTP/rede/console/beacon;
+  `Cache-Control: private, no-store, no-transform` e HSTS mantidos; Traefik
+  healthy; `git diff --check` limpo.
+- **Backup:** `/root/backups/homepage-strip-auth-20261226-014603/homelan.yml`
+  (`700`/`600`).
+
+## [Corrigido] — 2026-12-25 — BasicAuth do Homepage removido antes do backend LightNVR
+
+- **Diagnóstico:** as rotas públicas do NVR passavam o header `Authorization`
+  (credencial BasicAuth do Homepage já validada pelo Traefik) ao LightNVR; só
+  o proxy WebSocket e o login/AdGuard removiam. A senha do painel não deve
+  trafegar até o backend do NVR.
+- **Correção:** novo middleware `nvr-strip-auth` (`customRequestHeaders:
+  Authorization: ""`) aplicado depois de `homepage-auth@file` em todas as rotas
+  públicas do NVR (`public-nvr.yml`); `nginx.conf` `:8083` também limpa
+  `Authorization` por defesa em profundidade. O NVR continua autenticando pela
+  sessão própria (`session`).
+- **Validado:** `GET /api/streams` e `/api/auth/verify` só com BasicAuth do
+  Homepage retornam `401 application/json` (`Unauthorized`) do LightNVR; login
+  público em Chromium abriu `/nvr/?cols=4&rows=4` com 9 vídeos em
+  `readyState=4`, sem erros HTTP/rede/beacon, logout `200`; `nginx -t`/reload e
+  Traefik healthy; sessões permanecem apenas `id=28`.
+- **Backup:** `/root/backups/nvr-strip-homepage-auth-20261225-195647`
+  (`public-nvr.yml`, `nginx.conf`; `700`/`600`).
+
+## [Verificado] — 2026-12-25 — Borda Cloudflare já redireciona HTTP para HTTPS
+
+- Teste externo em `http://home.ai.slz.br/` e
+  `http://home.ai.slz.br/adguard/login.html?x=1`: a Cloudflare responde
+  `301 Moved Permanently` para a URL HTTPS equivalente, preservando path/query,
+  antes de atingir o origin. O `308` do Traefik (`public-http-to-https`)
+  permanece como defesa em profundidade.
+- Auditoria adicional do AdGuard: rotas SPA `#/dashboard`, `#/logs`, `#/guide`,
+  `#/settings`, `#/clients` e `#/dhcp` em Chromium sem erros HTTP/rede/beacon;
+  APIs `control/*` retornam `200`.
+- Documentação atualizada (`docs/services/traefik.md`, `SECURITY.md`).
+
+## [Corrigido] — 2026-12-25 — Cookie de sessão do LightNVR com `Secure` no HTTPS público
+
+- **Diagnóstico:** o cookie `session` do LightNVR saía sem `Secure` mesmo no
+  acesso público HTTPS; o app não marca o atributo e o túnel entrega HTTP ao
+  Traefik.
+- **Correção:** novo proxy interno no `painel-traefik` (`nginx.conf`, `:8083`,
+  apenas `POST /api/auth/login`) aplica `proxy_cookie_flags session` com
+  `Secure` somente quando `CF-Visitor` indica HTTPS; o router
+  `nvr-login-public` (priority `340`) encaminha `/api/auth/login` para ele atrás
+  de `lan-plain-headers`/`homepage-auth`. LAN HTTP/IP segue sem `Secure`.
+- **Validado:** login público retorna `session` com `HttpOnly; SameSite=Lax;
+  Secure` (Chromium confirmou `secure: true`), LAN HTTP sem `Secure`; login
+  público em Chromium abriu `/nvr/?cols=4&rows=4` com 9 vídeos em
+  `readyState=4`, zero erros HTTP/rede/beacon, logout `200`; `nginx -t`/reload
+  OK e sessões permanecem apenas com `id=28`.
+- **Backup:** `/root/backups/nvr-cookie-secure-20261225-131900`
+  (`nginx.conf`, `public-nvr.yml` anteriores; `700`/`600`).
+
+## [Corrigido] — 2026-12-24 — Cookie de sessão do AdGuard com `Secure` no HTTPS público
+
+- **Diagnóstico:** o cookie `agh_session` saía sem `Secure`; o Nginx do painel
+  falava HTTP com o AdGuard atrás do túnel e enviava `X-Forwarded-Proto: $scheme`
+  (`http`).
+- **Correção:** em `/opt/docker/stacks/traefik/painel/nginx.conf`, maps sobre
+  `CF-Visitor` passaram a enviar `X-Forwarded-Proto: https` ao AdGuard no acesso
+  público e a aplicar `proxy_cookie_flags agh_session secure`; sem
+  `CF-Visitor` (LAN HTTP/IP) o cookie permanece sem `Secure`, preservando
+  `http://192.168.18.254:8082/adguard/`.
+- **Validado:** login público retorna `agh_session` com `HttpOnly; SameSite=Lax;
+  Secure`, logout `302`; login LAN HTTP sem `Secure` e logout `302`; Chromium
+  autenticou no dashboard `AdGuard Home` sem erros HTTP/rede/beacon; `nginx -t`
+  e reload OK.
+- **Backup:** `/root/backups/adguard-cookie-secure-20261224-192909/nginx.conf`
+  (`700`/`600`).
+
+## [Corrigido] — 2026-12-24 — Cabeçalhos de segurança também nas respostas `401` públicas
+
+- **Diagnóstico:** nas rotas públicas o `homepage-auth@file` vinha antes de
+  `lan-plain-headers@file`; o `401` da BasicAuth (antes do login) saía sem
+  HSTS, `X-Content-Type-Options`, `X-Frame-Options` e `X-XSS-Protection`.
+- **Correção:** `lan-plain-headers@file` passou a ser o middleware externo nas
+  rotas públicas de `homelan.yml`, `public-nvr.yml` e `public-adguard.yml`,
+  antes de `homepage-auth@file`/`nvr-strip@file`. Validado: `/`, `/nvr/` e
+  `/adguard/` retornam `401` com HSTS (`max-age=31536000`, sem includeSubDomains)
+  e `nosniff`/`SAMEORIGIN`; respostas autenticadas seguem `200`, HTML com
+  `Cache-Control: private, no-store, no-transform`, API `/api/health` e
+  `/nvr/api/health` `200`; Traefik e painel healthy.
+- **Backup:** `/root/backups/public-headers-401-20261224-171125` (`homelan.yml`,
+  `public-nvr.yml`, `public-adguard.yml` anteriores; `700`/`600`).
+
+## [Corrigido] — 2026-12-24 — Ícone inválido do Homepage e auditoria final do acesso público
+
+- **Diagnóstico:** auditoria em Chromium público do Homepage mostrou `404` em
+  `cdn.jsdelivr.net/.../svg/hard-disk.svg`: `settings.yaml` usava
+  `mdi-hard-disk`, mas o nome MDI correto é `harddisk`.
+- **Correção:** `config/management/homepage/settings.yaml` passou a usar
+  `mdi-harddisk`; `homepage` reiniciado e `healthy`. Os demais ícones MDI
+  usados no Homepage foram conferidos no CDN (`200`).
+- **Home Server no menu:** o cartão apontava para `https://home.home.arpa`,
+  inacessível fora da LAN; `services.yaml` passou a usar `href: /`, resolvendo
+  para `https://home.ai.slz.br/` no acesso público e mantendo o mesmo host na
+  LAN. Validado em Chromium junto com os cartões AdGuard/LightNVR, sem erros
+  HTTP/rede/beacon.
+- **Validação final em Chromium headless:** Homepage `/` sem erros HTTP,
+  requisições falhas ou beacon; AdGuard `/adguard/` login e dashboard sem
+  erros/404; LightNVR `/nvr/` com login público e 9 streams de vídeo tocando
+  (`640x360`/`640x480`, `readyState=4`), sem erros HTTP pós-login, zero
+  requisições ao beacon e sem falhas SSL/DNS externas. O único `401` restante é
+  o `/api/auth/verify` inicial esperado antes do login. Logout NVR `200`;
+  sessões permanecem só com `id=28`; todas as páginas HTML do NVR auditadas em
+  Chromium sem erros/404.
+- **Backups:** `/root/backups/homepage-icon-20261224-103257` (`settings.yaml`
+  anterior) e `/root/backups/homepage-self-link-20261224-134245`
+  (`services.yaml` anterior; `700`/`600`).
+
+## [Corrigido] — 2026-12-24 — Beacon Cloudflare removido do HTML público com `no-transform`
+
+- **Diagnóstico:** a Cloudflare Web Analytics injetava
+  `static.cloudflareinsights.com/beacon.min.js` no HTML servido atrás do túnel
+  (só para UA de navegador; ausente nos arquivos da origem). O AdGuard resolve
+  esse domínio para `0.0.0.0`, gerando erro de rede no console; não há
+  token/API Cloudflare local para alterar o painel.
+- **Correção:** novo `public-html-no-transform.yml` com o middleware
+  `public-html-no-transform` (`Cache-Control: private, no-store, no-transform`);
+  a Cloudflare respeita `no-transform` e deixa de injetar o beacon. Aplicado
+  apenas em HTML:
+  `homepage-html-public` (priority `250`, `Path(/)`; assets `/_next` continuam
+  em `homepage-lan-ip` com seu cache);
+  `nvr-path-html-public` (priority `325`, `/nvr`, `/nvr/` e `/nvr/*.html`);
+  `nvr-pages-public` (páginas HTML na raiz). Assets do NVR seguem em
+  `nvr-path-public`/`nvr-static-public` sem o override. No `painel-traefik`,
+  o Nginx do AdGuard adiciona o header só quando o upstream responde
+  `text/html` (`map $upstream_http_content_type`), via `nginx -t` e reload.
+- **Validação:** com UA de navegador, `cloudflareinsights` = 0 em
+  `/nvr/login.html?...`, `/`, `/nvr/`, `/adguard/login.html` e `/adguard/`;
+  HTML retorna `cache-control: private, no-store, no-transform`; asset do
+  Homepage mantém `public, max-age=31536000, immutable`. Chromium headless:
+  login público completo → `/nvr/?cols=4&rows=4` (`cam-18` visível), zero
+  requisições ao beacon, zero falhas SSL/DNS externas; logout `200`; sessões
+  permanecem só com `id=28`.
+- **Backup:** `/root/backups/public-no-transform-20261224-011348`
+  (`homelan.yml`, `public-nvr.yml`, `nginx.conf`, `700`/`600`).
+
+## [Corrigido] — 2026-12-24 — Bandeiras de idioma do login do LightNVR em `/locales/*.png`
+
+- **Diagnóstico:** o login do LightNVR carrega as bandeiras em caminho absoluto
+  `/locales/<idioma>.png`; a rota pública `nvr-locales-public` só casava
+  `.json`, então os 18 PNGs caíam na Homepage e retornavam `404`.
+- **Correção:** `public-nvr.yml` passou a casar
+  `^/locales/[^/]+\.(json|png)$` em `nvr-locales-public` (mesmo serviço
+  `lightnvr@docker`, atrás de `homepage-auth@file`).
+- **Validação:** os 18 PNGs de `/locales/*.png` via
+  `https://home.ai.slz.br/locales/` retornam `200 image/png`;
+  `/locales/en.json` e `/locales/pt-BR.json` continuam `200`;
+  `/locales/nope.png` retorna `404`; `/locales/en.png` sem auth = `401`; LAN
+  direta `/locales/en.png` = `200`; `/nvr/locales/en.png` = `200`; login
+  `login.html?auth_required=true&redirect=%2Fnvr%2F` = `200`. Traefik sem erros.
+- **Backup:** `/root/backups/nvr-locales-png-20261224-005230` (`public-nvr.yml`
+  anterior, `700`/`600`).
+- **Análise do console (Chromium headless):** login público completo
+  (`login.html` → `/nvr/?cols=4&rows=4`, título `Live View - LightNVR`, streams
+  visíveis) sem `404`; restou apenas o beacon
+  `static.cloudflareinsights.com/beacon.min.js`, injetado pela Cloudflare só
+  para UA de navegador (ausente na origem) e bloqueado pelo AdGuard
+  (`0.0.0.0`). O beacon foi em seguida eliminado na origem com
+  `Cache-Control: no-transform` (entrada acima), sem liberar o domínio no
+  AdGuard.
+
+## [Adicionado] — 2026-12-24 — Redirecionamento HTTPS público e HSTS
+
+- **Diagnóstico:** `http://home.ai.slz.br/` chegava ao Traefik pelo túnel e
+  respondia `401` do BasicAuth em vez de redirecionar para HTTPS; o navegador
+  podia enviar a credencial do Homepage e o cookie de sessão do NVR em HTTP até
+  a borda Cloudflare.
+- **Correção:** novo `configs/traefik/dynamic/public-https-redirect.yml` cria o
+  middleware `public-http-redirect` (`redirectRegex`, permanente) e o router
+  `public-http-to-https` (priority `1000`), que só casa
+  `Host(192.168.18.254)` com `HeaderRegexp(CF-Visitor, "scheme":"http")` no
+  entrypoint `homelan`; redireciona para o host público explícito
+  `https://home.ai.slz.br/...`, preservando caminho e query string, sem afetar
+  requisições HTTPS nem o acesso direto da LAN (sem `CF-Visitor`).
+- **HSTS:** `stsSeconds: 31536000` + `forceSTSHeader: true` em
+  `lan-plain-headers` (`homelan.yml`) para que respostas HTTPS via Cloudflare
+  enviem `Strict-Transport-Security` mesmo com TLS terminado no edge; na LAN
+  por IP sobre HTTP o header é ignorado pelos navegadores. Sem `includeSubDomains`
+  e sem `preload`.
+- **Validação:** `http://home.ai.slz.br/` → `308` com
+  `Location: https://home.ai.slz.br/`; `/nvr/?x=1&y=2` → `308` com path/query
+  preservados; HTTPS sem auth continua `401`; HTTPS autenticado `/`, `/nvr/` e
+  `/adguard/` (`302` login) enviam `strict-transport-security: max-age=31536000`;
+  LAN direta `http://127.0.0.1:8082/` com `Host: 192.168.18.254` e auth →
+  `200`, sem redirect. Traefik sem erros de parse/router; `git diff --check`
+  limpo.
+- **Limitação:** o redirecionamento e o HSTS são aplicados após o tráfego HTTP
+  chegar à Cloudflare; para bloquear o primeiro acesso HTTP antes do edge, ativar
+  “Always Use HTTPS” no painel Cloudflare quando houver acesso (não há
+  sessão/API local). **Backup:** `/root/backups/home-https-redirect-20261224-004657`
+  (`homelan.yml` anterior, `700`/`600`); rollback = remover
+  `public-https-redirect.yml` e restaurar `homelan.yml`.
+
+## [Corrigido] — 2026-12-24 — Rotação da senha do LightNVR e WebSocket público
+
+- **Diagnóstico:** a senha real do usuário `admin` no SQLite do LightNVR não
+  era a senha seed do INI, então o login público falhava; além disso, o
+  WebSocket do player (`/go2rtc/api/ws`) retornava `403 WebSocket origin
+  denied`, pois o LightNVR exige `Origin == Host`, o túnel entrega
+  `Host: 192.168.18.254` e o navegador envia
+  `Origin: https://home.ai.slz.br`.
+- **Correção da credencial:** hash `PBKDF2-HMAC-SHA256` (10.000 iterações,
+  salt 16 B, hash 32 B) do `admin` rotacionado no DB e sincronizado com
+  `/opt/docker/secrets/lightnvr/admin_pass.txt` (`600`); seed `[admin] password`
+  do INI alinhado ao mesmo segredo (nenhuma senha foi exibida). Privilégios e
+  sessões existentes preservados.
+- **Correção do WebSocket:** novo bloco `nvr-ws-public` em `public-nvr.yml`,
+  aplicável só a `/go2rtc/api/ws` com `Origin` público exato, encaminha ao
+  nginx interno `painel-traefik:8082`; este restaura
+  `Host: home.ai.slz.br`, mantém `Origin`, `Cookie` e headers de upgrade e
+  remove o `Authorization` do Homepage. A LAN e clientes sem `Origin` seguem
+  direto ao LightNVR. `nginx -t`/reload sem erros e sem erros de router no
+  Traefik.
+- **Validação:** login público `/api/auth/login` = `200`;
+  `/api/auth/verify` autenticado (`admin`, `must_change_password=false`);
+  `/api/streams` e `/go2rtc/api/streams` com sessão = `200`. Handshake público
+  `https://home.ai.slz.br/go2rtc/api/ws?src=cam-18` com Homepage + cookie NVR =
+  `101 Switching Protocols`; fluxo MSE real negociou
+  `video/mp4; codecs="avc1.4D0029"` e entregou 7 frames binários (203.496 B);
+  HLS público também validado: playlist mestre e de mídia `200`
+  (`application/vnd.apple.mpegurl`) e primeiro segmento `200` (`video/mp2t`);
+  sem auth = `401`, sem cookie NVR = `401`; local direto com chave/versão
+  inválida = `400` e `Origin` cruzado = `403`. Sessões criadas nos testes
+  foram revogadas via `/api/auth/sessions` e logout; permaneceu somente a
+  sessão `id=28` pré-existente.
+- **Documentação:** `stacks/lightnvr/README.md`, `docs/services/traefik.md`,
+  `docs/services/homepage.md`, `SECURITY.md` e este changelog.
+- **Backups:** `/root/backups/lightnvr-admin-reset-20261224-002834` (hash/salt
+  anteriores e segredo stale) e `/root/backups/nvr-ws-origin-20261224-003238`
+  (`nginx.conf`, `public-nvr.yml` e INI anteriores; `700`/`600`).
+
+## [Corrigido] — 2026-12-24 — Login do AdGuard no Cloudflare Tunnel e rotação de credencial
+
+- **Diagnóstico (dois defeitos):** (1) o `admin_pass.txt` existente não
+  correspondia ao hash `bcrypt` do `AdGuardHome.yaml` (a API respondia 403);
+  (2) o nginx do `painel-traefik` repassava o header `Authorization: Basic` do
+  Homepage ao AdGuard, que tentava validá-lo como credencial própria, contava
+  falhas e aplicava rate-limit (429 por 15 min). Isso afetava login, assets e
+  checagens sob `/adguard/`.
+- **Correção:** adicionado `proxy_set_header Authorization "";` no upstream do
+  AdGuard em `stacks/traefik/painel/nginx.conf` (o BasicAuth do Homepage é
+  consumido na borda; a sessão do AdGuard usa cookie). Senha `admin` rotacionada
+  para valor forte aleatório (não exibido em logs/docs), com hash `bcrypt`
+  cost 12 no `AdGuardHome.yaml` e segredo regravado em
+  `secrets/adguard/admin_pass.txt` (`600`); `adguard` parado, editado e
+  iniciado, `healthy`. `nginx -t`/reload do `painel-traefik` sem erros.
+- **Validação:** público `POST /adguard/control/login` = 200;
+  `/adguard/` e `/adguard/control/status` com cookie de sessão = 200; sem
+  cookie, status = 401; `/`, `/nvr/` e `/adguard/` sem auth Homepage = 401
+  (`/adguard/` com auth Homepage e sem sessão AdGuard = 302 login). Acesso
+  direto LAN `adguard.home.arpa/control/status` com a nova BasicAuth = 200 e
+  sem auth = 401. Logs do AdGuard sem novas falhas de auth; containers
+  `adguard`, `homepage`, `lightnvr`, `painel-traefik` e `traefik` healthy.
+- **Documentação:** atualizados `stacks/adguard/README.md`,
+  `docs/services/traefik.md`, `docs/services/homepage.md`, `SECURITY.md`,
+  `ARCHITECTURE-DECISIONS.md` (ADR-036) e este changelog.
+- **Backup:** `/root/backups/adguard-auth-fix-20261224-002200` (`700`, arquivos
+  `600`) com `nginx.conf`, `public-adguard.yml`, `AdGuardHome.yaml` e o
+  `admin_pass.txt` anteriores.
+
+## [Adicionado] — 2026-12-23 — Acesso remoto do dashboard e subcaminhos NVR/AdGuard
+
+- **Solicitação:** acessar o dashboard e sistemas do homelab fora da LAN por
+  `https://home.ai.slz.br/`, incluindo LightNVR em subcaminho.
+- **Cloudflare Tunnel:** `cloudflared` 2026.12.2 com `home.ai.slz.br` →
+  `http://localhost:8082` e `httpHostHeader: 192.168.18.254`; DNS e túnel
+  públicos validados (401 sem auth, 200 com auth do Homepage). Sem sessão/API
+  do painel Cloudflare no servidor não há como criar outro Public Hostname;
+  `nvr.ai.slz.br` continua resolvendo para o NOC (`200.80.127.91`). O
+  `sevilla.ai.slz.br` (DoorIA, ADR-034) permanece público e inalterado.
+- **LightNVR em `/nvr/`:** novo `configs/traefik/dynamic/public-nvr.yml`
+  encaminha páginas HTML, API, assets, locales e go2rtc, com `StripPrefix` em
+  `/nvr` e `homepage-auth@file` em todas as rotas. Validados localmente e via
+  Cloudflare: Homepage `/` e NVR `/nvr/`, assets, APIs e locales; sem auth
+  retornam 401. O WebSocket real do frontend é
+  `wss://<host>/go2rtc/api/ws?src=<camera>` (não `/api/ws`); sem sessão NVR
+  retorna 401 JSON, confirmando que a rota alcança o backend, mas o handshake
+  101 não foi validado por não haver login NVR válido (senha real no banco não
+  é a inicial do INI; credenciais não foram alteradas). **(Resolvido em
+  2026-12-24: credencial rotacionada e handshake 101/MSE validados; ver
+  entrada no topo.)**
+- **AdGuard Home em `/adguard/`:** novo
+  `configs/traefik/dynamic/public-adguard.yml` encaminha o prefixo ao nginx
+  já existente do `painel-traefik` (porta interna 8081, rede proxy), que
+  remove `/adguard` antes do AdGuard e reescreve `Location`, redirects e
+  literais de navegação do frontend de volta para `/adguard/...`. O link do
+  Homepage é `https://home.ai.slz.br/adguard/`. Validados local e via
+  Cloudflare: `/adguard` → 308 `/adguard/` → 302 `/adguard/login.html`,
+  login/forgot_password/install e assets 200, `control/status` 401 do
+  AdGuard (não do basicAuth), e reescritas de JS preservando as constantes de
+  base path (`/login.html` interno). Todas as rotas continuam passando por
+  `homepage-auth@file`. A UI autenticada não foi revalidada nesta rodada
+  porque o endpoint de login do AdGuard aplicou rate-limit após a sondagem
+  (causa e correção no registro de 2026-12-24).
+- **Homepage:** o cartão do DoorIA agora aponta para a URL pública já
+  existente `https://sevilla.ai.slz.br/` (ADR-034), funcionando também fora da
+  LAN; os demais cartões seguem com links internos (`*.home.arpa`) por
+  segurança. `/api/services` confirmou os hrefs públicos de AdGuard, LightNVR e
+  DoorIA.
+- **Política/documentação:** registrado o **ADR-036** (Cloudflare Tunnel de
+  saída `home.ai.slz.br`, exceção autorizada; sem portas/regras novas); regra
+  de ouro e A3 do `AGENTS.md`, `SECURITY.md`, `HOME-SERVER.md`,
+  `docs/network/current-network.md` e nota de escopo no ADR-034 atualizados
+  para refletir as exceções ADR-034/036. `home.ai.slz.br` validado novamente:
+  sem auth `401`, com auth `200`.
+- **Backups:** `/root/backups/nvr-path-20261223-153746`,
+  `/root/backups/adguard-path-20261223-154609` e
+  `/root/backups/adguard-proxy-20261223-173113` (configs/links anteriores).
+
+## [Auditado] — 2026-12-17 — Auditoria completa do LightNVR
+
+- **Escopo:** compose/imagem, rede e portas, permissões, configuração INI,
+  banco SQLite, gravações, guard, snapshots/backups, logs, systemd, saúde e
+  kiosk. Imagem continua fixada por digest (`0.48.2`, revisão `674f46af…`);
+  `/api/streams` exige sessão (401), login `admin/admin` retorna 401 (senha
+  real no banco não é a padrão) e o acesso às portas publicadas é restrito à
+  LAN pelo `DOCKER-USER` (`8555/8556`).
+- **Systemd (guarda):** `lightnvr-storage-guard.service` tinha
+  `Wants=opt-lightnvr-recordings.mount`; sem o HD, isso criava jobs de
+  device/fsck/mount presos e fazia `systemctl start` da guarda travar. Removido
+  o `Wants` do mount (mantido apenas `After=` e `Wants=docker.service`);
+  jobs antigos cancelados; `systemctl start` agora retorna em <1 s e a guarda
+  continua monitor-only. Backup da unit em
+  `/root/lightnvr-sem-hd-20261216/lightnvr-storage-guard.service.pre-audit`.
+- **Guarda:** corrigida corrida `find | grep -q` sob `pipefail` (agora captura
+  `find -print -quit` em variável); `chmod 750` no diretório de gravações
+  (SSD e HD) para impedir leitura por outros usuários locais; `var-run`
+  reduzido de `777` para `750`.
+- **Snapshots do DB:** checagem estática de 200 MiB substituída por
+  `2 × tamanho do banco + 200 MiB` (o banco tem ~1,3 GiB), evitando publicar
+  snapshot/tmp sem espaço; backup API + `quick_check`/`integrity_check`
+  mantidos. Teste isolado com banco temporário: OK.
+- **Permissões/logs:** `var-log` 750; `lightnvr.log` 640; `go2rtc.log*` 600
+  (logs rotacionados com URLs RTSP); `/etc/logrotate.d/lightnvr` já aponta para
+  o caminho ativo correto (`var-log/lightnvr.log` e `go2rtc.log`), mantido.
+- **Config/credencial inicial:** `[admin] password` do INI estava com o valor
+  padrão `admin` (usado só como seed; o login real vem da tabela `users`, e
+  `admin/admin` continua 401). Rotacionado para valor aleatório de 48 hex,
+  armazenado em `/opt/docker/secrets/lightnvr/admin_pass.txt` (600 root); INI
+  anterior em
+  `/root/lightnvr-sem-hd-20261216/lightnvr.ini.pre-audit-20261217`.
+  LightNVR reiniciado: healthy, `record=0`, web 200, kiosk com os 11 tiles e
+  `cam-17` visível.
+- **Verificações:** `PRAGMA quick_check(1)` do DB ativo = `ok` (25 s); nenhum
+  MP4 novo após o modo monitor-only (só o cursor de observações de 62 B);
+  `lightnvr-db-snapshot.service` e guarda validados; `postboot-validate` e
+  `audit-pos-reboot` OK; `health-check` sem falhas do LightNVR (WARN esperados
+  de HD ausente/SMART). Durante a auditoria o `load5` passou de 8 (CRIT de CPU
+  do health-check) pela soma do processo `opencode` da sessão (~120% de CPU),
+  Chromium do kiosk com `--disable-gpu` (~130–140%) e go2rtc (~35–45%), não
+  por vazamento do LightNVR.
+- **Achados aceitos/observados:** `cam-17` continua com perda física (cabo/
+  porta PoE) e workaround substream TCP; `cam-99` gera logs `STUCK` por estar
+  sem tile/gravação no monitor-only (ruído do watchdog, não afeta a grade);
+  ~1,4 GiB de MP4 antigos permanecem no SSD sob o mountpoint (ocultos quando o
+  HD volta) e podem ser arquivados/removidos depois; `force_mfa_on_login=false`
+  e `trusted_proxy_cidrs` vazio foram mantidos por compatibilidade/segurança.
+
+## [Corrigido] — 2026-12-16 — LightNVR em monitor-only sem HD de gravação
+
+- **Solicitação:** manter o LightNVR funcionando e monitorando (live view/API)
+  mesmo sem o HD de gravação (`UUID 204f585b-…`) presente.
+- **Diagnóstico:** `/opt/lightnvr-recordings` estava no SSD raiz (`/`), com
+  `root:root 755`; o container `lightnvr` entrava em crash-loop
+  (`Restarting (1)`, 38 restarts) porque o entrypoint exige escrita por
+  `10001:10001`. O guard antigo mantinha o container rodando, mas permitia
+  gravação no SSD e só parava o NVR em emergência quando a raiz passasse de
+  90%, comprometendo o monitoramento. Também havia 1,4 GB de MP4 antigos no SSD.
+- **Correção:** `/opt/scripts/lightnvr-storage-guard.sh` revisado para modo
+  **monitor-only**: corrige ownership do mountpoint no SSD, salva as flags
+  `record` em `/opt/docker/data/monitoring/lightnvr-record-state.txt`, grava
+  `record=0` em todos os streams, reinicia o container e o mantém rodando sem
+  gravar no SSD. Quando o HD volta, restaura as flags e reinicia o container;
+  o bind obsoleto (`st_dev`) continua coberto. `health-check.sh` passa a
+  classificar `nvr_mount` como **WARN** no monitor-only confirmado e **CRIT**
+  apenas se `record=1` ou o estado estiver ausente.
+- **Validação:** `lightnvr` `Up (healthy)`, `/api/health` 200, web
+  `https://nvr.home.arpa/` 200; live view via `go2rtc` (`cam-18` 1080p15)
+  funcionando; 0 novos MP4 após 18:31; 12 câmeras ativas com `record=0`
+  (`cam-16` já desabilitada); guard idempotente no segundo ciclo. A descoberta
+  ONVIF automática foi desabilitada (`discovery_enabled = false`, backup em
+  `lightnvr.ini.pre-onvif-disable`) para eliminar o erro de startup
+  conhecido; as 13 streams são estáticas (`is_onvif=0`), sem impacto no live
+  view.
+- **Validação pós-boot:** `postboot-validate.sh` e `audit-pos-reboot.sh`
+  ajustados para reconhecer o monitor-only confirmado; revalidados com
+  `FORCE=1` (`RESULTADO: OK`), units falhas antigas limpas com
+  `systemctl reset-failed`; `health-check.sh` agora só mantém WARN de HD
+  ausente/monitor-only e SMART do HD ausente (sem `nvr_mount` CRIT nem units
+  falhas).
+- **`cam-17` — workaround substream TCP:** reboot via ISAPI retornou OK, mas a
+  perda física persistiu (8,7% ociosa, 12% sob stream, link 10 Mbps half e
+  erros de decodificação; ARP só com o MAC da câmera e NIC do host sem erros).
+  Para manter o monitoramento utilizável até a troca física de cabo/porta,
+  `streams.protocol=0` e `go2rtc_source_override` da `cam-17` passou a apontar
+  para o substream (`/Streaming/Channels/102#transport=tcp#timeout=30`);
+  grade e fullscreen usam temporariamente 640×360 TCP. Validação via go2rtc:
+  `cam-17`, `cam-17_sub` e `cam-18_sub` com `rc=0` e 0 erros; o main 1080p
+  continua degradado pela falha física. Rollback: `protocol=1`, override de
+  volta para a URL principal com `#transport=udp#timeout=30` e reiniciar o
+  container.
+- **`health-check.sh`:** corrigida corrida em `ip route | grep -q '^default'`
+  com `pipefail`, que gerava CRIT intermitente falso de rota default; agora usa
+  `ip route show default` capturado em variável. Também passou a repetir a
+  consulta DNS até 3 vezes antes de marcar `dns_adguard` como CRIT, evitando
+  falso positivo quando o upstream DoH do AdGuard expira uma consulta.
+  Revalidado: apenas WARN de HD ausente/monitor-only e SMART ausente (além de
+  load5 transitório durante a bateria de testes).
+- **Kiosk preso em “404 page not found”:** o Chromium do console ficou na
+  página 404 aberta às 18:04 após 360 s sem backend 2xx durante o crash-loop do
+  LightNVR, mesmo depois do NVR voltar; por isso a TV não mostrava imagem
+  embora o `cam-17` já servisse o substream TCP. `/usr/local/bin/homelab-kiosk`
+  agora aguarda HTTP 2xx sem limite (log a cada 60 s) antes de abrir o
+  Chromium; backup em
+  `/root/lightnvr-sem-hd-20261216/homelab-kiosk.pre-wait-fix`. Kiosk
+  reiniciado e validado: grade 4×3 com 11 tiles, `cam-17` visível e
+  `cam-17_sub` com consumidor `webrtc/whep` ativo.
+- **Backup/rollback:** `/root/lightnvr-sem-hd-20261216/` (700) com
+  `lightnvr.db`, WAL/SHM, script do guard, `docker-compose.yml` e
+  `lightnvr.ini`. Para reverter, restaurar o script e o DB do backup, ajustar
+  ownership de `/opt/lightnvr-recordings` para `10001:10001` e reiniciar o
+  container — somente com o HD montado, para não voltar a gravar no SSD.
+- **Docs/scripts:** `stacks/lightnvr/README.md` (§Proteção contra HD desmontado,
+  §Monitoramento), `monitoring/README.md`, `monitoring/health-check.sh`,
+  `scripts/audit-pos-reboot.sh` e `/opt/scripts/postboot-validate.sh`
+  atualizados.
+
 ## [Alterado] — 2026-12-15 — DNS: Pi-hole substituído pelo AdGuard Home
 
 - **Solicitação:** migrar do Pi-hole para o AdGuard Home mantendo o mesmo IP
@@ -525,7 +1322,7 @@
   containers (9 → 18) e inclui as Etapas 31/31.5 e os painéis de gestão.
 - **Guarda de segredos:** `scripts/check-secrets.sh` trata
   `stacks/dooria/patches/*.patch` como documentação (placeholders de formato de
-  URL como `rtsp://[user:pass@]host`), evitando falso positivo no pre-commit
+  URL como `rtsp://<redacted>@]host`), evitando falso positivo no pre-commit
   sem afrouxar a checagem de valores reais.
 - **Precisão de fatos:** alinhados ao host em 2026-12-08 — Debian **13.8**,
   kernel **`6.12.116`** em uso com **`6.12.121` instalado (reboot pendente)**,
@@ -1520,7 +2317,7 @@
 
 ## [Corrigido] — 2026-10-27 — LightNVR: go2rtc.yaml expunha senha RTSP em texto claro com permissão 644
 
-- **Achado de auditoria:** `/opt/docker/data/lightnvr/etc-lightnvr/go2rtc/go2rtc.yaml` continha a senha RTSP (`admin:<REDACTED>`) em texto claro em cada URL de stream (`rtsp://admin:...@192.168.18.x:554/...`) e estava com permissao `644` (legivel por todos), enquanto `lightnvr.ini` ja estava `600`. Viola a regra de segredos (senhas nao em configuracao legivel por todos).
+- **Achado de auditoria:** `/opt/docker/data/lightnvr/etc-lightnvr/go2rtc/go2rtc.yaml` continha a senha RTSP (`admin:<REDACTED>`) em texto claro em cada URL de stream (`rtsp://<redacted>@192.168.18.x:554/...`) e estava com permissao `644` (legivel por todos), enquanto `lightnvr.ini` ja estava `600`. Viola a regra de segredos (senhas nao em configuracao legivel por todos).
 - **Causa raiz:** o go2rtc/LightNVR exige user:pwd na URL RTSP; o arquivo era deixado com permissao padrao 644.
 - **Correcao:** `chmod 600 go2rtc.yaml` (somente root le/escrita). O container roda como root e monta o caminho rw, entao segue funcionando.
 - **Validacao:** permissao confirmada `600`; container `lightnvr` segue `running healthy`; dashboard via Traefik (nvr.home.arpa) HTTP 200; as 10 camereas respondem na porta 554 e gravaram mp4 hoje (27 out); snapshot diario (integrity=ok, rotacao 3) e storage-guard (HD montado, protege SSD) seguem operacionais.
@@ -2320,7 +3117,7 @@
   (`cam-totem-xpe`, integrada), 3 áreas sociais comuns (`cam-garagem-entrada`,
   `cam-hall-social`, `cam-salao-festas`) e 1 área técnica restrita
   (`cam-guarita-interna`).
-- Usuário de teste `morador`/`morador123` (unidade `101`, `u-101`) para
+- Usuário de teste `morador`/`(senha de teste histórica removida)` (unidade `101`, `u-101`) para
   validar o `PolicyEngine.ACESSAR_CAMERA`: morador vê **4** câmeras (totem +
   sociais), a técnica é filtrada (`GET /api/v1/cameras`) e devolve **403** no
   stream. Admin vê as 5. Validado fim-a-fim via API (login→listagem→stream).
@@ -4157,7 +4954,7 @@
   `index.html` carregava `window.__TRF_AUTH__ = "Basic " + btoa(...)` com
   usuário e senha em texto puro. Quem abrisse a página lia a senha — e a página
   é servida a qualquer cliente autorizado a ver o HTML.
-  - Causa raiz do hack: ao validar com `http://user:pass@host/`, o navegador
+  - Causa raiz do hack: ao validar com `http://<redacted>@host/`, o navegador
     **rejeita** `fetch()` relativo com credenciais na URL
     (`Request cannot be constructed from a URL that includes credentials`).
     Era um **artefato do método de teste**, não um defeito de produção.
@@ -4176,7 +4973,7 @@
 
 ### NVR
 - **Câmera Axis 192.168.18.10 integrada** como `cam-10-192.168.18.10`
-  (`rtsp://…@192.168.18.10:554/axis-media/media.amp`).
+  (`rtsp://<redacted>@192.168.18.10:554/axis-media/media.amp`).
   - Diagnóstico: a Axis exige **autenticação Digest** (`401`,
     `WWW-Authenticate: Digest realm="AXIS_B8A44F02447A"`); ONVIF também exige
     credencial (`SOAP Fault`). Verificado com `ffprobe` que **as mesmas

@@ -1,0 +1,98 @@
+# Acesso ao LightNVR por subcaminho no mesmo hostname do Homepage.
+#
+# O frontend do LightNVR chama a API em /api/... na raiz e navega para páginas
+# como /login.html e /streams.html. Por isso /nvr usa StripPrefix apenas para
+# ativos/páginas servidos sob o prefixo, enquanto as rotas absolutas do app
+# (API, assets, CSS, locales, go2rtc e HTML) são encaminhadas ao mesmo serviço.
+# Todas as rotas passam por homepage-auth@file e ficam restritas à porta LAN
+# 8082 / túnel Cloudflare; não abrem portas novas.
+
+http:
+  middlewares:
+    # Descarta a credencial BasicAuth do Homepage já validada pelo Traefik;
+    # o LightNVR autentica o usuário pela sessão própria. Evita expor a senha
+    # do painel ao backend do NVR (mesmo padrão do Nginx do AdGuard).
+    nvr-strip-auth:
+      headers:
+        customRequestHeaders:
+          Authorization: ""
+    nvr-strip:
+      stripPrefix:
+        prefixes: ["/nvr"]
+
+  routers:
+    # Login via proxy interno para marcar o cookie `session` como Secure somente
+    # no HTTPS público (CF-Visitor https); LAN HTTP/IP segue sem Secure.
+    nvr-login-public:
+      rule: 'Host(`192.168.18.254`) && Path(`/api/auth/login`)'
+      entryPoints: [homelan]
+      service: nvr-login-public-svc
+      priority: 340
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file]
+
+    # O LightNVR valida Origin == Host no WebSocket. O túnel entrega
+    # Host 192.168.18.254; para o navegador público, o Nginx interno restaura
+    # Host home.ai.slz.br antes de falar com o LightNVR. Clientes sem Origin
+    # (e a LAN) continuam indo direto pelo roteamento normal abaixo.
+    nvr-ws-public:
+      rule: 'Host(`192.168.18.254`) && Path(`/go2rtc/api/ws`) && HeaderRegexp(`Origin`, `^https://home[.]ai[.]slz[.]br$`)'
+      entryPoints: [homelan]
+      service: nvr-ws-public-svc
+      priority: 330
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file]
+
+    # HTML sob /nvr/ (index, login, streams etc.) recebe no-transform para a
+    # Cloudflare não injetar o beacon; assets em /nvr/assets seguem na rota
+    # nvr-path-public sem alterar cache.
+    nvr-path-html-public:
+      rule: 'Host(`192.168.18.254`) && PathRegexp(`^/nvr$|^/nvr/$|^/nvr/[^/]+\.html$`)'
+      entryPoints: [homelan]
+      service: lightnvr@docker
+      priority: 325
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file, nvr-strip@file, public-html-no-transform@file]
+
+    nvr-path-public:
+      rule: 'Host(`192.168.18.254`) && (Path(`/nvr`) || PathPrefix(`/nvr/`))'
+      entryPoints: [homelan]
+      service: lightnvr@docker
+      priority: 320
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file, nvr-strip@file]
+
+    nvr-api-public:
+      rule: 'Host(`192.168.18.254`) && PathRegexp(`^/api/(?:audit|auth/(?:login|logout|sessions|trusted-devices|users|verify)|authorization|camera-collections|camera-favorites|camera-tags|cameras|client-config|detection|event-destinations|event-routes|events|fleet|frame\.jpeg|health|hls|ice-servers|integrations|internal|investigation-bookmarks|investigations|live|locations|lpr|metrics|motion|observations|onvif|openapi\.json|preload|recordings|reload|settings|setup|snapshots|storage|storage-archive|storage-compliance|storage-migrations|storage-policies|storage-pools|storage-targets|stream|stream\.m3u8|streams|system|telemetry|timeline|ui|v1|webrtc|ws)(?:/|$)`)'
+      entryPoints: [homelan]
+      service: lightnvr@docker
+      priority: 310
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file]
+
+    nvr-pages-public:
+      rule: 'Host(`192.168.18.254`) && PathRegexp(`^/(?:index|login|hls|investigation|plates|recordings|settings|streams|system|timeline|users|api-docs)\.html$|^/logout$`)'
+      entryPoints: [homelan]
+      service: lightnvr@docker
+      priority: 310
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file, public-html-no-transform@file]
+
+    nvr-static-public:
+      rule: 'Host(`192.168.18.254`) && PathRegexp(`^/(?:assets|css|img|hls|go2rtc|api-docs-vendor)(?:/|$)`)'
+      entryPoints: [homelan]
+      service: lightnvr@docker
+      priority: 310
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file]
+
+    nvr-locales-public:
+      rule: 'Host(`192.168.18.254`) && PathRegexp(`^/locales/[^/]+\.(json|png)$`)'
+      entryPoints: [homelan]
+      service: lightnvr@docker
+      priority: 310
+      middlewares: [lan-plain-headers@file, homepage-auth@file, nvr-strip-auth@file]
+
+  services:
+    nvr-login-public-svc:
+      loadBalancer:
+        servers:
+          - url: "http://painel-traefik:8083"
+
+    nvr-ws-public-svc:
+      loadBalancer:
+        servers:
+          - url: "http://painel-traefik:8082"

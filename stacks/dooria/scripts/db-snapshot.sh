@@ -143,11 +143,18 @@ if [ "$(cat "$STAMP_FILE" 2>/dev/null || true)" != "$STAMP_TS" ]; then
 fi
 
 # --- retencao (manter os RET mais recentes) ---------------------------------
-while IFS= read -r old; do
-  [ -z "$old" ] && continue
-  rm -f -- "$old"
-  LOG_MSG "expirou: $(basename "$old")"
-done < <(ls -1 "$SNAP_DIR"/dooria-*.dump 2>/dev/null | sort | head -n "-$RET")
+mapfile -t SNAPS < <(
+  find "$SNAP_DIR" -maxdepth 1 -type f \
+    -regextype posix-extended -regex '.*/dooria-[0-9]{8}-[0-9]{6}\.dump' \
+    -printf '%T@ %p\n' 2>/dev/null | sort -nr | cut -d' ' -f2-
+)
+if [ "${#SNAPS[@]}" -gt "$RET" ]; then
+  for old in "${SNAPS[@]:$RET}"; do
+    [ -z "$old" ] && continue
+    rm -f -- "$old"
+    LOG_MSG "expirou: $(basename "$old")"
+  done
+fi
 
 LOG_MSG "=== fim snapshot DoorIA (OK) ==="
 exit 0

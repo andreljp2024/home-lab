@@ -24,7 +24,9 @@ def load_env(path):
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, _, v = line.partition("=")
-            env[k.strip()] = v.strip()
+            # Compose interpola env_file (e o .env): '$' literal deve ser '$$'.
+            # Desescapa para que o YAML receba o valor real (ex.: senha com '$').
+            env[k.strip()] = v.strip().replace("$$", "$")
     return env
 
 

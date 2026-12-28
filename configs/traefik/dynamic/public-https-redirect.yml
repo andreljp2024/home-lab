@@ -1,0 +1,20 @@
+# Redireciona acesso HTTP público (Cloudflare) para HTTPS, sem afetar o
+# entrypoint homelan na LAN. A Cloudflare sinaliza o esquema original no
+# header CF-Visitor; apenas requisições HTTP do túnel casam com a regra.
+# O destino é explícito (home.ai.slz.br) porque o túnel entrega
+# Host: 192.168.18.254 ao Traefik.
+http:
+  middlewares:
+    public-http-redirect:
+      redirectRegex:
+        regex: '^https?://(?:192[.]168[.]18[.]254(?::8082)?|home[.]ai[.]slz[.]br)/(.*)'
+        replacement: 'https://home.ai.slz.br/${1}'
+        permanent: true
+
+  routers:
+    public-http-to-https:
+      rule: 'Host(`192.168.18.254`) && HeaderRegexp(`CF-Visitor`, `"scheme":"http"`)'
+      entryPoints: [homelan]
+      service: noop@internal
+      priority: 1000
+      middlewares: [public-http-redirect@file]

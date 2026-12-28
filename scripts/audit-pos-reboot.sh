@@ -19,8 +19,15 @@ EXPECTED_CONTAINERS="${EXPECTED_CONTAINERS:-19}"
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id)
 OUT="/opt/reports/pos-reboot-audit-${BOOT_ID:0:8}.txt"
 NVR=/opt/lightnvr-recordings
+DB=/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/lightnvr.db
+RECORD_STATE=/opt/docker/data/monitoring/lightnvr-record-state.txt
 RC=0
 FAILS=0
+RECORD_ON=$(sqlite3 "$DB" "SELECT COUNT(*) FROM streams WHERE record=1;" 2>/dev/null || echo "")
+MONITOR_ONLY=0
+if [ -f "$RECORD_STATE" ] && [ "$RECORD_ON" = "0" ]; then
+  MONITOR_ONLY=1
+fi
 
 if [ -e "$OUT" ] && [ "${FORCE:-0}" != "1" ]; then
   echo "audit-pos-reboot: relatorio deste boot ja existe ($OUT)"
@@ -72,15 +79,20 @@ docker ps --format '  {{.Names}} — {{.Status}}' 2>/dev/null >>"$OUT"
 echo >>"$OUT"; echo "## ARMAZENAMENTO / CFTV" >>"$OUT"
 if findmnt -n "$NVR" >/dev/null 2>&1; then
   ok "HD do NVR montado: $(findmnt -n -o SOURCE,FSTYPE "$NVR" | tr -s ' ')"
+  cams=$(find "$NVR/mp4" -type f -name '*.mp4' -mmin -10 2>/dev/null | sed 's#.*/mp4/##' | cut -d/ -f1 | sort -u)
+  ncams=$(printf '%s\n' "$cams" | grep -c . || true)
+  if [ "$ncams" -ge 10 ]; then ok "$ncams cameras com gravacao nos ultimos 10 min"; else
+    bad "$ncams cameras com gravacao nos ultimos 10 min (esperado >=10): $(echo $cams | tr '\n' ' ')"
+  fi
+  if printf '%s\n' "$cams" | grep -qx 'cam-99'; then info "cam-99 gravando (camera online; health deve recuperar)"; else info "cam-99 sem gravacao recente (offline conhecido; health mantem CRIT)"; fi
 else
-  bad "HD do NVR NAO montado em $NVR"
+  if [ "$MONITOR_ONLY" -eq 1 ]; then
+    ok "HD do NVR ausente — modo monitor-only confirmado (record=0; gravacao desativada)"
+    info "checagem de frescor de gravacao ignorada (monitor-only)"
+  else
+    bad "HD do NVR NAO montado em $NVR"
+  fi
 fi
-cams=$(find "$NVR/mp4" -type f -name '*.mp4' -mmin -10 2>/dev/null | sed 's#.*/mp4/##' | cut -d/ -f1 | sort -u)
-ncams=$(printf '%s\n' "$cams" | grep -c . || true)
-if [ "$ncams" -ge 10 ]; then ok "$ncams cameras com gravacao nos ultimos 10 min"; else
-  bad "$ncams cameras com gravacao nos ultimos 10 min (esperado >=10): $(echo $cams | tr '\n' ' ')"
-fi
-if printf '%s\n' "$cams" | grep -qx 'cam-99'; then info "cam-99 gravando (camera online; health deve recuperar)"; else info "cam-99 sem gravacao recente (offline conhecido; health mantem CRIT)"; fi
 
 echo >>"$OUT"; echo "## REDE / DNS / BORDA" >>"$OUT"
 ip=$(ip -4 -o addr show enp6s0 2>/dev/null | awk '{print $4}')

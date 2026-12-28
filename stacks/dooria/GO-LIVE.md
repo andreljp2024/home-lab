@@ -1,16 +1,19 @@
-# DoorIA — Runbook de go-live
+# DoorIA — Runbook de go-live físico
 
-Passo a passo para tirar o stack DoorIA da **homologação**
-(`NODE_ENV=development`, `HARDWARE_MODE=simulated`) e colocá-lo em **produção**
-(SIP real + relé físico). Cada passo indica a validação e o rollback.
+O perfil web/API já opera em **produção** (`NODE_ENV=production`,
+`DEPLOY_TARGET=production`, validado em 2026-12-26), com painel público em
+`https://sevilla.ai.slz.br`; `HARDWARE_MODE=simulated`. Este runbook cobre os
+passos restantes para o **go-live físico** (SIP real + relé físico) e a
+mudança para `HARDWARE_MODE=real`. Cada passo indica a validação e o rollback.
 
 - Host: `homelab` (`192.168.18.254`). Interfone: **XPE-3115-IP** `192.168.18.98`.
 - Segredos: `/opt/docker/secrets/dooria/app.env` (600). **Nunca** versionar.
 - Diagnóstico: `stacks/dooria/scripts/preflight.sh` (deve fechar **0 FAIL`) e
   `scripts/smoke-test.sh` (26 OK + 1 SKIP).
 
-> Ordem obrigatória: **1→2→3** (dados) → **4** (validação strict) → **5**
-> (produção). O totem só registra depois da config física (Passo 1).
+> Ordem obrigatória para o go-live físico: **1→2→3** (dados) → **4** (validação
+> strict) → **5** (hardware real). O perfil web já opera em produção; o totem
+> só registra depois da config física (Passo 1).
 
 ---
 
@@ -82,7 +85,7 @@ Editar `/opt/docker/secrets/dooria/app.env` (nunca versionar):
 | `CONDO_ZIP` | CEP (`00000-000`) |
 | `CONDO_PHONE` | telefone do condomínio |
 | `INITIAL_ADMIN_USER` | usuário do super_admin inicial (padrão `admin`) |
-| `INITIAL_ADMIN_PASSWORD` | senha do super_admin inicial (**usada no login por credenciais da UI**) |
+| `INITIAL_ADMIN_PASSWORD` | senha do super_admin inicial (**usada no login por credenciais da UI**; manter sincronizada com o hash `scrypt` em `system_users`) |
 | `INITIAL_ADMIN_EMAIL` | e-mail do super_admin (não pode ser placeholder) |
 
 Vídeo do interfone no painel. O caminho RTSP do XPE já foi **resolvido**
@@ -226,10 +229,10 @@ Checklist de campo para imprimir/executar no totem e portão:
 ## Rollback
 
 ```bash
-# volta ao perfil homologação (sem tocar no banco)
+# NÃO reverter para development com o painel exposto na WAN (ADR-034).
+# Para rollback físico mantendo o perfil de produção web:
 cd /opt/docker/stacks/dooria
-# editar secrets/dooria/app.env: NODE_ENV=development, DEPLOY_TARGET=homolog,
-#                               HARDWARE_MODE=simulated
+# editar secrets/dooria/app.env: HARDWARE_MODE=simulated
 docker compose up -d --force-recreate dooria-app
 ```
 

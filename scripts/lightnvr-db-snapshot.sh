@@ -73,7 +73,14 @@ if [ -z "${FREE_KB:-}" ]; then
   ERRO "nao foi possivel medir espaco em $SNAP_DIR."
   exit 1
 fi
-MIN_KB=204800    # 200 MiB: snapshot tipico ~95 MiB + folga p/ tmp + crescimento
+DB_KB=$(du -k "$DB" 2>/dev/null | awk '{print $1}')
+if [ -z "${DB_KB:-}" ] || ! [ "$DB_KB" -gt 0 ] 2>/dev/null; then
+  ERRO "nao foi possivel medir o tamanho de $DB."
+  exit 1
+fi
+# O snapshot e o tmp tem o tamanho do banco ativo (~1,3 GiB hoje); exigir
+# 2x o banco + 200 MiB evita publicar snapshot e encher o destino.
+MIN_KB=$((DB_KB * 2 + 204800))
 if [ "$FREE_KB" -lt "$MIN_KB" ]; then
   ERRO "espaco insuficiente em $SNAP_DIR (${FREE_KB} KiB < ${MIN_KB} KiB)."
   exit 1

@@ -15,15 +15,13 @@ ENVF="${DOORIA_ENV_FILE:-/opt/docker/secrets/dooria/app.env}"
 BASE="${DOORIA_BASE_URL:-https://portaria.home.arpa}"
 HOSTHDR="portaria.home.arpa"
 RESOLVE=(-sk --http1.1 -H 'Connection: close' --resolve "${HOSTHDR}:443:127.0.0.1")
+PUB="https://sevilla.ai.slz.br"
+PUBRES=(-sk --http1.1 -H 'Connection: close' --resolve "sevilla.ai.slz.br:443:127.0.0.1")
 
 if [ ! -r "$ENVF" ]; then
   echo "ERRO: segredo nao encontrado/legivel: $ENVF" >&2
   exit 2
 fi
-
-U=$(awk -F= '/^INITIAL_ADMIN_USER=/{print $2}' "$ENVF")
-P=$(awk -F= '/^INITIAL_ADMIN_PASSWORD=/{print $2}' "$ENVF")
-[ -n "$U" ] && [ -n "$P" ] || { echo "ERRO: credenciais do admin ausentes em $ENVF" >&2; exit 2; }
 
 pass=0; fail=0
 chk() { # nome esperado obtido
@@ -31,16 +29,71 @@ chk() { # nome esperado obtido
   else echo "  FAIL $1 (esperado $2, obtido $3)"; fail=$((fail+1)); fi
 }
 
-TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+TMP=$(mktemp -d); chmod 700 "$TMP"; trap 'rm -rf "$TMP"' EXIT
+
+# Le e desquote o .env em Python e grava o corpo JSON com modo 600, sem
+# interpolar a senha na linha de comando/JSON (suporta aspas, $ e espacos).
+if ! python3 - "$ENVF" "$TMP/login-body.json" <<'PY'
+import json
+import os
+import pathlib
+import sys
+
+env_path, out_path = sys.argv[1], sys.argv[2]
+wanted = ('INITIAL_ADMIN_USER', 'INITIAL_ADMIN_PASSWORD')
+values = {}
+for raw in pathlib.Path(env_path).read_text(encoding='utf-8').splitlines():
+    line = raw.strip()
+    if not line or line.startswith('#') or '=' not in line:
+        continue
+    key, val = line.split('=', 1)
+    key = key.strip()
+    if key not in wanted:
+        continue
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        quote = val[0]
+        val = val[1:-1]
+        if quote == '"':
+            val = val.replace('\\\\', '\\').replace('\\"', '"')
+    values[key] = val
+
+if not values.get('INITIAL_ADMIN_USER') or not values.get('INITIAL_ADMIN_PASSWORD'):
+    raise SystemExit(1)
+
+fd = os.open(out_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+    json.dump({
+        'username': values['INITIAL_ADMIN_USER'],
+        'password': values['INITIAL_ADMIN_PASSWORD'],
+    }, fh)
+PY
+then
+  echo "ERRO: credenciais do admin ausentes em $ENVF" >&2
+  exit 2
+fi
 
 code=$(curl "${RESOLVE[@]}" -o "$TMP/login.json" -w '%{http_code}' -X POST \
   "$BASE/api/v1/auth/login" -H 'Content-Type: application/json' \
-  -d "{\"username\":\"$U\",\"password\":\"$P\"}")
+  --data-binary "@$TMP/login-body.json")
 chk "login super_admin" 200 "$code"
 
 TOKEN=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$TMP/login.json")
 if [ -z "$TOKEN" ]; then echo "  sem token - abortando"; echo "RESULTADO: $pass OK, $fail FAIL"; exit 1; fi
 AUTH="Authorization: Bearer $TOKEN"
+
+for blocked in server.cjs server.cjs.map; do
+  c=$(curl "${RESOLVE[@]}" -o "$TMP/r.json" -w '%{http_code}' "$BASE/$blocked")
+  chk "GET /$blocked bloqueado" 404 "$c"
+done
+
+# Guarda de spoof de IP: pela rota publica, X-Forwarded-For forjado pelo
+# cliente nao pode fazer o app acreditar que a origem e 127.0.0.1/XPE.
+c=$(curl "${PUBRES[@]}" -o "$TMP/r.json" -w '%{http_code}' -X POST \
+  -H 'Content-Type: application/json' -H 'X-Forwarded-For: 127.0.0.1' \
+  -H 'X-Real-IP: 127.0.0.1' -d '{"unitNumber":"101"}' \
+  "$PUB/api/v1/calls/xpe/start")
+chk "POST /calls/xpe/start XFF forjado na rota publica -> 403" 403 "$c"
 
 for ep in condominium units gates cameras finance/bills iot/devices \
           devices/cameras audit events xpe/config system/status; do

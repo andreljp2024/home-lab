@@ -11,11 +11,15 @@ integrada ao Home Lab sem `network_mode: host` e sem alterar stacks existentes.
 
 | Container | Imagem (digest) | Rede | Portas no host | Papel |
 |---|---|---|---|---|
-| `dooria-postgres` | `postgres:16-alpine` | dooria-net | — | Banco (18 tabelas) |
+| `dooria-postgres` | `postgres:16-alpine` | dooria-net | — | Banco (21 tabelas) |
 | `dooria-app` | `dooria-app:homolog` (build) | dooria-net + proxy | — (Traefik) | Painel/API Node na 3000 |
 | `dooria-asterisk` | `andrius/asterisk:20-alpine` | dooria-net | `5060/udp`, `10000-10100/udp`, `8089/tcp` | SIP/PJSIP + AMI 5038 |
 | `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` | dooria-net | `8555/tcp+udp` | RTSP→WebRTC |
 
+- Painel público (WAN): `https://sevilla.ai.slz.br` (Traefik `websecure` +
+  TLS Let's Encrypt, rota `to-dooria-sevilla@file`; ADR-034). Web/API em
+  `NODE_ENV=production`/`DEPLOY_TARGET=production`; SIP, RTP, WSS e go2rtc
+  seguem **LAN-only**. `HARDWARE_MODE=simulated` (sem acionamento físico).
 - Painel: `https://portaria.home.arpa` (Traefik + TLS interno; DNS no Pi-hole).
 - Painel por IP na LAN (sem DNS): `http://192.168.18.254:8083` (entrypoint
   `homelandooria`, rota `dooria-lan-ip`). Para aparelhos com DNS externo que
@@ -31,9 +35,7 @@ Git). O Compose lê esse arquivo via `.env` (symlink) e como `env_file`.
 `pjsip.conf`/`manager.conf` são gerados no start — **nunca** versionados.
 
 `XPE_RTSP_PASSWORD` e `GO2RTC_CAMERA_PORTARIA_URL` já **resolvidos**. Campos
-`CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...` **preenchidos em homolog** (valores
-do local a confirmar no go-live). Único pendente de env: `XPE_SIP_SECRET` na UI
-do device (ver §Pendências).
+`CONDO_NAME/TRADING_NAME/CNPJ/CITY/STATE/...` **preenchidos** (valores do local a confirmar no go-live). Único pendente de env: `XPE_SIP_SECRET` na UI do device (ver §Pendências).
 
 ## Operação
 
@@ -63,7 +65,7 @@ Três scripts em `stacks/dooria/scripts/` (todos leem só `secrets/dooria/app.en
 não imprimem segredos e retornam `!= 0` se houver falha):
 
 ```bash
-bash stacks/dooria/scripts/smoke-test.sh        # 23 checagens funcionais (modo simulado)
+bash stacks/dooria/scripts/smoke-test.sh        # 28 OK + 1 SKIP de origem externa sem alpine:3.20 (modo simulado)
 bash stacks/dooria/scripts/preflight.sh         # prontidão para go-live
 bash stacks/dooria/scripts/restore-test.sh      # prova que o último dump restaura
 bash stacks/dooria/scripts/detect-cameras.sh    # detecção RTSP/ONVIF na LAN
@@ -86,18 +88,23 @@ bash stacks/dooria/scripts/watch-xpe-sip.sh     # monitor AO VIVO do SIP do devi
   `202`; sem o header → `401`) e desregistra no fim. É o par server-side do
   `check-totem-sip.sh` (que depende do device).
 
-- **`smoke-test.sh`** — login `super_admin`, 11 GETs autenticados, DTMF válido
-  (`202`) e inválido (`400`), trigger de portão e relé (`202`), `401` sem auth,
-  os checks de **ACL SIP** do Asterisk (4 endpoints + origem permitida/negada) e
-  uma **guarda de regressão do wiring do DTMF** (`features.conf` registra
-  `door_pedestre`/`door_garagem`; `dooria-totem` inclui `dooria-features` e seta
-  `DYNAMIC_FEATURES`). Resultado na homologação: **26 OK + 1 SKIP** (imagem `alpine:3.20` ausente).
+- **`smoke-test.sh`** — login `super_admin`, guarda de exposição estática
+  (`/server.cjs` e `/server.cjs.map` devem retornar `404`), 11 GETs autenticados,
+  DTMF válido (`202`) e inválido (`400`), trigger de portão e relé (`202`),
+  `401` sem auth, os checks de **ACL SIP** do Asterisk (4 endpoints + origem
+  permitida/negada) e uma **guarda de regressão do wiring do DTMF**
+  (`features.conf` registra `door_pedestre`/`door_garagem`; `dooria-totem`
+  inclui `dooria-features` e seta `DYNAMIC_FEATURES`). Resultado atual: **28 OK,
+  0 FAIL + 1 SKIP** (imagem `alpine:3.20` ausente). O script desquota aspas
+  simples/duplas do `app.env` ao ler o IAP (sem imprimir segredo) e cria o corpo
+  JSON temporário com modo `600`; o parser antigo enviava as aspas e causava
+  `401`.
 - **`preflight.sh`** — segredos (modo 600), 4 containers `healthy`, DNS +
   Traefik, `/health/ready` (dependências), PJSIP (`transport-udp`, ramal `100`),
   portas publicadas, **validador de produção em dry-run** (`docker run`
   efêmero, não sobe serviço), alcance do XPE (ping/RTSP/SIP), **detecção das
   câmeras do DoorIA** (RTSP/ONVIF, sem credenciais) e firewall.
-  Resultado atual: **23 OK, 1 WARN, 0 FAIL**.
+  Resultado atual: **24 OK, 0 WARN, 0 FAIL**.
 - **`restore-test.sh`** — duas fases num Postgres **descartável** (mesma imagem,
   `--network none`, `docker rm -f` no fim): **Fase 1** restaura o dump
   **armazenado** mais recente e confere o esquema (tabelas + colunas/tipos);
@@ -194,18 +201,25 @@ só responde com credenciais**. O `192.168.18.99` **não** é o totem: é um
 fora do escopo do DoorIA**. `.98` casa com `XPE_IP`. O caminho RTSP é resolvido
 automaticamente pelo detector assim que `XPE_RTSP_PASSWORD` for preenchida.
 
-## Perfil atual: HOMOLOGAÇÃO
+## Perfil atual: PRODUÇÃO WEB (hardware simulado)
 
-`NODE_ENV=development`, `DEPLOY_TARGET=homolog`, `HARDWARE_MODE=simulated`.
-**Não** é go-live. O modo produção do DoorIA exige `CONDO_*` reais e falha no
-bootstrap sem eles (`productionValidator`).
+`NODE_ENV=production`, `DEPLOY_TARGET=production`, `HARDWARE_MODE=simulated`
+(constatado em 2026-12-26; `/api/v1/health/ready` retorna
+`productionConfig=valid` com Postgres/Asterisk/AMI/configuração OK).
+**Não** é go-live físico: abertura de relé e chamadas reais permanecem
+simuladas até `HARDWARE_MODE=real` e validação de campo no XPE (ver
+`GO-LIVE.md`). Em `NODE_ENV=production`, botões demo e `/auth/switch-role`
+ficam bloqueados (403); a sessão é revalidada em `system_users` e conta
+inativa não autentica.
 
 ### Delta local em `/opt/dooria` (frontend + `server.ts`)
 
 Para servir o build `dist/` sem o Vite dev server (o runner só tem `dist/`),
 permitir o host do proxy e expor vídeo WebRTC real no painel:
 
-- `SERVE_SPA=static` → usa `express.static(dist)` + fallback `index.html`.
+- `SERVE_SPA=static` → usa `express.static(dist)` + fallback `index.html`
+  (middleware bloqueia `server.cjs*`, `.map`, `.ts/.tsx`, `package*.json` e
+  `.env*`; a imagem também remove `server.cjs.map`).
 - `VITE_ALLOWED_HOSTS` → lista de hosts aceitos pelo Vite (quando em dev).
 - **`POST /api/v1/cameras/:id/webrtc`** (novo) → proxy autenticado de sinalização
   SDP (offer→answer) para o go2rtc interno, com o mesmo `PolicyEngine` do
@@ -306,7 +320,7 @@ câmeras — `cam-totem-xpe` (XPE integrada), `cam-garagem-entrada`,
 `PolicyEngine.ACESSAR_CAMERA`, o perfil **morador** recebe só o totem + as 3
 sociais; a câmera técnica é filtrada da listagem (`GET /api/v1/cameras`) e
 devolve **403** no stream (`GET /api/v1/cameras/:id/stream`). Validado com o
-usuário de teste `morador`/`morador123` (unidade `101`, `u-101`): listagem
+usuário de teste `morador` (conta **desabilitada** em 2026-12-26; senha de teste histórica removida) (unidade `101`, `u-101`): listagem
 retorna 4 câmeras para o morador e 5 para o admin. As 3 sociais nascem com
 `status='offline'` (sem stream go2rtc real — overlay "SEM SINAL" na UI e 503
 `CAMERA_OFFLINE` na rota `/webrtc`); ao instalar as ONVIF físicas, preencher
@@ -372,6 +386,87 @@ rejeitado (validado 2026-10-13). Registro/INVITE de origem fora dessas redes é
 descartado **antes** da autenticação (verificado: origem permitida → `200 OK`
 no digest do ramal 100; origem na `proxy` 172.18.x → sem resposta). Sem
 alteração no firewall do host.
+
+**Auditoria de 2026-12-27 (revisão 2):** o financeiro (`GET
+/api/v1/finance/bills` e `/finance/agreements`) ficou restrito a papéis de
+gestão (`super_admin`, `sindico`, `admin_sistema`, `admin_condominio`), com
+`morador` vendo apenas a própria unidade e `403` para os demais. O catch de
+pagamento voltou a usar `handleDbError` (mantendo só mensagens de negócio
+`Segurança Bancária:`), os erros de `xpe/test-relay` e `xpe/trigger-relay` não
+expõem mais `err.message`, `/cameras/:id/webrtc` registra auditoria
+`SOLICITACAO_WEBRTC_CAMERA` (permitido/negado + IP) e o evento de inscrição de
+push não persiste a URL do endpoint. O rate limit de `calls/{xpe,qr}/start`
+foi aplicado depois da guarda de produção/auth, evitando que tráfego público
+negado consuma o limitador global. Validação: `tsc --noEmit`, bundle
+reconstruído, imagem `sha256:d8142b13…`, 4 containers `healthy`, `smoke-test.sh`
+**26 OK/0 FAIL/1 SKIP**, `preflight.sh` **24 OK/0 WARN/0 FAIL**; rollback em
+`/root/backups/dooria-finance-rbac-20261227-123536` e imagem
+`dooria-app:homolog-pre-finance-rbac-20261227-123536`. A rotação dos segredos
+anteriormente expostos e do IAP compartilhado segue pendente de decisão do
+usuário.
+
+**Auditoria de 2026-12-27 (revisão 3):** `GET /server.cjs` e
+`GET /server.cjs.map` estavam públicos (`200`, bundle de 382 KB e source map de
+700 KB); a varredura dos 9 valores sensíveis atuais no bundle/map retornou **0
+ocorrências**, mas o código-fonte estava exposto. Agora um middleware antes de
+`express.static` decodifica o caminho e devolve `404` para
+`server.cjs/.js/.mjs`, `package*.json`, `.env*`, `.map` e `.ts/.tsx` (público e
+LAN, inclusive `/%73erver.cjs` e `/server%2ecjs`), e a imagem não contém mais o
+map. `POST /packages/:id/pickup` passou a exigir e comparar em tempo constante
+o `pickupCode` (400/403 + auditoria `ENCOMENDA_RETIRADA_NEGADA` sem logar o
+código), o PIN usa `crypto.randomInt` e o evento `PACKAGE_RECEIVED` não carrega
+mais o PIN. `/auth/me` reutiliza o token validado (sem reemitir sessão) e
+`AuthService` limpa caches de sessão/revogação expirados a cada 10 min. O
+conflito de reserva não revela mais unidade/horário de terceiros e a simulação
+LPR audita o usuário/papel/IP reais. Imagem atual `sha256:371e90d06c01…`
+(sem `server.cjs.map`), 4 containers `healthy`, readiness `ready=true`,
+`smoke-test.sh` **28 OK/0 FAIL/1 SKIP**, `preflight.sh` **24 OK/0 WARN/0 FAIL**,
+`/auth/me` retornando o mesmo token em chamadas sucessivas; rollback em
+`/root/backups/dooria-pickup-static-hardening-20261227-154633` e imagem
+`dooria-app:homolog-pre-pickup-static-20261227-154633`. `npm test` continua
+quebrado por apontar para `src/tests/regression.ts` ausente (pré-existente).
+Riscos residuais mantidos: `GET /units` expõe CPF/telefone/e-mail de moradores a
+perfis não-moradores (minimização pendente; só `super_admin` ativo),
+`PushService` mantém janela DNS rebinding/TOCTOU e CSP usa `ws:`/`wss:` amplo.
+
+**Auditoria de 2026-12-27 (revisão 4):** a rota pública `sevilla.ai.slz.br`
+usava `http://dooria-app:3000` no Traefik; o DNS caía na `dooria-net` e o SNAT
+fazia o app ver `172.18.0.1` em vez do Traefik (`172.18.0.10`), perdendo o IP
+real em auditoria/rate-limit. A rota foi trocada para o serviço `dooria@docker`
+(backend `172.18.0.13` na rede `proxy`) e `isTrustedProxyPeer` passou a confiar
+só em loopback/`TRUSTED_PROXIES` explícito. Validado: `X-Forwarded-For:
+127.0.0.1` forjado não spoofa `/log-error` nem `/calls/xpe/start`; a rota
+pública registra backend `172.18.0.13`. Foram adicionados limites de 10/min por
+usuário em `/ai/maia` e 5/min em `/panic/trigger`, e `/xpe/test-sip` agora só
+aceita IP privado RFC1918/ULA (`8.8.8.8` → `400` antes do socket UDP). Imagem
+atual `sha256:a27becda…`, 4 containers `healthy`, readiness ok,
+`smoke-test.sh` **29 OK/0 FAIL/1 SKIP** (nova guarda de XFF forjado na rota
+pública), `preflight.sh` **24 OK/0 WARN/0 FAIL**, `/ai/maia` 10×`200` → `429`;
+rollback de bundle/imagem em
+`/root/backups/dooria-proxy-ip-ai-hardening-20261227-125642` e
+`dooria-app:homolog-pre-proxy-hardening-20261227-125642`; config anterior em
+`/root/backups/dooria-public-router-ipfix-20261227/sevilla-ai-slz.yaml.bak`.
+
+**PJSIP no Asterisk 20 (2026-12-27):** `video_tier=narrow` não é opção válida
+nesta imagem (`Could not find option suitable for category '101' named
+'video_tier'`), o que impedia o carregamento dos endpoints `101`/`102`/`201`.
+Removido do template e do loop em `asterisk-entrypoint.sh`, mantendo `h264` em
+`allow`; após restart, `pjsip show endpoints` lista `100/101/102/201`, todos com
+`acl-dooria-lan`, e o XPE `100` aparece registrado (`Avail`).
+
+**Exposição pública e auditoria (2026-12-26):** o painel responde em
+`https://sevilla.ai.slz.br` (Traefik + TLS Let's Encrypt) com
+`NODE_ENV=production`/`DEPLOY_TARGET=production`; o login usa
+`system_users` (scrypt) e a sessão é revalidada no banco a cada requisição
+(conta inativa é rejeitada). A conta de teste `morador` foi **desabilitada**
+(`active=false`) por ainda ter senha padrão histórica; a senha padrão foi
+removida desta documentação. `TRUST_PROXY=true` +
+`TRUSTED_PROXIES=172.18.0.10` (IP atual do Traefik em `proxy`) restaura o IP
+real do cliente em `audit_logs` e o rate limit por IP; XFF/Real-IP forjados
+pelo cliente são ignorados pelo Traefik e pelo `extractClientIp`. Se o IP do
+Traefik mudar, o fallback seguro volta a registrar o IP do proxy (rate limit
+global por proxy) até atualizar `TRUSTED_PROXIES`. SIP/RTP/WSS/go2rtc
+continuam LAN-only.
 
 ### Hardening P1 aplicado (2026-10-29)
 
@@ -500,11 +595,12 @@ a anterior ficou como `dooria-app:homolog-pre-p1-20261029`
 - Validação Chromium: admin **5 câmeras** (1 vídeo real 640×480
   `readyState=4` + 4 offline), morador/operador **4**; vídeo estável após F5;
   fallback forçado manteve **1** `captureStream` por 8 s.
-- **Câmeras do morador (estado 2026-12-13):** as 3 sociais estão **online**,
-  mapeadas por frame+overlay do NVR para as câmeras físicas —
-  `cam-garagem-entrada`=`cam-15` (`.15`, overlay "Portao-Interno", acesso
-  veicular), `cam-hall-social`=`cam-22` (`.22`, lobby/escada) e
-  `cam-salao-festas` (=`gourmet`)=`cam-108` (`.108`, sala com mesas/copa).
+- **Câmeras do morador (estado 2026-12-13; IP da Mibo atualizado em 2026-12-26):**
+  as 3 sociais estão **online**, mapeadas por frame+overlay do NVR para as
+  câmeras físicas — `cam-garagem-entrada`=`cam-15` (`.15`, overlay
+  "Portao-Interno", acesso veicular), `cam-hall-social`=`cam-22` (`.22`,
+  lobby/escada) e `cam-salao-festas` (=`gourmet`)=`cam-108` (`.119`, era
+  `.108`; reserva DHCP estática; sala com mesas/copa).
   URLs em `GO2RTC_CAMERA_{GARAGEM,HALL,GOURMET}_URL` (`CAMERA_*_ENABLED=true`),
   streams `camera_garagem/hall/gourmet` no `go2rtc.yaml`. Resta **1 placeholder
   `offline`**: `cam-guarita-interna` (técnica/restrita, sem stream próprio; 403
@@ -640,7 +736,9 @@ Roteiro de campo: [`FIELD-CHECKLIST.md`](FIELD-CHECKLIST.md).
    envia o header via `curl -H` e o `AST_SECRET` vem de `globals.conf` gerado
    pelo entrypoint. Validado E2E (`*07`/`*08` → `202` em modo simulado; sem
    header → `401`).
-5. Migrar para `NODE_ENV=production`/`DEPLOY_TARGET` real somente depois dos itens acima.
+5. Web/API já opera em `NODE_ENV=production`/`DEPLOY_TARGET=production`
+   (validado em 2026-12-26); faltam os itens físicos/hardware
+   (`HARDWARE_MODE=real`, relé/SIP definitivos) e a validação de campo.
 
 ## Backup e restauração do banco
 
@@ -650,6 +748,12 @@ O data dir do Postgres (`/opt/docker/data/dooria/postgres/`) **não** é copiado
 gravado em `/var/backups/dooria/` (retenção local 3), agendado pelo
 `dooria-db-snapshot.timer` (05:33) e consumido pelo `backup-restic` (05:37).
 Diagrama e units em `systemd/README.md`.
+
+A retenção mantém os 3 dumps `dooria-YYYYMMDD-HHMMSS.dump` mais recentes por
+mtime e preserva os backups manuais `dooria-pre-*.dump`. Em 2026-12-26 foi
+corrigido um bug em que o `sort` lexicográfico apagava o dump recém-gerado
+(`dooria-pre-*` ordenava depois de `dooria-YYYY...`); o `restore-test.sh`
+validou Fase 1 e Fase 2 (21 relações) no mesmo dia.
 
 ```bash
 systemctl start dooria-db-snapshot.service        # gera agora

@@ -58,8 +58,11 @@ dig @192.168.18.254 ha.home.arpa
 
 ## Superfície exposta
 
-- **Nada** é exposto diretamente à WAN. Acesso externo por VPN overlay
-  **ZeroTier** privada (`10.87.66.0/24`; ADR-030).
+- **Superfície pública restrita:** web do DoorIA em `sevilla.ai.slz.br` via
+  `.70` (ADR-034) e Cloudflare Tunnel de saída `home.ai.slz.br` para
+  Homepage/LightNVR/AdGuard autenticados (ADR-036). O restante é LAN-only;
+  acesso técnico externo por VPN overlay **ZeroTier** privada
+  (`10.87.66.0/24`; ADR-030). Não há NAT/port-forward no host.
 - Host escuta na LAN: `22` (SSH), `53` (DNS), `80/443` (Traefik) e
   `9993/udp` (ZeroTier).
 - Display local: console X11 (Fluxbox + Chromium) no perfil de vídeo
@@ -81,19 +84,28 @@ dig @192.168.18.254 ha.home.arpa
   `3b19b3a716` (`35.208.49.147`, ~182 ms) e `1538e7d952`
   (`191.178.173.194`). Hosts vivos na sub-rede: `.15`, `.24`, `.173` e `.207`;
   TLS em `.24:443` = `CN=3dguard.test`.
-- Sem NAT/port-forward para a WAN; ver ADR-030 e
+- Sem NAT/port-forward no host; DNAT do DoorIA no RB-SFO (ADR-034) e
+  Cloudflare Tunnel outbound (ADR-036); ver ADR-030 e
   `/root/zerotier-install-20261111/` (rollback).
 
 ## Firewall
 
 - `nftables` (via `iptables`/`ip6tables`): `INPUT` DROP por padrão, com
-  loopback, ESTABLISHED, ICMP, DHCP e LAN `192.168.18.0/24` → `22/53/80/443`.
-- ZeroTier: `9993/udp` e `10.87.66.0/24` → `22/53/80/443` (ADR-030).
-- `DOCKER-USER` não foi ampliado: a VPN alcança o SSH do host e **só portas
-  publicadas** (DNAT/DOCKER), como a LAN; não roteia para a LAN. Validação
-  netns: ZT→SSH 22 e ZT→Traefik 200, não-ZT→22 bloqueado.
-- Cadeia `DOCKER-USER` restringe entrada externa aos containers; retorno de
-  saída preservado.
+  loopback, ESTABLISHED, ICMP, DHCP, `22/tcp`, `80/tcp`, `443/tcp`, `53/udp`
+  (qualquer interface que alcance INPUT); `FORWARD` DROP; `OUTPUT` ACCEPT.
+- ZeroTier: `9993/udp` e `10.87.66.0/24` → `22/53/80/443` no host (ADR-030);
+  a VPN **não roteia para a LAN**. Verificação netns: ZT→SSH 22 e
+  ZT→Traefik 200, não-ZT→22 bloqueado.
+- `DOCKER-USER` (entrada `enp6s0`, `ctstate NEW`) libera explicitamente:
+  - `192.168.18.0/24`: `tcp {53,80,443,8082,8083,8084,8089,8555,8556}`,
+    `udp {53,5060,8555,8556}` e `udp 10000-10100`;
+  - `10.0.18.1/32`: `tcp 443` (ADR-034 DoorIA web via `.70`);
+  - qualquer outro `NEW` → `DROP`; retorno de saída preservado.
+- Tabela `raw PREROUTING` descarta pacotes destinados a IPs de container
+  oriundos de fora da bridge correspondente (anti-bypass).
+- **SSH (2026-12-28):** `PermitRootLogin yes` por senha conforme ADR-037
+  (exceção temporária à Etapa 16); reverter para `prohibit-password` após
+  provisionar chave de `andreljp`.
 - Serviço: `homelab-firewall.service` (`After=docker`);
   script: `/opt/docker/scripts/firewall.sh` (`apply|rollback|status`).
 
@@ -123,7 +135,7 @@ dig @192.168.18.254 ha.home.arpa
   | cam-26 | `192.168.18.26` | |
   | cam-98 | `192.168.18.98` | XPE/totem |
   | cam-99 | `192.168.18.99` | BVR; grava sem tile ao vivo |
-  | cam-108 | `192.168.18.108` | Mibo; RTSP direto, com tile |
+  | cam-108 | `192.168.18.119` | Mibo; RTSP direto, com tile (era `.108`; reserva DHCP estática) |
 
 - Todas servidas via LightNVR → `nvr.home.arpa`; desde a 0.48.2 o go2rtc
   API/RTSP escuta em loopback e a mídia passa pelo proxy autenticado na 8080

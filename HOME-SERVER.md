@@ -117,7 +117,7 @@ Docker (overlay2)
        (gravações) -> HDD 1 TB /opt/lightnvr-recordings
 ```
 
-- VPN: **ZeroTier 1.16.2** ativo (rede privada `vpn_vps_enlace`, `10.87.66.73/24`; ADR-030), sem exposição WAN.
+- VPN: **ZeroTier 1.16.2** ativo (rede privada `vpn_vps_enlace`, `10.87.66.73/24`; ADR-030); não é exposição WAN direta. Exceções públicas: web do DoorIA via `.70` (ADR-034) e Cloudflare Tunnel `home.ai.slz.br` (ADR-036).
 - Traefik publica 80/443 (e 8082/8083 para acesso por IP na LAN); AdGuard Home
   publica 53. DoorIA/LightNVR publicam portas específicas (5060/udp,
   8089/tcp, 8555/8556 e 10000-10100/udp), todas LAN-only; os demais serviços
@@ -245,7 +245,7 @@ auto-authorize/membros nele, não no ZeroTier Central. Rollback em
 | cam-26 | 192.168.18.26 | 1920x1080 | h264 | 15 | sim | não | ATIVO |
 | cam-98 | 192.168.18.98 | 640x480 | h264 | 20 | sim | não | ATIVO (XPE) |
 | cam-99 | 192.168.18.99 | 1920x1080 | h264 | 30 | sim | não | ATIVO (BVR; sem tile) |
-| cam-108 | 192.168.18.108 | 1920x1080 | h264 | 20 | sim | sim | ATIVO (Mibo) |
+| cam-108 | 192.168.18.119 | 1920x1080 | h264 | 20 | sim | sim | ATIVO (Mibo; era `.108`; reserva DHCP) |
 
 > FPS/bitrate das Hikvision reduzidos em **2026-10-08** (30→15 fps, CBR
 > 4096→2048 kbps, 1080p mantido) por ISAPI no canal 101; a cam-10 (Axis) não
@@ -258,7 +258,7 @@ auto-authorize/membros nele, não no ZeroTier Central. Rollback em
 | Hikvision R6 | DS-2CD2142FWD-IS | `.13 .18 .22` | V5.5.82 build 190909 | EOL — última publicada |
 | Hikvision G0E | DS-2CD1323G0E-I | `.12 .14 .15 .17 .19 .26` | V5.5.84 build 210104 | última aplicável ao hardware |
 | Axis | P1435-LE | `.10` | 9.80.132 (Nov/2025) | LTS recente |
-| Intelbras Mibo | iM3B-C | `.108` | 2.800.00IB007.0.R build 2026-08-04 | ONVIF SOAP 400; cadastro via RTSP direto |
+| Intelbras Mibo | iM3B-C | `.119` (era `.108`) | 2.800.00IB007.0.R build 2026-08-04 | ONVIF SOAP 400; cadastro via RTSP direto |
 
 - **Não há atualização viável.** As R6 estão em **EOL** (já na última) e a Axis
   já roda LTS recente. Para as **G0E** existe `V5.7.x` oficial, mas o **piloto na
@@ -641,12 +641,14 @@ Não apresentar este equipamento como servidor de alta capacidade.
 ## 29. Segurança
 
 Ver `/opt/docker/SECURITY.md`. Resumo: firewall nftables com INPUT drop;
-apenas 22/53/80/443 na LAN; sem exposição WAN; SSH com senha (A2 pendente);
-Docker socket montado read-only só no Traefik; secrets em 600/700; ZeroTier privado (ADR-030); sem exposição WAN;
-backups locais 600 sem cópia externa.
+apenas 22/53/80/443 na LAN; exposição WAN restrita ao web do DoorIA via `.70`
+(ADR-034) e ao Cloudflare Tunnel autenticado de `home.ai.slz.br` (Homepage/
+LightNVR/AdGuard, ADR-036), sem porta nova; SSH com senha (A2 pendente);
+Docker socket montado read-only só no Traefik; secrets em 600/700; ZeroTier
+privado (ADR-030); backups locais 600 sem cópia externa.
 
 > Nenhum serviço deve ser exposto à Internet simplesmente porque funciona
-> na LAN.
+> na LAN; exceções exigem ADR e autenticação na borda.
 
 ## 30. Console local (Fluxbox + Chromium + Homepage)
 
@@ -784,17 +786,20 @@ nomes fixos).
 > O monitor externo é **opcional**: sem HDMI, o console inicia em `notebook`
 > e o Homepage abre normalmente (ADR-018/019).
 
-## 32. DoorIA (porteiro/interfone) — HOMOLOGAÇÃO
+## 32. DoorIA (porteiro/interfone) — PRODUÇÃO WEB (hardware simulado)
 
 - Função: stack de **porteiro eletrônico IP** sobre o **interfone Intelbras
   XPE-3115-IP** (§10). Reúne 4 containers: `dooria-postgres`, `dooria-app`
   (Node/Express + painel React), `dooria-asterisk` (SIP/PJSIP) e
   `dooria-go2rtc` (vídeo/WebRTC). Imagem do app: `dooria-app:homolog`.
 - Status: **ATIVO/CONFIGURADO, TESTADO (software)** — issues de **2026-10-09**.
-  Perfil **homologação** (`NODE_ENV=development`, `DEPLOY_TARGET=homolog`,
-  `HARDWARE_MODE=simulated`); produção ainda não habilitada.
-- Acesso: painel **somente via Traefik** em `https://portaria.home.arpa`
-  (TLS interno). Sem `ports` no app; **sem** `network_mode: host`.
+  Perfil constatado em 2026-12-26: **produção web** (`NODE_ENV=production`,
+  `DEPLOY_TARGET=production`) com `HARDWARE_MODE=simulated`; hardware/relé
+  físico seguem pendentes de go-live (`GO-LIVE.md`).
+- Acesso: painel público em `https://sevilla.ai.slz.br` (Traefik + TLS Let's
+  Encrypt; ADR-034) e na LAN em `https://portaria.home.arpa` /
+  `http://192.168.18.254:8083`; login JWT próprio. Sem `ports` no app; **sem**
+  `network_mode: host`.
 - Rede: `dooria-net` (`172.28.0.0/24`, bridge) + `proxy` (só o app).
 - Portas publicadas no host: SIP `5060/udp`, RTP `10000-10100/udp`, WSS
   `8089/tcp` (Asterisk), `8555/tcp+udp` (go2rtc) e `8556/tcp+udp`
@@ -807,10 +812,13 @@ nomes fixos).
   `100` (`192.168.18.98` → `192.168.18.254:5060`). Ramais de teste 101/102/201.
   `local_net = 192.168.18.0/24` + `172.28.0.0/24`; `external_* =
   192.168.18.254`.
-- Segurança de rede: **LAN-only, sem WAN** e ACL de rede no Asterisk
-  (`[acl-dooria-lan]`), que descarta registro/INVITE de fora da LAN e da rede
-  interna da stack antes da autenticação. Decisão em **ADR-028**; firewall do
-  host inalterado. Validado por `smoke-test.sh` (27/27).
+- Segurança de rede: painel web público via Traefik/443 com login JWT,
+  rate limit e guardas de produção; **SIP/RTP/WSS/go2rtc continuam LAN-only** e
+  ACL `[acl-dooria-lan]` no Asterisk descarta registro/INVITE de fora da LAN e
+  da rede interna antes da autenticação (ADR-028). `TRUST_PROXY=true` +
+  `TRUSTED_PROXIES=172.18.0.10` (Traefik em `proxy`) restauram IP real em
+  auditoria/rate-limit; conta de teste `morador` desabilitada em 2026-12-26.
+  Validado por `smoke-test.sh` (27/27).
 - Vídeo/portaria: config do go2rtc é gerada por
   `stacks/dooria/scripts/gen-go2rtc-config.sh` (env → `secrets/dooria/go2rtc.yaml`,
   fora do Git); `detect-cameras.sh` faz detecção RTSP/ONVIF sem credenciais.
@@ -822,13 +830,16 @@ nomes fixos).
   `/opt/reports/dooria-02-implementacao.md`.
 - **Backup:** o data dir do Postgres não é copiado "em voo"; a fonte é o dump
   `pg_dump -Fc` de `stacks/dooria/scripts/db-snapshot.sh` em `/var/backups/dooria`
-  (`dooria-db-snapshot.timer`, 05:33), incluído no `backup-restic`. Restaura com
+  (`dooria-db-snapshot.timer`, 05:33), incluído no `backup-restic`. Retenção
+  corrigida em 2026-12-26 (bug lexicográfico apagava o dump recém-gerado;
+  agora mantém os 3 mais recentes por mtime e preserva `dooria-pre-*`), com
+  `restore-test.sh` validado (Fases 1 e 2, 21 relações). Restaura com
   `pg_restore` (ver `stacks/dooria/README.md`).
-- **Pendências (bloqueiam o go-live):** (1) habilitar SIP no XPE e registrar o
+- **Pendências (bloqueiam o go-live físico):** (1) habilitar SIP no XPE e registrar o
   ramal; (2) preencher `CONDO_*` e `XPE_RTSP_PASSWORD` reais no segredo;
   (3) testar chamada totem→ramal, áudio bidirecional e DTMF `*07`/`*08`;
-  (4) só então migrar para `NODE_ENV=production`. Decisão de rede/segredos em
-  **ADR-027**.
+  (4) `HARDWARE_MODE=real` e validação de campo (o perfil web já está em
+  produção). Decisão de rede/segredos em **ADR-027**.
 
 ## 33. MikroDash (gestão de RouterOS 7)
 

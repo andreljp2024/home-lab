@@ -15,8 +15,9 @@ concluir as validações de software (`preflight`, `smoke`, `restore-test`).
 
 ## Pré-requisitos
 
-- [ ] Perfil atual de homologação: `NODE_ENV=development`, `DEPLOY_TARGET=homolog`,
-      `HARDWARE_MODE=simulated`, `TRIGGER_METHOD=ami`.
+- [ ] Perfil atual de produção web: `NODE_ENV=production`, `DEPLOY_TARGET=production`,
+      `HARDWARE_MODE=simulated`, `TRIGGER_METHOD=ami` (o go-live físico muda
+      `HARDWARE_MODE=real`).
 - [ ] Totem XPE 3115-IP em `192.168.18.98` registrado como ramal `100`.
 - [ ] Softphone SIP real disponível (Linphone, Zoiper ou similar). **Não use o
       modal “WebPhone” do painel para o teste de áudio**: ele é demonstrativo e
@@ -169,8 +170,8 @@ bash scripts/preflight.sh
 Se qualquer item falhar, interromper o go-live:
 
 ```dotenv
-NODE_ENV=development
-DEPLOY_TARGET=homolog
+NODE_ENV=production
+DEPLOY_TARGET=production
 HARDWARE_MODE=simulated
 TRIGGER_METHOD=ami
 ```

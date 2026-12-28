@@ -13,6 +13,9 @@
 
 set -u
 
+# Permite invocacao a partir de qualquer diretorio (ex.: /root).
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 fail=0

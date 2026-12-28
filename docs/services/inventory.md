@@ -9,7 +9,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 |---|---|---|---|---|
 | `traefik` | `traefik:v3.7.13` (digest fixado) | `proxy` | proxy reverso + TLS `*.home.arpa` | `https://traefik.home.arpa` (painel, basicAuth) |
 | `adguard` | `adguard/adguardhome` (digest fixado) | `proxy` | DNS + ad-block | `https://adguard.home.arpa` |
-| `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.48.2) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
+| `lightnvr` | `ghcr.io/opensensor/lightnvr` (digest fixado, 0.52.0) | `proxy` | NVR / CFTV | `https://nvr.home.arpa` |
 | `homepage` | `ghcr.io/gethomepage/homepage:v2.4.0` | `proxy` | painel central | `https://home.home.arpa` |
 | `uptime-kuma` | `louislam/uptime-kuma:2.5.5` | `proxy` | monitor de disponibilidade | `https://uptime.home.arpa` |
 | `cloudreve` | `cloudreve/cloudreve:4.19.1` (digest fixado) | `proxy` | armazenamento em nuvem pessoal (SQLite) | `https://drive.home.arpa` |
@@ -23,7 +23,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 | `mosquitto` | `eclipse-mosquitto:2.1.2-alpine` | `automation` | broker MQTT (somente interno) | — (sem URL) |
 | `painel-traefik` | `nginx` (digest fixado) | `proxy` | UI de status do Traefik | `https://traefik.home.arpa/status` (via `painel-traefik`) |
 | `dooria-postgres` | `postgres:16-alpine` (digest fixado) | `dooria-net` | banco do DoorIA (Drizzle) | — (interno) |
-| `dooria-app` | `dooria-app:homolog` (build local) | `dooria-net` + `proxy` | app/painel do porteiro | `https://portaria.home.arpa` |
+| `dooria-app` | `dooria-app:homolog` (build local) | `dooria-net` + `proxy` | app/painel do porteiro | `https://portaria.home.arpa` e `https://sevilla.ai.slz.br` |
 | `dooria-asterisk` | `andrius/asterisk:20-alpine` (digest fixado) | `dooria-net` | SIP/PJSIP (ramais, totem) | IP interno (SIP `5060/udp` na LAN) |
 | `dooria-go2rtc` | `alexxit/go2rtc:1.9.4` (digest fixado) | `dooria-net` | vídeo/WebRTC do interfone | `8555/tcp+udp` (LAN) |
 
@@ -31,12 +31,15 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 > Postgres/Asterisk/go2rtc do DoorIA); as demais usam tag exata. Nada usa
 > `latest` cego.
 >
-> Os containers `dooria-*` (2026-10-09) operam em **perfil homologação** —
-> ver `HOME-SERVER.md` §32, ADR-027 e `stacks/dooria/README.md`.
+> Os containers `dooria-*` (2026-10-09) operam desde 2026-12-26 em **produção
+> web** (`NODE_ENV=production`, `DEPLOY_TARGET=production`) com
+> `HARDWARE_MODE=simulated` e painel público em `https://sevilla.ai.slz.br`;
+> SIP/RTP/WSS/go2rtc seguem LAN-only. Ver `HOME-SERVER.md` §32, ADR-027/ADR-034
+> e `stacks/dooria/README.md`.
 
 ## Componentes do host (fora do Docker)
 
-- **Sistema:** Debian 13 (trixie) 13.8, kernel `6.12.121+deb13-amd64`
+- **Sistema:** Debian 13 (trixie) 13.8, kernel `6.12.122+deb13-amd64`
   (atualizado; sem reboot pendente).
 - **X11/console:** X.Org 1.21, Fluxbox, Chromium em kiosk (perfil de vídeo
   `extend` do monitor), autologin TTY1.
@@ -64,7 +67,7 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 
 | Host | Montado em |
 |---|---|
-| `/opt/docker/data/lightnvr/etc-lightnvr` + `var-lib` | gravações NVR no HD externo (`/opt/lightnvr-recordings`, UUID `204f585b-…`) |
+| `/opt/docker/data/lightnvr/etc-lightnvr` + `var-lib` | config/estado do NVR; **HD externo ausente desde 2026-12-27** (`/opt/lightnvr-recordings`, UUID `204f585b-…`) → modo monitor-only (`record=0`), ver Auditoria 2026-12-28 F-04 |
 | `/opt/docker/config/automation/homeassistant` | `/config` do HA |
 | `/opt/docker/config/automation/mosquitto` | config do broker |
 | `/opt/docker/data/automation/esphome` | `/config` do ESPHome |
@@ -85,7 +88,8 @@ ao mudar qualquer serviço — nunca confiar no "visto por último".
 - `/opt/docker/secrets/nasnet/readonly.txt` (600; diretório 700) — credenciais
   `nasnet` read-only por RB, usadas no Basic Auth do Nasnet Panel.
 - `/opt/docker/secrets/mibo/access_key.txt` e `username.txt` (600; diretório
-  700) — credencial RTSP/ONVIF da câmera Intelbras Mibo `192.168.18.108`.
+  700) — credencial RTSP/ONVIF da câmera Intelbras Mibo `192.168.18.119`
+  (era `.108`; reserva DHCP estática).
 - `.htpasswd` (basicAuth Traefik), `passwd`/`acl` do Mosquitto,
   `secrets.yaml` do ESPHome e do HA, certificado/ chaves em `certs/local/`,
   `acme.json`, `data/`, `logs/`, `backups/` (tarballs).

@@ -49,7 +49,37 @@ echo "2/4 diff completo (rastreados + nao rastreados)"
 sed -E 's#^diff --git base-snap/(.*) cur-snap/(.*)$#diff --git a/\1 b/\2#; s#^diff --git cur-snap/(.*) cur-snap/(.*)$#diff --git a/\1 b/\2#; s#^--- base-snap/#--- a/#; s#^\+\+\+ cur-snap/#+++ b/#' \
   "$TMP/raw.patch" > "$TMP/0002.patch"
 
-if grep -qE '@2201_Php|@048257_Php|senha_102030' "$TMP/0002.patch"; then
+SECRETS_FILE="${DOORIA_ENV_FILE:-/opt/docker/secrets/dooria/app.env}"
+LEAK_PATTERNS=()
+if [ -r "$SECRETS_FILE" ]; then
+  while IFS= read -r key; do
+    val=$(awk -F= -v k="$key" '$1==k {print substr($0, index($0, "=") + 1); exit}' "$SECRETS_FILE")
+    if [ "${#val}" -ge 2 ]; then
+      first=${val:0:1}; last=${val: -1}
+      if [ "$first" = "$last" ] && { [ "$first" = "'" ] || [ "$first" = '"' ]; }; then
+        val=${val:1:${#val}-2}
+      fi
+    fi
+    [ -n "$val" ] && LEAK_PATTERNS+=("$val")
+  done <<'KEYS'
+XPE_RTSP_PASSWORD
+XPE_SIP_SECRET
+ASTERISK_AMI_SECRET
+SESSION_SECRET
+INITIAL_ADMIN_PASSWORD
+POSTGRES_PASSWORD
+SIP_PASS_101
+SIP_PASS_102
+SIP_PASS_201
+VAPID_PRIVATE_KEY
+KEYS
+fi
+LEAK_FOUND=0
+for secret in "${LEAK_PATTERNS[@]}"; do
+  [ -n "$secret" ] || continue
+  if grep -Fq -- "$secret" "$TMP/0002.patch"; then LEAK_FOUND=1; break; fi
+done
+if [ "$LEAK_FOUND" = "1" ]; then
   echo "ERRO: segredo conhecido encontrado no patch; nada foi gravado" >&2
   exit 1
 fi

@@ -64,14 +64,17 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | nasnet-proxy-sfo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .13 | — (interna) | ATIVO |
 | lightnvr | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2, pinado) | proxy / .7 | 8556/tcp+udp (WebRTC) | ATIVO |
 | cloudreve | `cloudreve/cloudreve@sha256:5c6c5baf…` (4.19.1, pinado) | proxy / dinâmico | via Traefik | ATIVO |
-| dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (homolog) |
-| dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (homolog) |
+| dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (produção web; HW simulado) |
+| dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (produção web; HW simulado) |
 | dooria-asterisk | `andrius/asterisk:20-alpine@sha256:6a016b13…` (pinado) | dooria-net | 5060/udp, 10000-10100/udp, 8089/tcp | ATIVO |
 | dooria-go2rtc | `alexxit/go2rtc:1.9.4@sha256:61b8f04e…` | dooria-net | 8555/tcp+udp | ATIVO |
 
 > Os containers `dooria-*` foram adicionados em **2026-10-09** (stack
-> `stacks/dooria/`, perfil **homologação**). Detalhes em §32 de
-> `HOME-SERVER.md`, ADR-027 e `stacks/dooria/README.md`.
+> `stacks/dooria/`). Perfil constatado em 2026-12-26: **produção web**
+> (`NODE_ENV=production`, `DEPLOY_TARGET=production`) com
+> `HARDWARE_MODE=simulated`; painel público em `https://sevilla.ai.slz.br`,
+> SIP/RTP/WSS/go2rtc LAN-only. Detalhes em §32 de `HOME-SERVER.md`,
+> ADR-027/ADR-034 e `stacks/dooria/README.md`.
 
 > **Hardening:** todos os 19 usam `no-new-privileges:true` e `cap_drop: ALL`
 > com `cap_add` mínimas por serviço (DoorIA desde 2026-10-09; ver ADR-027 e
@@ -136,7 +139,7 @@ Cadastro atual do LightNVR (2026-11-26), nomes `cam-<último octeto>`:
 | cam-26 | 192.168.18.26 | 1080p15 h264 (Hik) | ATIVO |
 | cam-98 | 192.168.18.98 | 640x480 20fps h264 (XPE) | ATIVO |
 | cam-99 | 192.168.18.99 | 1080p30 h264 (BVR) | ATIVO; sem tile |
-| cam-108 | 192.168.18.108 | 1080p20 h264 + AAC (Mibo) | ATIVO; com tile e áudio |
+| cam-108 | 192.168.18.119 | 1080p20 h264 + AAC (Mibo) | ATIVO; com tile e áudio (era `.108`; reserva DHCP) |
 
 **12 gravando** e **11 com tile**; 11 câmeras com substream para preview
 (`Channels/102` nas Hikvision, `subtype=1` na Mibo). A Axis `.10` não está

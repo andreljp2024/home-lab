@@ -7,8 +7,8 @@ restrito: `600`, UID `10001`).
 ## Container
 
 - Compose: `/opt/docker/stacks/lightnvr/docker-compose.yml`
-- Imagem: `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (oficial; **digest fixado**)
-- Versão: `0.48.2` (build 2026-11-13; upgrade de `0.44.3` em 2026-11-26)
+- Imagem: `ghcr.io/opensensor/lightnvr@sha256:427a7d21…` (oficial; **digest fixado**)
+- Versão: `0.52.0` (build 2026-12-25; commit `81a8f0a`; upgrade de `0.48.2` em 2026-12-26)
 - Rede: `proxy` (externa). Porta publicada: `8556/tcp+udp` (WebRTC). `8080`
   (web), `8554` (RTSP) e `8555` (go2rtc) são internas; `1984` é loopback.
 - `security_opt: no-new-privileges:true`; bridge (não host); sem socket Docker.
@@ -40,14 +40,28 @@ restrito: `600`, UID `10001`).
 
 ### Proteção contra HD desmontado (§7)
 
-Se o HD cair, o mountpoint continua existindo no SSD e o LightNVR gravaria no SSD.
-O `lightnvr-storage-guard.timer` (2 min) **mantém o container rodando** nesse caso
-(para preservar o live view/imagem ao vivo) e grava um alerta crítico; as
-gravações recentes iriam para o SSD, então o container só é parado como
-EMERGÊNCIA de last-resort quando o filesystem raiz ultrapassa
-`ROOTFS_USAGE_EMERGENCY` (padrão 90%, ajustável via variável de ambiente).
-Quando o HD volta, o guard reinicia o container automaticamente.
-Detecção também em `nvr_mount` (CRIT). Nada é apagado ou formatado automaticamente.
+Se o HD cair, o mountpoint continua existindo no SSD (e pode ser recriado como
+`root:root`, causando crash-loop do container). O `lightnvr-storage-guard.timer`
+(2 min) atua em **modo monitor-only**:
+
+- ajusta o ownership de `/opt/lightnvr-recordings` para `10001:10001` no SSD,
+  permitindo o container iniciar e permanecer saudável;
+- salva as flags `record` atuais em
+  `/opt/docker/data/monitoring/lightnvr-record-state.txt` e grava `record=0` em
+  todos os streams, **sem gravar no SSD**;
+- mantém o `lightnvr` rodando (live view/API) e **não para** o container por uso
+  do filesystem raiz;
+- quando o HD volta (UUID `204f585b-…` montado), restaura as flags salvas,
+  reinicia o container e volta a gravar.
+
+O `nvr_mount` fica **WARN** quando o modo monitor-only está confirmado
+(`record=0` + arquivo de estado) e **CRIT** se o HD sumir sem esse estado.
+`postboot-validate.sh` e `audit-pos-reboot.sh` também aceitam o monitor-only
+confirmado (não falham por HD ausente nem pela falta de segmentos novos).
+Nada é apagado ou formatado automaticamente. Em **2026-12-16** o HD estava
+ausente: o container foi recuperado do crash-loop, ficou `healthy` em
+monitor-only (12 câmeras com `record=0`; `cam-16` já desabilitada) e sem novos
+arquivos MP4 no SSD; o live view foi validado via `go2rtc` (`cam-18` 1080p15).
 
 O guard também cobre o **bind obsoleto** (2026-10-14): se o disco USB
 **re-enumerar** (ex.: `sdb`→`sdc`) o mount do *host* continua OK, mas o namespace
@@ -78,7 +92,7 @@ Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
 | cam-26 | .26 | 1920x1080 | h264 | 15 | sim | não | ativo |
 | cam-98 | .98 | 640x480 | h264 | 20 | sim | não | ativo (XPE) |
 | cam-99 | .99 | 1920x1080 | h264 | 30 | sim | não | ativo (BVR; grava, sem tile ao vivo) |
-| cam-108 | .108 | 1920x1080 | h264 | 20 | sim | sim | ativo (Mibo; RTSP direto) |
+| cam-108 | .119 | 1920x1080 | h264 | 20 | sim | sim | ativo (Mibo; RTSP direto; era .108) |
 
 - Gravando: **12 streams** contínuas — 9 Hikvision + `cam-98` (XPE) +
   `cam-99` (BVR) + `cam-108` (Mibo). `streams.name` é a chave em
@@ -97,11 +111,19 @@ Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
   126/126 válidos. Rollback: trocar `udp`→`tcp` no override e `protocol=0`,
   restaurar o DB de `/root/cam17-udp-test-20261215/` (700) se preciso, e
   reiniciar o container.
+- **`cam-17` — workaround substream TCP (2026-12-16):** o reboot via ISAPI não
+  resolveu a perda física (~9% ociosa, link 10 half). Até a troca de
+  cabo/porta, `protocol=0` e `go2rtc_source_override`=
+  `/Streaming/Channels/102#transport=tcp#timeout=30` fazem grade e fullscreen
+  usarem o substream TCP (640×360), validado via go2rtc com 0 erros; o main
+  1080p segue degradado. Rollback: `protocol=1` e override na URL principal
+  com `#transport=udp#timeout=30`.
 - **`cam-99` recuperada (2026-11-03):** estava offline desde 2026-11-01 e sem
   segmentos novos; voltou à LAN e o `docker restart lightnvr` reiniciou o
   `MP4Writer`. Validado com frame JPEG `200` e segmentos de 30 s.
-- **`cam-108` (Mibo, 2026-11-26):** Intelbras `iM3B-C` em
-  `192.168.18.108` (serial `DHA0006599845`, firmware
+- **`cam-108` (Mibo, 2026-11-26; IP atualizado em 2026-12-26):** Intelbras
+  `iM3B-C` em `192.168.18.119` (era `192.168.18.108`; serial
+  `DHA0006599845`, firmware
   `2.800.00IB007.0.R`, MAC `54:ba:d9:29:85:a4`). RTSP direto
   `/cam/realmonitor?channel=1&subtype=0` (1080p20 H.264 + AAC) e
   `subtype=1` (640x48015) para preview; `enabled=1`, `record=1`,
@@ -123,6 +145,20 @@ Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
   `MP4Writer` lê de `rtsp://localhost:8554/cam-99`) e o renderer volta a 81%.
   Confirmado com segmentos fechados de 30 s (`recording_20261113_203904.mp4`:
   h264 1920x1080, 30,8 s).
+- **`cam-99` — override do go2rtc corrigido (2026-12-26):** `streams.url`
+  estava correto desde 2026-11-13, mas `go2rtc_source_override` permanecia com
+  `rtsp://<user>:<senha>@192.168.18.99:554/#transport=tcp#timeout=30` (sem
+  `/cam/realmonitor?channel=1&subtype=0`), rota usada para gerar o
+  `go2rtc.yaml`; o watchdog registrava `Stream cam-99: appears STUCK` mesmo
+  com `streaming_enabled=0`. Override atualizado para
+  `…:554/cam/realmonitor?channel=1&subtype=0#transport=tcp#timeout=30` (mesma
+  credencial/URL base), backup em
+  `/root/backups/lightnvr-cam99-override-20261226-152745` (`700`/`600`:
+  `cam-99-row-before.json` e `go2rtc.yaml`), LightNVR reiniciado e
+  `go2rtc.yaml` regenerado com o caminho correto. Validação: frame JPEG `200`
+  (~102 KB), `0` novos `STUCK` da `cam-99`, `quick_check=ok`,
+  `foreign_key_check` vazio, 11 streams ativos, 2 sessões preservadas,
+  flags `enabled=1, streaming_enabled=0, record=0` intactas.
 - **`cam-10` Axis (.10):** responde em 80/443/554 na LAN, mas **não está
   cadastrada** no `lightnvr.db` atual; não grava nem aparece no painel. Reinserir
   exige decisão/credenciais — não alterado em 2026-11-03.
@@ -214,8 +250,59 @@ Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
   público continua `/go2rtc`, mas agora é servido pela 8080.
 - Verificação sem sessão: `/go2rtc/api/streams` e `/go2rtc/api/webrtc` → `401`;
   `/go2rtc/api/config` → `404`; WebSocket sem login → `401`.
+- **Acesso público (ADR-036, validado em 2026-12-24):**
+  `https://home.ai.slz.br/nvr/` e APIs na raiz passam pelo Cloudflare
+  Tunnel/Traefik com `homepage-auth@file`. O player usa
+  `wss://home.ai.slz.br/go2rtc/api/ws?src=<camera>` com o cookie `session` do
+  NVR. O LightNVR exige `Origin == Host`; como o túnel entrega
+  `Host: 192.168.18.254`, o Traefik (`nvr-ws-public`) encaminha apenas o
+  handshake com `Origin: https://home.ai.slz.br` ao nginx interno
+  `painel-traefik:8082` (`stacks/traefik/painel/nginx.conf`), que restaura
+  `Host: home.ai.slz.br`, preserva o cookie e remove o `Authorization` do
+  Homepage. Clientes sem `Origin` e a LAN seguem direto ao LightNVR.
+  Validação: login `/api/auth/login` `200`, `/api/auth/verify` autenticado,
+  `/api/streams` e `/go2rtc/api/streams` `200`, handshake público `101` com
+  MSE real (`video/mp4; codecs="avc1.4D0029"` e frames binários) e HLS
+  (playlists mestre/mídia e segmento TS `200`); sem auth/sessão `401`;
+  chave/versão inválida `400`; `Origin` cruzado `403`.
+  Sessões de teste revogadas via API; restou apenas a sessão pré-existente.
 - Labels em `/opt/docker/stacks/lightnvr/docker-compose.yml` (não em arquivo
   dinâmico).
+
+## Upgrade 0.52.0 (2026-12-26)
+
+- **De/para:** `0.48.2` (`67c5e589…`) → `0.52.0`
+  (`ghcr.io/opensensor/lightnvr@sha256:427a7d21…`; manifest amd64
+  `3cd7b89b…`; build 2026-12-25; commit `81a8f0a`).
+- **Backup/rollback:** `/root/backups/lightnvr-upgrade-v0.52.0-20261226-134905`
+  (`700`) com compose, `etc-lightnvr`, DB consistente
+  `lightnvr-pre-upgrade.db` (1,3 GB, `quick_check=ok`) e baselines
+  (96 migrações, 13 streams/12 habilitados/0 gravando, 12 gravações, 1 usuário).
+  Rollback: parar o container, restaurar compose/`etc-lightnvr` e o DB do
+  backup (remover `-wal`/`-shm`), ajustar owner `10001:10001` e subir com a
+  imagem `67c5e589…`.
+- **Mudanças:** migrações `0097`–`0103` aplicadas (total 103; `0103` é a mais
+  recente); FFmpeg `9.1`; go2rtc `1.11.0+dev`; supervisor em foreground;
+  LiteRT/detecção e correção de autorização em exclusão em lote da 0.51.3.
+- **Validação:** `LightNVR v0.52.0`; health `200`; `quick_check=ok`;
+  `/api/auth/login`/`verify`/`logout` públicos `200`; `/api/streams` `200`
+  (13 streams), sem sessão `401`; `/go2rtc/api/streams` `200` com sessão;
+  porta 1984 continua loopback e não exposta no host; só `8556/8555` publicada;
+  `override.yaml` preservado e configs `600`/`10001:10001`; Chromium público
+  com login abriu `/nvr/?cols=4&rows=4` e 10/10 vídeos em `readyState=4`
+  após aquecimento (~18 s), sem erros HTTP/rede/console; páginas
+  `recordings.html`, `streams.html`, `timeline.html`, `plates.html`,
+  `investigation.html`, `hls.html`, `settings.html`, `system.html`,
+  `users.html` e `api-docs.html` carregaram sem erros HTTP/console.
+- **Observações pré-existentes:** `camera_observations` tinha 1 órfão de FK
+  (`camera_uuid` `4e1cf3a9…`, ausente em `streams`) também presente no backup;
+  removido em 2026-12-26 (`quick_check=ok` e `foreign_key_check` vazio após a
+  limpeza; backup `/root/backups/lightnvr-orphan-observation-20261226-141011`).
+  `cam-108` sem rota e `cam-98`/`cam-99` com `STUCK` já apareciam antes do
+  upgrade; nenhuma configuração de câmera foi alterada. A API de recordings
+  retorna lista vazia (sem arquivos de mídia no diretório montado, igual ao
+  baseline); páginas de gravação carregam, mas reprodução de mídia não foi
+  validada nesta rodada.
 
 ## Upgrade 0.48.2 (2026-11-26)
 
@@ -233,8 +320,9 @@ Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
 - **Observação:** no boot a geração inicial do go2rtc ocorreu antes das
   migrações e logou `no such column: observation_evidence_enabled`; após as
   migrações o config foi refeito e as streams subiram. O
-  `start_onvif_discovery` também loga erro/deprecated, mas o módulo inicializa
-  e o inventário tem 12 dispositivos.
+  `start_onvif_discovery` também loga erro/deprecated; em 2026-12-16 a
+  descoberta automática foi desabilitada (`discovery_enabled = false`) e as
+  13 streams estáticas (`is_onvif=0`) seguem sem impacto no live view.
 - **Rollback:** restaurar compose/`lightnvr.ini` do backup, parar o container,
   restaurar `lightnvr-pre-upgrade.db` sobre `database/lightnvr.db` (remover
   `-wal`/`-shm`), ajustar owner `10001:10001` e subir com a imagem
@@ -365,7 +453,8 @@ existe mais rota direta `/go2rtc` → 1984. A página exige sessão autenticada.
 
 ## Monitoramento e alertas (Etapas 18/20/23)
 
-- `nvr_mount` CRIT (HD desmontado) · `nvr_uuid`, `nvr_fstype` WARN ·
+- `nvr_mount` WARN (HD desmontado em monitor-only confirmado) / CRIT (HD ausente
+  sem monitor-only) · `nvr_uuid`, `nvr_fstype` WARN ·
   `nvr_write` CRIT · `nvr_usage` WARN/CRIT (80/90%) ·
   `nvr_cam_<nome>` WARN/CRIT (sem novo segmento >15/>30 min) ·
   `smart_ssd_*` e `smart_hdd_*`.
@@ -455,6 +544,52 @@ findmnt -no SOURCE /opt/lightnvr-recordings            # device atual do host (e
 ```
 Correção: `docker restart lightnvr` (o guard novo faz isso sozinho em até 2 min).
 Validar: o `mount` interno passa a mostrar o device atual e surgem `.mp4` novos.
+
+## Auditoria (2026-12-17)
+
+- **Rede/segurança:** imagem fixada por digest (`0.52.0`); `8555` (DoorIA) e
+  `8556` (LightNVR WebRTC) publicados apenas para a LAN via `DOCKER-USER`;
+  `1984/8554` do go2rtc só em loopback do container; `/api/streams` retorna
+  401 sem sessão; `admin/admin` retorna 401.
+- **Systemd:** removido `Wants=opt-lightnvr-recordings.mount` do
+  `lightnvr-storage-guard.service` (sem HD, criava jobs presos de
+  device/fsck/mount); mantidos `After=` e `Wants=docker.service`.
+- **Permissões:** `var-run` 750; `var-log` 750; `lightnvr.log` 640;
+  `go2rtc.log*` 600; `/opt/lightnvr-recordings` 750 (guarda também aplica 750
+  no HD ao montar). `var-log`/logs são rotacionados por
+  `/etc/logrotate.d/lightnvr`.
+- **Snapshots:** `lightnvr-db-snapshot.sh` exige `2× tamanho do DB + 200 MiB`
+  livres (antes 200 MiB fixos), além de `quick_check`/`integrity_check`.
+- **Credencial administrativa (rotacionada em 2026-12-24 e em 2026-12-26):**
+  o hash PBKDF2-HMAC-SHA256 do usuário `admin` na tabela `users` está
+  sincronizado com `/opt/docker/secrets/lightnvr/admin_pass.txt` (`600`) e com
+  o seed `[admin] password` do INI (senha não é exibida em docs/logs).
+  Backups: `/root/backups/password-reset-20261226-134020` (último reset),
+  `/root/backups/lightnvr-admin-reset-20261224-002834` e
+  `/root/backups/nvr-ws-origin-20261224-003238` (`700`/`600`).
+- **Pendências conhecidas:** perda física da `cam-17` (workaround substream
+  TCP ativo, precisa trocar cabo/porta PoE); MP4 antigos (~1,4 GiB) no SSD
+  sob o mountpoint, ocultos quando o HD estiver montado.
+  Em 2026-12-26 o HD de 1 TB (`204f585b-…`) não aparece em `lsblk`/`lsusb`
+  (mount unit inativa desde o boot; sem evidência de USB storage conectado);
+  exige verificação física.
+- **`cam-108` mudou de IP por DHCP (2026-12-26):** a Mibo (MAC
+  `54:ba:d9:29:85:a4`) ficou inalcançável em `192.168.18.108` (ARP
+  `INCOMPLETE`), mas foi localizada por ARP em `192.168.18.119` (hostname
+  `iM3B-C-9845`, lease dinâmico de 12 h no pool `.100`–`.200` do `dhcp-lan`).
+  LightNVR (DB: `url`, `sub_stream_url`, `go2rtc_source_override`) e DoorIA
+  (`app.env` e `go2rtc.yaml`) foram apontados para `.119`, com backup em
+  `/root/backups/lightnvr-cam108-ip-20261226-145926`. Em seguida, a reserva
+  DHCP foi convertida para estática no `RB-Sevila` via terminal do MikroDash
+  (`make-static` + `comment="cam-108 Mibo"`; `dynamic=false`, `address=.119`,
+  `server=dhcp-lan`), com snapshots `routeros-dhcp-before.json` e
+  `routeros-dhcp-after.json` no mesmo backup; o IP fica fixo mesmo após
+  expiração do lease.
+- **CPU do kiosk:** a grade 4×3 com `--disable-gpu` decodifica em software
+  (~130–140% de CPU; go2rtc ~35–45%); com o `opencode` da sessão de auditoria
+  (~120%) o `load5` passou de 8 e o `health-check` marcou CRIT de CPU. Sem a
+  sessão de auditoria tende a voltar a WARN (limiar acima de 6); se incomodar, reduzir
+  FPS/tiles ou avaliar aceleração de vídeo.
 
 ## Troubleshooting
 

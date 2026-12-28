@@ -1,6 +1,6 @@
 services:
   lightnvr:
-    image: ghcr.io/opensensor/lightnvr@sha256:67c5e589e0d061701afd249c8be83a2726d2eb0d08ce41629e66a19d6f165cbf
+    image: ghcr.io/opensensor/lightnvr@sha256:427a7d21a1e7e724751cf8878fffccd827a5352d59fda0dc8371fee38e6efe7f
     container_name: lightnvr
     restart: unless-stopped
     ports:

@@ -60,7 +60,7 @@ services:
       traefik.http.routers.homepage.tls: "true"
       traefik.http.routers.homepage.service: "homepage"
       traefik.http.services.homepage.loadbalancer.server.port: "3000"
-      traefik.http.routers.homepage.middlewares: "homepage-auth@file,secure-headers@file,default-headers@file"
+      traefik.http.routers.homepage.middlewares: "homepage-auth@file,strip-homepage-auth@file,secure-headers@file,default-headers@file"
 
     logging:
       driver: json-file

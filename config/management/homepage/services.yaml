@@ -1,7 +1,7 @@
 - Visão Geral:
     - Home Server:
         icon: homepage.png
-        href: https://home.home.arpa
+        href: /
         description: Este painel central
         server: homelab
         container: homepage
@@ -25,7 +25,7 @@
         container: traefik
     - AdGuard Home:
         icon: adguard-home.png
-        href: https://adguard.home.arpa/
+        href: https://home.ai.slz.br/adguard/
         description: DNS & bloqueio de ads
         server: homelab
         container: adguard
@@ -58,7 +58,7 @@
         container: cloudreve
     - LightNVR:
         icon: mdi-cctv
-        href: https://nvr.home.arpa/
+        href: https://home.ai.slz.br/nvr/
         description: CFTV — Gravação de câmeras
         server: homelab
         container: lightnvr
@@ -80,7 +80,7 @@
 - Segurança & Portaria:
     - DoorIA:
         icon: mdi-doorbell-video
-        href: https://portaria.home.arpa
+        href: https://sevilla.ai.slz.br/
         description: Interfone IP (XPE-3115)
         server: homelab
         container: dooria-app

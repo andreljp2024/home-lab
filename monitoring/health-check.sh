@@ -166,8 +166,15 @@ if nvr_mounted; then
   elif [ "$NUSE" -ge "$DISK_WARN" ]; then cond WARN nvr_usage "HD NVR em ${NUSE}% (>= ${DISK_WARN}%)"
   else cond OK nvr_usage "HD NVR em ${NUSE}%"; fi
 else
-  echo "  NAO MONTADO (diretorio pode existir no SSD — LightNVR gravaria no SSD!)" >> "$TMP"
-  cond CRIT nvr_mount "HD NVR NAO esta montado em $NVR_PATH (risco de gravar no SSD)"
+  NVR_DB=/opt/docker/data/lightnvr/var-lib/lightnvr/data/database/lightnvr.db
+  NVR_RECORD_ON=$(sqlite3 "$NVR_DB" "SELECT COUNT(*) FROM streams WHERE record=1;" 2>/dev/null || echo "")
+  if [ -f /opt/docker/data/monitoring/lightnvr-record-state.txt ] && [ "$NVR_RECORD_ON" = "0" ]; then
+    echo "  NAO MONTADO — modo monitor-only (record=0; sem gravacao no SSD)" >> "$TMP"
+    cond WARN nvr_mount "HD NVR NAO esta montado em $NVR_PATH (modo monitor-only; gravacoes desativadas)"
+  else
+    echo "  NAO MONTADO (sem estado monitor-only confirmado; risco de gravar no SSD!)" >> "$TMP"
+    cond CRIT nvr_mount "HD NVR NAO esta montado em $NVR_PATH (record=1 ou estado monitor-only ausente)"
+  fi
 fi
 
 # ------------------------------------------------- CÂMERAS DO NVR (§23) ---
@@ -297,7 +304,8 @@ fi
 # debounce: o DHCP pode remover/repor a rota por instantes (falso positivo B8/Etapa 21)
 DEFAULT_OK=0
 for _ in 1 2 3; do
-  if ip route | grep -q '^default'; then DEFAULT_OK=1; break; fi
+  DEFAULT_ROUTE="$(ip route show default 2>/dev/null || true)"
+  if [ -n "$DEFAULT_ROUTE" ]; then DEFAULT_OK=1; break; fi
   sleep 1
 done
 if [ "$DEFAULT_OK" -eq 1 ]; then cond OK network_default_route "Rota default presente"; else cond CRIT network_default_route "Sem rota default (apos 3 tentativas)"; fi
@@ -317,7 +325,13 @@ HOST_IP=$(ip -4 -o addr show enp6s0 2>/dev/null | awk '{print $4}' | cut -d/ -f1
 DNS_SERVERS="127.0.0.1"
 if [ -n "$HOST_IP" ] && [ "$HOST_IP" != "127.0.0.1" ]; then DNS_SERVERS="$DNS_SERVERS $HOST_IP"; fi
 for srv in $DNS_SERVERS; do
-  if out=$(dig +short +time=3 +tries=1 "@$srv" google.com A 2>/dev/null) && [ -n "$out" ]; then
+  dns_ok=0
+  for _attempt in 1 2 3; do
+    out=$(dig +short +time=2 +tries=1 "@$srv" google.com A 2>/dev/null)
+    if [ -n "$out" ]; then dns_ok=1; break; fi
+    sleep 1
+  done
+  if [ "$dns_ok" -eq 1 ]; then
     echo "  @$srv google.com -> OK" >> "$TMP"
   else
     echo "  @$srv google.com -> FALHOU" >> "$TMP"; DNS_CRIT=1

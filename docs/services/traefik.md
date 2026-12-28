@@ -50,6 +50,63 @@ local autoassinado, middlewares de segurança e autenticação na borda.
   (priority 100); ambos `traefik-auth@file`.
 - O caminho antigo `/dashboard/` é redirecionado para `/` pelo nginx.
 
+## Rotas públicas via Cloudflare Tunnel
+
+- `home.ai.slz.br` chega ao entrypoint `homelan` (:8082) com Host
+  `192.168.18.254` (override do túnel); o hostname público é servido pelo
+  `cloudflared` e protegido por `homepage-auth@file`.
+- Acesso HTTP público (`CF-Visitor` com `"scheme":"http"`) casa com
+  `public-http-to-https` (priority `1000`, `public-https-redirect.yml`) e
+  recebe `308` para `https://home.ai.slz.br/...`, preservando path/query; não
+  afeta HTTPS nem a LAN direta (sem `CF-Visitor`). `lan-plain-headers` força
+  HSTS de 1 ano nas respostas HTTPS públicas via Cloudflare; na LAN por IP
+  sobre HTTP o header é ignorado. Verificado em 2026-12-25: a borda
+  Cloudflare já responde `301 Moved Permanently` para
+  `http://home.ai.slz.br/...` → `https://home.ai.slz.br/...`, preservando
+  path/query; o `308` do Traefik permanece como defesa em profundidade no
+  origin/túnel. Nas rotas públicas,
+  `lan-plain-headers@file` vem antes de `homepage-auth@file`/`nvr-strip@file`:
+  respostas `401` da borda também recebem HSTS, `nosniff`, `X-Frame-Options` e
+  `X-XSS-Protection`; respostas autenticadas mantêm `no-transform` no HTML.
+- `public-nvr.yml` monta o LightNVR em `/nvr/`, com rotas específicas para
+  API, páginas HTML, assets, locales (`.json` e `.png`) e `/go2rtc`
+  (StripPrefix só em `/nvr`). O login do NVR carrega bandeiras em caminho
+  absoluto `/locales/<idioma>.png`; `nvr-locales-public` cobre ambos os
+  formatos atrás de `homepage-auth@file`.
+  O WebSocket público `/go2rtc/api/ws` exige `Origin == Host`: o navegador
+  envia `Origin: https://home.ai.slz.br`, mas o túnel entrega
+  `Host: 192.168.18.254`. A rota `nvr-ws-public` (Origin público exato) envia
+  ao nginx interno `painel-traefik:8082`, que restaura
+  `Host: home.ai.slz.br`, preserva o cookie `session` e remove o
+  `Authorization` do Homepage; sem Origin/LAN segue direto ao LightNVR.
+  Validado: `101` com sessão, `401` sem auth/sessão, `400` chave/versão
+  inválida e `403` Origin cruzado.
+- `public-adguard.yml` encaminha `/adguard/` ao nginx do `painel-traefik`
+  (`:8081`, rede proxy), que remove o prefixo e reescreve headers/links
+  absolutos do AdGuard Home para o subcaminho; `/adguard/` sem sessão vira
+  `/adguard/login.html` em vez de cair no `/login.html` do LightNVR.
+  O Nginx remove o header `Authorization` do Homepage antes de encaminhar ao
+  AdGuard, que exige login próprio e usa cookie de sessão (o BasicAuth do
+  Homepage não é reutilizado no upstream). Validado: login público `200`,
+  `/adguard/control/status` com cookie `200` e sem cookie `401`.
+  O `painel-traefik` também serve o painel do Traefik em `:8080`; a nova
+  porta interna não é publicada e só o Traefik a alcança.
+- **Beacon Cloudflare Web Analytics:** a Cloudflare injeta
+  `static.cloudflareinsights.com/beacon.min.js` no HTML para user-agents de
+  navegador (não está nos arquivos do LightNVR/Homepage). Para impedir a
+  injeção sem token/API Cloudflare, `public-html-no-transform.yml` envia
+  `Cache-Control: private, no-store, no-transform` apenas às respostas HTML:
+  `homepage-html-public` (`Path(/)`, priority `250`), `nvr-path-html-public`
+  (`/nvr`, `/nvr/`, `/nvr/*.html`, priority `325`) e `nvr-pages-public`;
+  assets do Homepage/NVR mantêm o cache original. No AdGuard, o Nginx do
+  `painel-traefik` adiciona o mesmo header somente quando o upstream responde
+  `text/html`. Validado com UA de navegador e Chromium headless: HTML sem
+  beacon e zero requisições a `static.cloudflareinsights.com`; não liberar o
+  domínio no AdGuard. Alternativa no painel: desativar Web Analytics.
+- Entrypoints `homelandooria` (:8083) e `homelannvr` (:8084) continuam
+  LAN-only; o IP público do host (`.70`) atende `sevilla.ai.slz.br` conforme
+  ADR-034. A allowlist `DOCKER-USER` do firewall não foi alterada.
+
 ## Rota do quiosque (kiosk.home.arpa)
 
 - Existe para servir o mesmo Homepage sem basicAuth ao Chromium em kiosk
@@ -76,8 +133,10 @@ local autoassinado, middlewares de segurança e autenticação na borda.
   `dynamic/*.yml` requer conferir o log do traefik logo após.
 - YAML dos `dynamic/*.yml` é tratado como template Go — evitar `${...}`/keys
   duplas em comentários/valores.
-- `painel-traefik` é alcançado por `http://painel-traefik:8080` (porta interna
-  do nginx), **nunca** por IP do container.
+- `painel-traefik` é alcançado por `http://painel-traefik:8080` (painel; porta
+  interna do nginx), `:8081` (AdGuard), `:8082` (WS público do NVR) e `:8083`
+  (login público do NVR, para marcar `Secure` no cookie), **nunca** por IP do
+  container.
 
 > Fonte primária: `configs/traefik/dynamic/*.yml`, `stacks/traefik/*.yml`,
 > `README.md` (§Traefik), `CHANGELOG.md`.

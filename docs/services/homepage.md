@@ -4,6 +4,44 @@ Painel do Home Lab: `https://home.home.arpa` (LAN, com basicAuth na borda).
 Também servido localmente ao kiosk via rota `kiosk.home.arpa` (sem auth, só
 allowlist de origem).
 
+## Acesso remoto público (Cloudflare Tunnel)
+
+- `https://home.ai.slz.br/` → Homepage (mesma credencial basicAuth; tráfego
+  chega ao Traefik com Host `192.168.18.254`, porta LAN `homelan` 8082).
+- LightNVR: `https://home.ai.slz.br/nvr/` (rotas em
+  `configs/traefik/dynamic/public-nvr.yml`; API, páginas e assets cobertos).
+  WebSocket público em `wss://home.ai.slz.br/go2rtc/api/ws?src=<camera>`
+  (cookie `session` do NVR); o nginx interno `:8082` alinha
+  `Host: home.ai.slz.br` ao `Origin` público e remove o BasicAuth do Homepage
+  no handshake. Validado `101`; sem auth/sessão `401`. No HTTPS público o
+  login passa pelo proxy interno `:8083` (`nvr-login-public`), que marca o
+  cookie `session` com `Secure` via `CF-Visitor`; na LAN HTTP/IP ele permanece
+  sem `Secure`. O middleware `nvr-strip-auth` descarta o `Authorization` do
+  Homepage após a validação do Traefik; o LightNVR só recebe a sessão própria.
+- AdGuard Home: `https://home.ai.slz.br/adguard/` (rotas em
+  `configs/traefik/dynamic/public-adguard.yml`). O nginx do `painel-traefik`
+  (porta interna 8081) remove o prefixo e reescreve redirects/links
+  absolutos do AdGuard para `/adguard/...`; `/adguard` redireciona para
+  `/adguard/` e, sem sessão AdGuard, para `/adguard/login.html`. Login,
+  recuperação de senha, instalação e assets são servidos sob o prefixo. O
+  Nginx remove o `Authorization` do Homepage antes do AdGuard, que valida o
+  login próprio em cookie; login público e `/adguard/control/status` com
+  cookie retornam `200` (sem cookie, `401`). No HTTPS público o Nginx repassa
+  `X-Forwarded-Proto: https` e marca `agh_session` com `Secure` via
+  `proxy_cookie_flags` condicionado ao `CF-Visitor`; na LAN por HTTP/IP o
+  cookie continua sem `Secure` para preservar o login em
+  `http://192.168.18.254:8082/adguard/`.
+- DoorIA: o cartão aponta para `https://sevilla.ai.slz.br/` (já público pela
+  ADR-034), utilizável também fora da LAN.
+- Todas as rotas públicas passam por `homepage-auth@file`; sem auth retornam
+  401. Depois da validação, `strip-homepage-auth` (Homepage/fallback NVR) e
+  `nvr-strip-auth` (rotas do NVR) descartam o header `Authorization`, para que
+  a senha do painel não chegue aos backends. `nvr.ai.slz.br` ainda aponta para o NOC (`200.80.127.91`) e não deve
+  ser usado; para subdomínios próprios seria necessário DNS/Public Hostname
+  no painel Cloudflare.
+- Links públicos ficam em `config/management/homepage/services.yaml`; os
+  demais serviços seguem com links internos (`*.home.arpa`) por segurança.
+
 ## Stack / identidade
 
 - Container: `homepage` — imagem `ghcr.io/gethomepage/homepage:v2.4.0` **com
@@ -67,7 +105,7 @@ allowlist de origem).
 | Infraestrutura | Home Server, Traefik, AdGuard Home |
 | Automação | Home Assistant, ESPHome |
 | Câmeras | LightNVR |
-| Portaria | DoorIA (homologação) |
+| Portaria | DoorIA (produção web) |
 
 ## Notas operacionais
 
@@ -76,7 +114,11 @@ allowlist de origem).
   sujo (`exit_type: Crashed`) não faça a TV restaurar a última aba (ex.: o Live
   View do NVR) em vez de abrir a Homepage. Efetivo após reiniciar o launcher
   (reboot ou `kill` do processo + relançar); não é serviço systemd.
-- Cartão LightNVR (`https://nvr.home.arpa/`): o **comentário no YAML** informa
+- Cartão "Home Server" usa `href: /` (resolve para o host atual: LAN ou
+  `https://home.ai.slz.br/`); NVR e AdGuard apontam para os subcaminhos públicos
+  em `https://home.ai.slz.br/`.
+- Cartão LightNVR (atualmente `https://home.ai.slz.br/nvr/`; LAN em
+  `https://nvr.home.arpa/`): o **comentário no YAML** informa
   que, no LightNVR **0.42.9**, `cols`/`rows` na query string **não são
   honrados** — a grade é definida pela UI (seletor de grade quadrada). O kiosk
   do monitor usa `?cols=4&rows=4&controls=0`, mas é o controle do kiosk, não o

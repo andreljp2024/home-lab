@@ -21,21 +21,46 @@
 
 http:
   middlewares:
-    # Cabeçalhos de endurecimento SEM sslRedirect/HSTS (só fazem sentido com TLS).
+    # Cabeçalhos de endurecimento SEM sslRedirect (inviável por IP literal).
+    # O STS é forçado porque o Traefik vê HTTP atrás do túnel; na LAN por IP
+    # sobre HTTP os navegadores ignoram HSTS, mas no HTTPS público via
+    # Cloudflare ele é efetivo e evita downgrade em visitas futuras.
     lan-plain-headers:
       headers:
         frameDeny: true
         browserXssFilter: true
         contentTypeNosniff: true
         customFrameOptionsValue: "SAMEORIGIN"
+        stsSeconds: 31536000
+        stsIncludeSubdomains: false
+        stsPreload: false
+        forceSTSHeader: true
+
+    # Descarta a credencial BasicAuth já validada pelo Traefik antes de
+    # encaminhar ao Homepage (ou ao fallback legado nvr-public). Os apps não
+    # precisam da senha do painel; cada um usa sua própria sessão.
+    strip-homepage-auth:
+      headers:
+        customRequestHeaders:
+          Authorization: ""
 
   routers:
+    # HTML raiz do Homepage: Cache-Control no-transform impede a Cloudflare de
+    # injetar o beacon de Web Analytics (assets em /_next seguem na rota geral
+    # homepage-lan-ip, sem alteração de cache).
+    homepage-html-public:
+      rule: 'Host(`192.168.18.254`) && Path(`/`)'
+      entryPoints: [homelan]
+      service: homepage@docker
+      priority: 250
+      middlewares: [lan-plain-headers@file, homepage-auth@file, strip-homepage-auth@file, public-html-no-transform@file]
+
     homepage-lan-ip:
       rule: Host(`192.168.18.254`)
       entryPoints: [homelan]
       service: homepage@docker
       priority: 200
-      middlewares: [homepage-auth@file, lan-plain-headers@file]
+      middlewares: [lan-plain-headers@file, homepage-auth@file, strip-homepage-auth@file]
 
     # DoorIA por IP na LAN, porta dedicada (:8083) — a SPA ocupa a raiz (/)
     # e não pode dividir a porta com a Homepage. Sem basicAuth: o DoorIA tem
@@ -47,3 +72,20 @@ http:
       service: dooria@docker
       priority: 200
       middlewares: [lan-plain-headers@file]
+
+    nvr-lan-ip:
+      rule: Host(`192.168.18.254`)
+      entryPoints: [homelannvr]
+      service: lightnvr@docker
+      priority: 200
+      middlewares: [lan-plain-headers@file]
+
+    # NVR via subdomínio público (Cloudflare Tunnel -> :8082 sem override de
+    # Host): o LightNVR usa APIs absolutas na raiz (/api/...), então não pode
+    # ser montado em subcaminho como /nvr; basicAuth protege na borda.
+    nvr-public:
+      rule: Host(`nvr.ai.slz.br`)
+      entryPoints: [homelan]
+      service: lightnvr@docker
+      priority: 200
+      middlewares: [lan-plain-headers@file, homepage-auth@file, strip-homepage-auth@file]

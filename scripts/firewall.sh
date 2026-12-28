@@ -58,7 +58,7 @@ apply_v4() {
     # retorno de conexoes ESTABLISHED dos containers e o trafego das bridges
     # caem no RETURN final e permanecem.
     # Ao publicar uma porta nova, adicione-a aqui de forma consciente.
-    DOCKER_TCP_PORTS="53,80,443,8082,8083,8089,8555,8556"
+    DOCKER_TCP_PORTS="53,80,443,8082,8083,8084,8089,8555,8556"
     DOCKER_UDP_PORTS="53,5060,8555,8556"
     $IPT -F DOCKER-USER 2>/dev/null || true
     $IPT -A DOCKER-USER -i "$NIC" -s "$LAN" -p tcp -m multiport --dports "$DOCKER_TCP_PORTS" -j RETURN
@@ -73,7 +73,7 @@ apply_v4() {
 }
 
 apply_v6() {
-    local DOCKER_TCP_PORTS="53,80,443,8082,8083,8089,8555,8556"
+    local DOCKER_TCP_PORTS="53,80,443,8082,8083,8084,8089,8555,8556"
     local DOCKER_UDP_PORTS="53,5060,8555,8556"
     $IP6T -N "$CHAIN" 2>/dev/null || $IP6T -F "$CHAIN"
     $IP6T -A "$CHAIN" -i lo -j ACCEPT

@@ -27,3 +27,7 @@ raiz) continuam válidas e apontadas pelo `README.md`.
 
 Sugestão de evolução: mover conteúdo das docs planas da raiz para cá nas
 próximas etapas (mantendo compatibilidade de links).
+
+## Auditoria e operação (2026-12-28)
+- [Runbook operacional](RUNBOOK-2026-12-28.md) — acesso, topologia, serviços, firewall, backup e SOPs.
+- [Auditoria técnica 2026-12-28](../../reports/auditoria-20261228-senior.md) — achados P1–P3, evidências e plano de ação.
