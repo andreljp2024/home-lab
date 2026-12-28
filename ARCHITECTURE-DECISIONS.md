@@ -1192,7 +1192,7 @@ Descartada · Adiada.
   administrador a janela de desativação da senha de root.
 
 ### Encerramento da exceção (2026-12-28, mesmo dia)
-- Confirmado via `grep -rlF '<credencial-redigida>'` que **nenhum** arquivo/script/automação
+- Confirmado via `grep -rlF '<SENHA_ANTIGA>'` que **nenhum** arquivo/script/automação
   dependia da senha compartilhada.
 - Chave Ed25519 instalada em `/root/.ssh/authorized_keys` (2 chaves, 600) e em
   `/home/andreljp/.ssh/authorized_keys` (1 chave, 600); a chave privada foi
