@@ -26,10 +26,12 @@
   `restic check` OK, 0 pacotes pendentes, `docker compose config -q` OK nos 14 stacks,
   `sshd -t` OK; health monitor com WARN apenas do HD NVR ausente.
 - **Follow-up operacional (15:00):** `cam-99` estava com RTSP íntegro
-  (`ffprobe` 1080p30 OK) mas o `go2rtc` do LightNVR permanecia em
-  `appears STUCK`; container `lightnvr` reiniciado pelo compose,
-  0 novos `STUCK`/`cam-99` em 7+ min, 19/19 `healthy`; CPU do container
-  caiu de ~68% para ~37–42% e temperatura de 76 °C para 72 °C.
+  (`ffprobe` 1080p30 OK) e o `appears STUCK` é falso positivo do watchdog
+  no modo monitor-only (stream `enabled=1`, `streaming_enabled=0`,
+  `record=0`, sem tile → sem consumidor; volta a fluir quando o HD retornar).
+  O restart do container `lightnvr` pelo compose reduziu CPU (~68% → ~42%),
+  memória (~218 → ~109 MiB) e temperatura (76 → 72 °C), mas os avisos de
+  `cam-99` retornaram após ~3 min (comportamento esperado); 19/19 `healthy`.
 - **Limpeza de disco:** `docker builder prune -af` liberou 4,989 GB de
   build cache (SSD 51% → 46%, 54 GB livres); imagem `lightnvr` em uso
   por digest foi preservada; volumes órfãos (251 MB) mantidos.
