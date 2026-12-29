@@ -1223,3 +1223,19 @@ Descartada · Adiada.
   também é usada em `secrets/dooria/app.env` (`XPE_RTSP_PASSWORD`) e aparece no
   histórico público do GitHub; deve ser tratada como **comprometida** e
   rotacionada. Ver `/opt/reports/auditoria-20261229-senior.md` (P0).
+
+
+### Decisão 2026-12-29 (17h) — reabilitação de senha SSH
+- Após o endurecimento de 15:26 (`PasswordAuthentication no`,
+  `PermitRootLogin prohibit-password`) aplicado como mitigação do incidente
+  P0-01, o administrador relatou falha de acesso root por senha e optou
+  explicitamente por **reabilitar `PermitRootLogin yes` e
+  `PasswordAuthentication yes` mantendo a credencial compartilhada original**
+  em `root` e `andreljp`, aceitando o risco P0-01 documentado na auditoria
+  2026-12-29.
+- Validação: `sshd -t` OK, reload OK, login SSH por senha confirmado para
+  `root` (uid=0) e `andreljp` (uid=1000). Chaves Ed25519 preservadas;
+  `chage -M 90 -W 14` do endurecimento de 15:26 mantido (expira 2027-03-29).
+- Risco aceito: credencial compartilhada e já exposta publicamente permite
+  acesso root direto por senha na LAN/ZeroTier. Reendurecer assim que a
+  rotação de credenciais for concluída.
