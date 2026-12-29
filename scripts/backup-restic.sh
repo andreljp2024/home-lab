@@ -37,6 +37,7 @@
 set -euo pipefail
 umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export XDG_CACHE_HOME=/var/lib/restic-cache  # cache gravavel autorizada no unit systemd
 
 REPO=/var/backups/restic
 PW=/var/backups/restic/.repo-password
