@@ -296,7 +296,7 @@ servidor VPN e validar o túnel — ainda **sem** recuperação automatizada.
 - Falha do HD do NVR: sem redundância; perda das gravações.
 - Backup off-site ausente (pendência **A1**): um evento no local perde os dados
   (**OFF-SITE = BLOQUEADO / NÃO IMPLEMENTADO**).
-- SSH somente por senha (pendência **A2**): sem chave, sem 2º fator.
+- SSH aceita senha e chave (estado 2026-12-29: `PermitRootLogin yes` com credencial compartilhada, ADR-037 revertida); chaves Ed25519 instaladas para `root` e `andreljp`; reendurecer conforme auditoria 2026-12-29 (F-01).
 - **Estado do host** (`host/` — kiosk + `/usr/local/sbin`): **versionado no Git
   desde a Etapa 31.4**, mas a **instalação em host novo é NÃO TESTADA**
   (procedimento em `host/README.md`).

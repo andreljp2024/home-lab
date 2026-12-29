@@ -50,7 +50,7 @@ alta capacidade.
 ## 3. Sistema operacional
 
 - Distribuição: Debian GNU/Linux 13 (trixie), `DEBIAN_VERSION_FULL=13.8`.
-- Kernel: `6.12.121+deb13-amd64` em uso (atualizado; **sem reboot pendente**).
+- Kernel: `6.12.122+deb13-amd64` em uso (atualizado; **sem reboot pendente**).
 - Hostname: `homelab`; FQDN `homelab.home.arpa`.
 - Filesystem: ext4 sobre LVM sobre LUKS.
 - Arranjo de disco: SSD de sistema → partição 5 LUKS (`homelab-vg`; mapper `sda5_crypt`, nome histórico) → LVM
@@ -482,8 +482,12 @@ host. O usuário `andreljp` **não** está no grupo `docker` nem possui
 
 - Porta: 22 (padrão; não alterar — §1).
 - Usuário administrativo: `root` (via console/credencial).
-- `PermitRootLogin no`; `PubkeyAuthentication yes`; **`PasswordAuthentication yes`**.
-- Sem `authorized_keys` instaladas (PENDENTE A2).
+- **Estado em 2026-12-29 (ADR-037 revertida por solicitação do administrador):**
+  `PermitRootLogin yes`; `PubkeyAuthentication yes`; **`PasswordAuthentication yes`**;
+  credencial compartilhada entre `root` e `andreljp` (`chage` sem expiração).
+- `authorized_keys` Ed25519 instaladas e válidas: `root` (2 chaves, 600) e
+  `andreljp` (1 chave, 600) — login por chave preservado; A2 reaberta porque a
+  senha SSH voltou a ser aceita. Ver ADR-037 e auditoria 2026-12-29 (F-01/P0).
 - Firewall: 22 permitida a partir da LAN `192.168.18.0/24`, de `fe80::/10`
   e do overlay ZeroTier `10.87.66.0/24` (ADR-030).
 - Acesso via VPN: **ZeroTier** `10.87.66.0/24` liberado para SSH 22 (ADR-030). Não registrar senha/chave/segredo.

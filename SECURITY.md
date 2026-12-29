@@ -90,12 +90,17 @@ neste documento.
 
 ## SSH
 
-- Porta 22 (não alterar). `PermitRootLogin no`.
-- `PubkeyAuthentication yes`, **`PasswordAuthentication yes`**.
-- `~/.ssh` de `root` e `andreljp` preparados (700) com `authorized_keys`
-  (600). **A2 (pendente):** falta instalar a chave pública do cliente e
-  então desativar a senha (`PasswordAuthentication no`). Enquanto não houver
-  chave verificada, a senha é mantida para não bloquear o acesso.
+- Porta 22 (não alterar). **Estado em 2026-12-29 (ADR-037 revertida por
+  solicitação do administrador):** `PermitRootLogin yes` e
+  `PasswordAuthentication yes`; credencial compartilhada entre `root` e
+  `andreljp`, sem expiração (`chage` 99999). **F-01 reaberto** — exceção de
+  risco alto, ver auditoria 2026-12-29 (P0/P1).
+- `PubkeyAuthentication yes`; `~/.ssh` de `root` e `andreljp` (700) com
+  `authorized_keys` Ed25519 (600: 2 chaves em root, 1 em andreljp), login por
+  chave validado. A2 reaberta: a senha SSH voltou a ser aceita.
+- A mesma credencial compartilhada está reutilizada em `XPE_RTSP_PASSWORD`
+  (`secrets/dooria/app.env`) e exposta no histórico público do GitHub;
+  **rotacionar com urgência** (ver auditoria 2026-12-29).
 - Acesso administrativo como `root` via console/credencial.
 - `andreljp` não tem `sudo` nem grupo `docker`.
 

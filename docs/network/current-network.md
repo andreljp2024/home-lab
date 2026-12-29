@@ -103,9 +103,12 @@ dig @192.168.18.254 ha.home.arpa
   - qualquer outro `NEW` → `DROP`; retorno de saída preservado.
 - Tabela `raw PREROUTING` descarta pacotes destinados a IPs de container
   oriundos de fora da bridge correspondente (anti-bypass).
-- **SSH (2026-12-28):** `PermitRootLogin yes` por senha conforme ADR-037
-  (exceção temporária à Etapa 16); reverter para `prohibit-password` após
-  provisionar chave de `andreljp`.
+- **SSH (2026-12-29):** `PermitRootLogin yes` e `PasswordAuthentication yes`
+  com credencial compartilhada `root`/`andreljp` (ADR-037 revertida por
+  solicitação do administrador; chaves Ed25519 de ambos instaladas e válidas).
+  Exceção de risco alto com F-01 reaberto; para encerrar: separar senhas,
+  aplicar `chage -M 90`, voltar `PermitRootLogin prohibit-password` e depois
+  `PasswordAuthentication no`. Ver auditoria 2026-12-29.
 - Serviço: `homelab-firewall.service` (`After=docker`);
   script: `/opt/docker/scripts/firewall.sh` (`apply|rollback|status`).
 
@@ -118,8 +121,9 @@ dig @192.168.18.254 ha.home.arpa
 
 ## CFTV
 
-- 13 câmeras cadastradas na VLAN/LAN `192.168.18.0/24` (12 gravando; 11 com
-  tile), mapeamento atual (config do LightNVR/go2rtc):
+- 13 câmeras cadastradas na VLAN/LAN `192.168.18.0/24` (HD USB ausente desde
+  pelo menos 2026-12-27 → modo monitor-only, sem gravação; 11 com tile),
+  mapeamento atual (config do LightNVR/go2rtc):
 
   | Cam | IP | Observação |
   |---|---|---|

@@ -32,7 +32,7 @@ Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 ## Depois
 
 - [ ] `uptime` e `cat /proc/sys/kernel/random/boot_id` (deve mudar).
-- [ ] `uname -r` — deve mostrar o kernel instalado (ex.: `6.12.121`); se ainda
+- [ ] `uname -r` — deve mostrar o kernel instalado (ex.: `6.12.122`); se ainda
       mostrar o antigo, o boot usou a entrada anterior (conferir GRUB).
 - [ ] Auditoria consolidada: `/opt/docker/scripts/audit-pos-reboot.sh`
       (espera 19 containers e `rc=0`; ver `/opt/reports/`).

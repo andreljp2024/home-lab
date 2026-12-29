@@ -26,7 +26,7 @@ apenas via **LAN** (sem exposição à WAN).
 
 ## Sistema operacional
 
-- **Debian GNU/Linux 13 (trixie)** — kernel `6.12.121+deb13-amd64` (atualizado; sem reboot pendente)
+- **Debian GNU/Linux 13 (trixie)** — kernel `6.12.122+deb13-amd64` (atualizado; sem reboot pendente)
 
 ## Infraestrutura
 
@@ -65,8 +65,8 @@ gestão de RouterOS 7 roda em dois painéis (MikroDash e Nasnet Panel,
 ADR-031/032), o **Cloudreve** (`drive.home.arpa`, ADR-033) foi implantado em
 2026-12-08 com SQLite e backup consistente, e o **DoorIA** opera em **produção
 web** (`NODE_ENV=production`/`DEPLOY_TARGET=production`) com hardware simulado;
-SIP/relés do XPE seguem pendentes para o go-live físico. O reboot para o kernel `6.12.121` foi
-**concluído** (kernel em uso: `6.12.121`).
+SIP/relés do XPE seguem pendentes para o go-live físico. O reboot para o kernel `6.12.122` foi
+**concluído** (kernel em uso: `6.12.122`).
 
 ## Próximos objetivos
 
@@ -76,8 +76,8 @@ Ver **`ROADMAP.md`**.
 
 # Home Server `homelab` — Documentação da Infraestrutura
 
-Atualizado: 2026-12-08
-Host: Debian 13 (trixie) — kernel 6.12.121+deb13-amd64 (sem reboot pendente) — x86_64
+Atualizado: 2026-12-29
+Host: Debian 13 (trixie) — kernel 6.12.122+deb13-amd64 (sem reboot pendente) — x86_64
 
 ## Visão geral
 
@@ -336,10 +336,13 @@ ESPHome Device Builder: ~135 MiB de RAM e ~0% de CPU em repouso
 
 ## Segurança (Etapa 16)
 
-- **SSH:** porta 22. `PermitRootLogin no`, `MaxAuthTries 4`,
-  `LoginGraceTime 30`, sessões ociosas encerradas em 15 min. Drop-in em
-  `/etc/ssh/sshd_config.d/99-hardening.conf`. `PasswordAuthentication`
-  permanece `yes` porque **não há chave pública instalada** — pendência.
+- **SSH:** porta 22. `MaxAuthTries 4`, `LoginGraceTime 30`, sessões ociosas
+  encerradas em 15 min. Drop-in em `/etc/ssh/sshd_config.d/99-hardening.conf`.
+  **Estado em 2026-12-29 (ADR-037 revertida por solicitação do administrador):**
+  `PermitRootLogin yes` e `PasswordAuthentication yes`, credencial compartilhada
+  entre `root` e `andreljp` (`chage` sem expiração); chaves Ed25519 de `root` e
+  `andreljp` permanecem instaladas. Exceção de risco alto (F-01 reaberto) — ver
+  `ARCHITECTURE-DECISIONS.md` ADR-037 e `/opt/reports/auditoria-20261229-senior.md`.
   `X11Forwarding` mantido (em uso).
 - **Firewall:** `nftables` via `iptables/ip6tables`. `INPUT` DROP, com
   loopback, ESTABLISHED, ICMP, DHCP e LAN `192.168.18.0/24` para

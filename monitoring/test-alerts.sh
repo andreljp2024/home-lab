@@ -8,8 +8,9 @@ MON_DIR=/opt/docker/monitoring
 STATE=/opt/docker/data/monitoring/state
 EVENTS=/opt/docker/data/monitoring/logs/events.jsonl
 mkdir -p "$STATE"
-PASS=0; FAIL=0
+PASS=0; FAIL=0; SKIP=0
 res() { if [ "$1" = 0 ]; then echo "  [PASS] $2"; PASS=$((PASS+1)); else echo "  [FAIL] $2"; FAIL=$((FAIL+1)); fi; }
+skip() { echo "  [SKIP] $1"; SKIP=$((SKIP+1)); }
 count() { local n; n=$(grep -c "\"event\":\"$2\".*\"key\":\"$1\"" "$EVENTS" 2>/dev/null); echo "${n:-0}"; }
 
 echo "== Teste 1: alerta artificial =="
@@ -54,12 +55,18 @@ fi
 echo "== Teste 5: distincao do armazenamento do NVR (§25) =="
 # shellcheck source=/dev/null
 . "$MON_DIR/lib.sh"
-nvr_mounted; res $? "HD NVR real reconhecido como MONTADO"
+if nvr_mounted; then
+  res 0 "HD NVR real reconhecido como MONTADO"
+elif ! nvr_by_uuid; then
+  skip "HD NVR ausente (modo monitor-only): montagem real nao testavel"
+else
+  res 1 "HD NVR presente mas NAO montado"
+fi
 fake=$(mktemp -d /tmp/nvr-desmontado.XXXXXX)
 ( NVR_PATH="$fake"; . "$MON_DIR/lib.sh"; nvr_mounted ) && r=0 || r=1
 [ "$r" -eq 1 ]; res $? "diretorio existente NAO montado reconhecido como DESMONTADO"
 rmdir "$fake" 2>/dev/null
 
 echo
-echo "== RESULTADO: $PASS PASS / $FAIL FAIL =="
+echo "== RESULTADO: $PASS PASS / $FAIL FAIL / $SKIP SKIP =="
 [ "$FAIL" -eq 0 ]

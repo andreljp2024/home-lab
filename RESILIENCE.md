@@ -66,7 +66,7 @@ redundância que não existe. Legenda: **SPOF** (ponto único de falha),
 
 Prioridade alta:
 1. **A1** — backup off-site cifrado (ex.: `restic`/`borg`/`age`+`rclone`) de `/opt/docker/backups`. **[PENDENTE]**
-2. **A2** — instalar chave SSH e desativar `PasswordAuthentication`. **[host pronto; falta a chave pública do cliente]**
+2. **A2/F-01** — chaves Ed25519 de `root` e `andreljp` instaladas/validadas em 2026-12-28, mas a senha SSH foi reabilitada e compartilhada em 2026-12-29 (ADR-037 revertida). Reendurecer: separar senhas, `chage -M 90`, `PermitRootLogin prohibit-password` e depois `PasswordAuthentication no` (ver auditoria 2026-12-29).
 3. Trocar a senha padrão `admin/admin` do painel do LightNVR. **[FEITO 2026-10-03 — painel trocado; RTSP/câmeras M4 pendente]**
 4. Fixar imagens por digest. **[FEITO 2026-10-03: LightNVR; 2026-12-15: AdGuard Home]**
 

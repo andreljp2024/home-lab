@@ -168,7 +168,12 @@ zerotier-cli info; zerotier-cli listnetworks   # VPN overlay (ADR-030)
   objetiva de destino em `backups/PLANO-EVOLUCAO.md`; nível de comprovação e
   fluxo máquina nova em `REBUILD.md`. Avançar só independências até houver
   destino autorizado.
-- **A2** SSH por chave pública (hoje só senha).
+- **A2/F-01** SSH: chaves Ed25519 de `root` e `andreljp` instaladas em
+  2026-12-28, mas em 2026-12-29 o administrador reverteu a ADR-037
+  (`PermitRootLogin yes` por senha, credencial compartilhada `root`/`andreljp`,
+  `chage` 99999). Exceção de risco alto reaberta; a mesma credencial está em
+  `XPE_RTSP_PASSWORD` e no histórico público do GitHub (rotacionar). Ver
+  `/opt/reports/auditoria-20261229-senior.md`.
 - **M4** rotação da credencial RTSP das câmeras (`cam-02` `.14` em lockout).
 - **A3** acesso remoto externo (WAN) — **parcialmente autorizado**: (1) o web
   do DoorIA em `sevilla.ai.slz.br` via `200.80.127.70` foi liberado pelo

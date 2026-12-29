@@ -9,16 +9,16 @@ desconhecido. Upgrade de distribuição (Debian 13 → 14) **não** faz parte de
 | Componente | Versão/tag atual | Observação |
 |------------|------------------|------------|
 | Debian | 13 (trixie) 13.8 | |
-| Kernel | `6.12.121+deb13-amd64` em uso | sem reboot pendente |
+| Kernel | `6.12.122+deb13-amd64` em uso | sem reboot pendente |
 | Docker Engine | 29.10.2 (repo oficial download.docker.com) | |
-| Docker Compose | v5.7.1 (plugin) | |
-| containerd.io | 2.4.2 | |
+| Docker Compose | v5.8.1 (plugin) | |
+| containerd.io | 2.4.3 | |
 | Traefik | `v3.7.13` (upgrade de 3.6.25 em 2026-10-03) | fixado por digest |
 | AdGuard Home | `adguard/adguardhome@sha256:bf07bd1f…` | digest fixado (v1.0.2) desde 2026-12-15 |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | atual |
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | estável mais recente (2026.10 ainda em beta) |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | release mais recente |
-| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` | oficial 0.48.2 (upgrade de `caubequay00` 0.34.5 em 2026-10-03); fixado por digest |
+| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:427a7d21…` | 0.52.0 (upgrade em 2026-12-26); fixado por digest |
 
 Regra §12: não adotar `latest` cegamente. AdGuard Home e LightNVR passaram a ser
 referenciados por digest (2026-10-03); atualização agora é mudança consciente.

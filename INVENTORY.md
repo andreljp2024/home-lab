@@ -22,23 +22,23 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | Item | Valor |
 |------|-------|
 | SO | Debian GNU/Linux 13 (trixie) 13.8 |
-| Kernel | `6.12.121+deb13-amd64` em uso (atualizado; **sem reboot pendente**) |
+| Kernel | `6.12.122+deb13-amd64` em uso (atualizado; **sem reboot pendente**) |
 | Hostname / FQDN | `homelab` / `homelab.home.arpa` |
 | IP / Gateway | `192.168.18.254/24` **fixo** (`inet static`) / `192.168.18.1` |
 | DNS host | `94.140.14.14`, `94.140.15.15` (ifupdown `post-up`) |
 | DNS LAN | AdGuard Home `192.168.18.254:53` |
 | Firewall | nftables, INPUT policy drop (`homelab-firewall`) |
-| SSH | porta 22, `PermitRootLogin no`, senha habilitada (A2 pendente) |
-| Console local | X.Org 1.21.1.16 + Fluxbox 1.3.7 + Chromium 154 (quiosque; sem display manager) |
+| SSH | porta 22, `PermitRootLogin yes` por senha (ADR-037 revertida em 2026-12-29; F-01 aberto), `PasswordAuthentication yes`; chaves Ed25519 instaladas para `root` e `andreljp` |
+| Console local | X.Org 1.21.1.16 + Fluxbox 1.3.7 + Chromium 156 (quiosque; sem display manager) |
 
 ## Docker
 
 | Item | Valor |
 |------|-------|
 | Engine | 29.10.2 |
-| Compose | v5.7.1 |
-| Buildx | v0.39.0 |
-| containerd | 2.4.2 |
+| Compose | v5.8.1 |
+| Buildx | v0.39.1 |
+| containerd | 2.4.3 |
 | Root Dir | `/var/lib/docker` |
 | Storage driver | `overlay2` |
 | Cgroup | v2 |
