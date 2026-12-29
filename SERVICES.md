@@ -17,7 +17,7 @@ NÃO IMPLEMENTADO.
 | Home Assistant | `homeassistant/home-assistant:2026.9.4` | ATIVO/TESTADO | `ha.home.arpa` | Automação |
 | Mosquitto | `eclipse-mosquitto:2.1.2-alpine` | ATIVO/TESTADO | rede `automation` | Broker MQTT |
 | ESPHome | `ghcr.io/esphome/esphome:2026.9.1` | ATIVO (sem dispositivo) | `esphome.home.arpa` | Device builder |
-| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2) | ATIVO/TESTADO | `nvr.home.arpa` | CFTV/gravação |
+| LightNVR | `ghcr.io/opensensor/lightnvr@sha256:427a7d21…` (0.52.0) | ATIVO/TESTADO | `nvr.home.arpa` | CFTV/gravação |
 | DoorIA | `dooria-app:homolog` + Asterisk/go2rtc/Postgres | ATIVO (produção web; hardware simulado) | `portaria.home.arpa`, `sevilla.ai.slz.br` | Porteiro/interfone IP |
 | ZeroTier | `zerotier-one` 1.16.2 (apt) | ATIVO/TESTADO | `10.87.66.73` (`vpn_vps_enlace`) | VPN overlay (ADR-030) |
 | WireGuard/Tailscale | — | NÃO IMPLEMENTADO | — | VPN alternativas |
@@ -353,7 +353,7 @@ Portainer, Cockpit (Etapa 16 §30).
   autologin na `tty1` — ver `RUNBOOK.md`; ex.: reboot 2026-10-06 anterior não
   subia o quiosque; recuperação manual registrada em `RUNBOOK.md`).
 - Componentes: X.Org 1.21.1.16 + `xserver-xorg-video-intel`, Fluxbox 1.3.7,
-  Chromium 154.0.8037.92 (modo quiosque), `xterm`, `scrot`. **Sem** display
+  Chromium 156.0.8078.159 (modo quiosque), `xterm`, `scrot`. **Sem** display
   manager; o X sobe no boot pelo autologin do `getty@tty1` (drop-in
   `/etc/systemd/system/getty@tty1.service.d/autologin.conf`) → `.bash_profile`
   → `startx`, que cria a sessão logind no seat0/tty1 (`-keeptty -auth`) — o

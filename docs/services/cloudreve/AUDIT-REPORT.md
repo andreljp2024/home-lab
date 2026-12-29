@@ -1,6 +1,11 @@
 # AUDIT-REPORT — Integração do Cloudreve ao HomeLab (LOTE 0)
 
 - **Data:** 2026-12-08
+- **Nota (2026-12-29):** este documento é um snapshot histórico da integração
+  (números de 2026-12-08: kernel `6.12.121`, 18→19 containers, HD NVR montado).
+  O estado atual está em `INVENTORY.md` e na auditoria
+  `/opt/reports/auditoria-20261229-senior.md` (kernel `6.12.122`, 19/19
+  `healthy`, HD NVR ausente em monitor-only, Compose v5.8.1).
 - **Escopo:** LOTE 0 — auditoria não destrutiva (nenhuma alteração no host/repo além deste relatório)
 - **Idioma:** pt-BR
 - **Nota de adaptação:** o documento de origem cita o projeto “Homelable”

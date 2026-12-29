@@ -37,7 +37,7 @@ Debian 13 (homelab, 192.168.18.254)
   └── Docker
        ├── Traefik        proxy reverso (TLS local, *.home.arpa)
        ├── AdGuard Home   DNS local + ad-block (53/tcp-udp)
-       ├── LightNVR       CFTV — 13 câmeras (12 gravando; HD 1 TB externo)
+       ├── LightNVR       CFTV — 13 câmeras (HD externo ausente: monitor-only)
        ├── Home Assistant automação residencial (ha.home.arpa)
        ├── ESPHome        Device Builder (firmware ESP)
        ├── Mosquitto      broker MQTT (rede automation, só interno)
@@ -145,7 +145,7 @@ Docker Root Dir: `/var/lib/docker` (SSD, **não** alterar).
 ### LightNVR
 - Hostname: `nvr.home.arpa`
 - Diretório: `/opt/docker/stacks/lightnvr`
-- Imagem: `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (oficial 0.48.2; digest fixado)
+- Imagem: `ghcr.io/opensensor/lightnvr@sha256:427a7d21…` (oficial 0.52.0; digest fixado)
 - Configuração: `/opt/docker/data/lightnvr/etc-lightnvr`
 - Dados: `/opt/docker/data/lightnvr/var-lib`
 - Gravações: `/opt/lightnvr-recordings` — HD externo, ext4, montado por

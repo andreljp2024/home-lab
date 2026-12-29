@@ -224,12 +224,12 @@ auto-authorize/membros nele, não no ZeroTier Central. Rollback em
 
 - Função: CFTV — gravação contínua RTSP das câmeras.
 - Status: **ATIVO / TESTADO**.
-- Container: `lightnvr` — imagem `ghcr.io/opensensor/lightnvr@sha256:67c5e589…`
-  (digest fixado; versão **0.48.2** desde 2026-11-26; antes `0.44.3` desde
-  2026-10-28 e `caubequay00/lightnvr` 0.34.5). Rede `proxy` (IP dinâmico).
+- Container: `lightnvr` — imagem `ghcr.io/opensensor/lightnvr@sha256:427a7d21…`
+  (digest fixado; versão **0.52.0** desde 2026-12-26; antes `0.48.2` desde
+  2026-11-26, `0.44.3` desde 2026-10-28 e `caubequay00/lightnvr` 0.34.5). Rede `proxy` (IP dinâmico).
   Portas internas: 8080 (web), 8554/8555 (RTSP/WebRTC); 1984 é loopback.
   Porta publicada: `8556/tcp+udp` (WebRTC). Acesso: `nvr.home.arpa`.
-- Câmeras (13 cadastradas; 12 gravando; 11 com tile; `cam-16` desabilitada):
+- Câmeras (13 cadastradas; HD USB externo ausente desde pelo menos 2026-12-27 → modo monitor-only, sem gravação; 11 com tile; `cam-16` desabilitada):
 
 | Stream | IP | Resolução | Codec | FPS | Grava | Áudio | Estado |
 |--------|----|-----------|-------|-----|-------|-------|--------|
@@ -667,7 +667,7 @@ realizado (validar presencialmente).
   A unit `homelab-kiosk.service` é reserva desabilitada (no boot ela subia X
   sem sessão logind e o DRM era revogado).
 - Stack: X.Org 1.21.1.16 (driver Intel `xserver-xorg-video-intel`),
-  Fluxbox 1.3.7, Chromium 154.0.8037.92, `xterm`, `scrot`, `x11-utils`.
+  Fluxbox 1.3.7, Chromium 156.0.8078.159, `xterm`, `scrot`, `x11-utils`.
   **Sem** display manager e **sem** GNOME/KDE/XFCE.
 - Resolução nativa 1366×768; software rendering (`--disable-gpu`), pois a
   GPU Intel Ironlake não inicializa EGL/ANGLE.

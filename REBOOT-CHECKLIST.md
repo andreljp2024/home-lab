@@ -3,9 +3,8 @@
 Procedimento para reiniciar o Home Server `homelab` com segurança.
 Baseado no teste real da Etapa 24 (boot ~36 s; serviços completos ~2–3 min).
 
-> **Estado (2026-12-08):** o reboot pendente para o kernel `6.12.121` foi
-> **concluído** (`uname -r` = `6.12.121+deb13-amd64`; sem `reboot-required`).
-> Este runbook permanece válido para **futuros** reboots.
+> **Estado (2026-12-29):** sem `reboot-required`; kernel em uso
+> `6.12.122+deb13-amd64`. Este runbook permanece válido para **futuros** reboots.
 
 ## Antes
 

@@ -12,6 +12,9 @@ Dois motivos objetivos e independentes:
    **ALTOS não resolvidos**:
    - **A1** — inexistência de backup fora do SSD (regra 3-2-1);
    - **A2** — SSH apenas por senha (`PasswordAuthentication yes`, sem chave pública).
+     *(Atualização 2026-12-29: chaves Ed25519 de `root` e `andreljp` instaladas em
+     2026-12-28, mas a senha SSH voltou a ser aceita e compartilhada em
+     2026-12-29 — A2/F-01 reaberta; ver auditoria 2026-12-29.)*
    Enquanto houver risco ALTO pendente, a própria etapa determina: *"não iniciar
    novas automações importantes. Primeiro registrar a condição e limitar esta
    etapa à preparação/documentação."*

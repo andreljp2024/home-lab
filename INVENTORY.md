@@ -62,7 +62,7 @@ Inventário do Home Server `homelab`. Valores reais; sem credenciais.
 | nasnet-proxy-sevila | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .11 | — (interna) | ATIVO |
 | nasnet-proxy-anjo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .12 | — (interna) | ATIVO |
 | nasnet-proxy-sfo | `alpine/socat:1.8.1.3@sha256:71131702…` (pinado) | nasnet-routers / .13 | — (interna) | ATIVO |
-| lightnvr | `ghcr.io/opensensor/lightnvr@sha256:67c5e589…` (0.48.2, pinado) | proxy / .7 | 8556/tcp+udp (WebRTC) | ATIVO |
+| lightnvr | `ghcr.io/opensensor/lightnvr@sha256:427a7d21…` (0.52.0, pinado) | proxy / .7 | 8556/tcp+udp (WebRTC) | ATIVO |
 | cloudreve | `cloudreve/cloudreve@sha256:5c6c5baf…` (4.19.1, pinado) | proxy / dinâmico | via Traefik | ATIVO |
 | dooria-postgres | `postgres:16-alpine@sha256:721873c3…` (pinado) | dooria-net | — (interna) | ATIVO (produção web; HW simulado) |
 | dooria-app | `dooria-app:homolog` (build `/opt/dooria`) | dooria-net + proxy | via Traefik | ATIVO (produção web; HW simulado) |
@@ -141,7 +141,7 @@ Cadastro atual do LightNVR (2026-11-26), nomes `cam-<último octeto>`:
 | cam-99 | 192.168.18.99 | 1080p30 h264 (BVR) | ATIVO; sem tile |
 | cam-108 | 192.168.18.119 | 1080p20 h264 + AAC (Mibo) | ATIVO; com tile e áudio (era `.108`; reserva DHCP) |
 
-**12 gravando** e **11 com tile**; 11 câmeras com substream para preview
+**HD USB externo ausente desde pelo menos 2026-12-27 → modo monitor-only (`record=0`), sem gravação**; **11 com tile**; 11 câmeras com substream para preview
 (`Channels/102` nas Hikvision, `subtype=1` na Mibo). A Axis `.10` não está
 cadastrada.
 
@@ -155,7 +155,7 @@ Nenhum dispositivo ESP32/ESP8266 real (NÃO IMPLEMENTADO). Busca mDNS = 0.
 |------|-------|
 | X.Org | 1.21.1.16 (driver `xserver-xorg-video-intel`) |
 | WM | Fluxbox 1.3.7 (sem display manager) |
-| Navegador | Chromium 154.0.8037.92 (kiosk, software rendering) |
+| Navegador | Chromium 156.0.8078.159 (kiosk, software rendering) |
 | Resolução | 1366×768 |
 | Sessão | `~/.xinitrc` → `~/.fluxbox/startup` |
 | Launcher | `/usr/local/bin/homelab-kiosk` (755) |

@@ -204,8 +204,9 @@ O servidor não é o gargalo; o bitrate da câmera é.
 
 1. LightNVR: senha alterada de `admin/admin` (2026-10-03) para a credencial
    padronizada; a rotação RTSP das câmeras (M4) segue pendente.
-2. LightNVR: imagem oficial `ghcr.io/opensensor/lightnvr` **0.48.2** fixada por
-   digest (2026-10-03; upgrade do fork `caubequay00` 0.34.5) — não usa `latest`.
+2. LightNVR: imagem oficial `ghcr.io/opensensor/lightnvr` fixada por digest
+   (0.48.2 em 2026-10-03, upgrade do fork `caubequay00` 0.34.5; **0.52.0**
+   desde 2026-12-26) — não usa `latest`.
 3. Câmeras `.12` e `.14` sofreram lockout de autenticação — ver
    `/opt/reports/etapa-12-lightnvr-capacidade.txt`.
 4. RouterOS: DHCP/DNS local ainda não configurados (etapas 07/08
@@ -219,8 +220,11 @@ O servidor não é o gargalo; o bitrate da câmera é.
 7. DNS: o AdGuard Home é configurado pela UI/API; os rewrites ficam em
    `data/adguard/conf/AdGuardHome.yaml`. Alterações de DNS devem ser
    revalidadas com `dig @192.168.18.254`.
-8. SSH sem chave pública: `PasswordAuthentication yes` mantido (Etapa 16).
-   Instalar chave e desativar senha é recomendação pendente.
+8. SSH (atualizado 2026-12-29): chaves Ed25519 de `root` e `andreljp`
+   instaladas, mas `PermitRootLogin yes` e `PasswordAuthentication yes`
+   reabilitados por solicitação do administrador (ADR-037 revertida; F-01
+   reaberto; credencial compartilhada). Plano de reendurecimento na auditoria
+   2026-12-29.
 9. Traefik monta o Docker socket — superfície crítica; avaliar socket-proxy.
 10. Home Assistant: sem dispositivos reais (Tuya/ESPHome/luzes/tomadas/sensores).
     Automações dependem de hardware ainda inexistente — ver
