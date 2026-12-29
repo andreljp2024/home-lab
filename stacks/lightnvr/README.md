@@ -159,6 +159,14 @@ Cadastro atual (2026-11-26) usa nomes por IP (`cam-<último octeto>`), não mais
   (~102 KB), `0` novos `STUCK` da `cam-99`, `quick_check=ok`,
   `foreign_key_check` vazio, 11 streams ativos, 2 sessões preservadas,
   flags `enabled=1, streaming_enabled=0, record=0` intactas.
+- **`cam-99` — `appears STUCK` recorrente (2026-12-29):** o RTSP da câmera
+  respondia normalmente (`ffprobe`: h264 1920x1080 30 fps, TCP), mas o
+  `go2rtc` do LightNVR acumulava `no data flow`/`appears STUCK` a cada 30 s
+  (modo monitor-only, `streaming_enabled=0`, `record=0`). Restart do
+  container `lightnvr` pelo compose normalizou o watchdog (0 novos
+  `cam-99`/`STUCK` em 7+ min), sem alterar config/DB; CPU do container
+  caiu de ~68% para ~37–42% e a temperatura de 76 °C para 72 °C.
+
 - **`cam-10` Axis (.10):** responde em 80/443/554 na LAN, mas **não está
   cadastrada** no `lightnvr.db` atual; não grava nem aparece no painel. Reinserir
   exige decisão/credenciais — não alterado em 2026-11-03.

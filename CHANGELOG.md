@@ -25,6 +25,14 @@
 - **Validação:** 19/19 containers `healthy`, 0 restarts, `check-secrets` OK,
   `restic check` OK, 0 pacotes pendentes, `docker compose config -q` OK nos 14 stacks,
   `sshd -t` OK; health monitor com WARN apenas do HD NVR ausente.
+- **Follow-up operacional (15:00):** `cam-99` estava com RTSP íntegro
+  (`ffprobe` 1080p30 OK) mas o `go2rtc` do LightNVR permanecia em
+  `appears STUCK`; container `lightnvr` reiniciado pelo compose,
+  0 novos `STUCK`/`cam-99` em 7+ min, 19/19 `healthy`; CPU do container
+  caiu de ~68% para ~37–42% e temperatura de 76 °C para 72 °C.
+- **Limpeza de disco:** `docker builder prune -af` liberou 4,989 GB de
+  build cache (SSD 51% → 46%, 54 GB livres); imagem `lightnvr` em uso
+  por digest foi preservada; volumes órfãos (251 MB) mantidos.
 
 ## [Auditoria & Hardening] — 2026-12-28 — Auditoria técnica, ADR-037, controle de versão e upgrades
 
