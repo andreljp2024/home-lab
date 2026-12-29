@@ -1207,3 +1207,14 @@ Descartada · Adiada.
 - **Resultado:** login SSH direto como root permanece disponível (por chave),
   sem credencial compartilhada e sem senha de root na rede. Critérios de
   revogação da ADR-037 integralmente satisfeitos.
+
+
+### Reversão solicitada (2026-12-29)
+- A pedido do administrador ("redefina a senha do acesso via ssh para <credencial-redigida>"),
+  as senhas de `root` e `andreljp` foram redefinidas para a credencial
+  compartilhada original e `PermitRootLogin` foi reabilitado para `yes`.
+- Validação: login SSH por senha confirmado para `root` (uid=0) e `andreljp`
+  (uid=1000); `sshd -t`/reload OK; chaves Ed25519 preservadas.
+- **Consequência:** a ADR-037 (encerramento da exceção) foi revertida; F-01
+  volta a ficar ABERTO. Para fechar novamente: separar senhas, manter chave
+  de andreljp, voltar `PermitRootLogin prohibit-password` e aplicar `chage -M 90`.
