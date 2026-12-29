@@ -209,6 +209,13 @@ confirmado (`record=0` em todos os streams + arquivo de estado do guard), o
 alerta fica **WARN**; sem essa confirmacao, fica **CRIT** (risco de gravacao no
 SSD). Nada e automaticamente desmontado/formatado/apagado.
 
+**Nota (2026-12-29):** no modo monitor-only, `cam-99` (`enabled=1`,
+`streaming_enabled=0`, sem tile, `record=0`) gera avisos
+`Stream cam-99: no data flow`/`appears STUCK` a cada 30 s no log do
+LightNVR. E falso positivo do watchdog (stream sem consumidor): o RTSP
+da camera responde (`ffprobe` 1080p30) e os avisos cessam quando a
+gravacao e restaurada com o HD montado.
+
 ## Guard de armazenamento (Etapa 23, §7)
 
 O guard **age** a cada 2 min (e 2 min apos o boot): `lightnvr-storage-guard.sh`
