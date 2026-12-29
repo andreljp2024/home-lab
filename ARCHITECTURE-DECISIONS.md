@@ -1210,11 +1210,16 @@ Descartada · Adiada.
 
 
 ### Reversão solicitada (2026-12-29)
-- A pedido do administrador ("redefina a senha do acesso via ssh para <credencial-redigida>"),
-  as senhas de `root` e `andreljp` foram redefinidas para a credencial
-  compartilhada original e `PermitRootLogin` foi reabilitado para `yes`.
+- A pedido do administrador ("redefina a senha do acesso via ssh"), as senhas
+  de `root` e `andreljp` foram redefinidas para a credencial compartilhada
+  original e `PermitRootLogin` foi reabilitado para `yes`. O valor literal da
+  credencial foi redigido deste documento em 2026-12-29 (auditoria).
 - Validação: login SSH por senha confirmado para `root` (uid=0) e `andreljp`
   (uid=1000); `sshd -t`/reload OK; chaves Ed25519 preservadas.
 - **Consequência:** a ADR-037 (encerramento da exceção) foi revertida; F-01
   volta a ficar ABERTO. Para fechar novamente: separar senhas, manter chave
   de andreljp, voltar `PermitRootLogin prohibit-password` e aplicar `chage -M 90`.
+- **Nota de segurança (auditoria 2026-12-29):** a credencial compartilhada
+  também é usada em `secrets/dooria/app.env` (`XPE_RTSP_PASSWORD`) e aparece no
+  histórico público do GitHub; deve ser tratada como **comprometida** e
+  rotacionada. Ver `/opt/reports/auditoria-20261229-senior.md` (P0).

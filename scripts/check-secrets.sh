@@ -72,6 +72,82 @@ for f in "${targets[@]}"; do
     done
 done
 
+# Varredura adicional: valores ativos no cofre local (<repo>/secrets, fora do Git).
+# Le chaves sensiveis de arquivos .env/segredos de uma linha e procura o valor
+# literal nos arquivos versionados. Nunca imprime o valor do segredo.
+declare -a ACTIVE_VALUES=() ACTIVE_META=()
+add_active_value() {
+    local rel="$1" key="$2" val="$3" i
+    for ((i = 0; i < ${#ACTIVE_VALUES[@]}; i++)); do
+        [ "${ACTIVE_VALUES[$i]}" = "$val" ] && return 0
+    done
+    ACTIVE_VALUES+=("$val")
+    ACTIVE_META+=("$rel ($key)")
+}
+
+scan_active_secret_values() {
+    local secdir="$PWD/secrets"
+    [ -d "$secdir" ] || return 0
+    local f rel key val first
+    while IFS= read -r -d '' f; do
+        rel=${f#"$secdir"/}
+        case "$rel" in
+            *.example|*.pub|*.yaml|*.yml|*.json|*.crt|*.pem) continue ;;
+        esac
+        if grep -qE '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$f" 2>/dev/null; then
+            while IFS='=' read -r key val; do
+                case "$key" in
+                    ''|'#'*) continue ;;
+                    *PASS*|*SECRET*|*TOKEN*|*KEY*|*HASH*|*AUTH*) ;;
+                    *) continue ;;
+                esac
+                val="${val%$'\r'}"
+                first="${val:0:1}"
+                if [ "$first" = '"' ] || [ "$first" = "'" ]; then
+                    val="${val:1:${#val}-2}"
+                fi
+                case "$val" in
+                    ''|*'$'*|*'{'*|*'}'*|*'<'*|*' '*|*'#'*|changeme*|CHANGEME*|example*|EXAMPLE*) continue ;;
+                esac
+                [ "${#val}" -ge 8 ] || continue
+                add_active_value "$rel" "$key" "$val"
+            done < "$f"
+        elif [ "$(wc -l < "$f")" -le 1 ]; then
+            key="(arquivo)"
+            val=$(tr -d '\r\n' < "$f")
+            first="${val:0:1}"
+            if [ "$first" = '"' ] || [ "$first" = "'" ]; then
+                val="${val:1:${#val}-2}"
+            fi
+            case "$val" in
+                ''|*'$'*|*'{'*|*'}'*|*'<'*|*' '*|*'#'*|changeme*|CHANGEME*|example*|EXAMPLE*) continue ;;
+            esac
+            [ "${#val}" -ge 8 ] && add_active_value "$rel" "$key" "$val"
+        fi
+    done < <(find "$secdir" -type f -print0 2>/dev/null | sort -z)
+}
+
+scan_active_secret_values
+
+if [ "${#ACTIVE_VALUES[@]}" -gt 0 ]; then
+    valsfile=$(mktemp /tmp/check-secrets-vals.XXXXXX)
+    chmod 600 "$valsfile"
+    printf '%s\n' "${ACTIVE_VALUES[@]}" > "$valsfile"
+    for t in "${targets[@]}"; do
+        [ -f "$t" ] || continue
+        case "$t" in secrets/*|*/secrets/*) continue ;; esac
+        if grep -IqF -f "$valsfile" -- "$t" 2>/dev/null; then
+            for ((i = 0; i < ${#ACTIVE_VALUES[@]}; i++)); do
+                if grep -IqF -- "${ACTIVE_VALUES[$i]}" "$t" 2>/dev/null; then
+                    echo "SEGREDO: $t contem valor ativo de secrets/${ACTIVE_META[$i]}"
+                    fail=1
+                fi
+            done
+        fi
+    done
+    rm -f "$valsfile"
+fi
+
 if [ "$fail" -eq 0 ]; then
     echo "check-secrets: OK (${#targets[@]} arquivos varridos)."
 else
