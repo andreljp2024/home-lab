@@ -90,11 +90,12 @@ neste documento.
 
 ## SSH
 
-- Porta 22 (não alterar). **Estado em 2026-12-29 (ADR-037 revertida por
-  solicitação do administrador):** `PermitRootLogin yes` e
-  `PasswordAuthentication yes`; credencial compartilhada entre `root` e
-  `andreljp`, sem expiração (`chage` 99999). **F-01 reaberto** — exceção de
-  risco alto, ver auditoria 2026-12-29 (P0/P1).
+- Porta 22 (não alterar). **Estado validado em 2026-12-29 17h (ADR-037
+  revertida por solicitação explícita do administrador):** `PermitRootLogin yes`
+  e `PasswordAuthentication yes`; credencial compartilhada entre `root` e
+  `andreljp`, com `chage -M 90 -W 14` (expira 2027-03-29, mantido do
+  endurecimento de 15:26). **F-01 reaberto** — exceção de risco alto, ver
+  auditoria 2026-12-29 (P0/P1) e ADR-037 (decisão 17h).
 - `PubkeyAuthentication yes`; `~/.ssh` de `root` e `andreljp` (700) com
   `authorized_keys` Ed25519 (600: 2 chaves em root, 1 em andreljp), login por
   chave validado. A2 reaberta: a senha SSH voltou a ser aceita.
